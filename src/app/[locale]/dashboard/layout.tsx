@@ -16,6 +16,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { DevPreviewModeProvider } from "@/providers/DevPreviewModeProvider";
 import { revealScrollbarWhileScrolling } from "@/lib/scrollbarReveal";
+import { cn } from "@/lib/utils";
 
 /** motion.aside `p-[10px]` — one inset per side; nav↔chat gap uses the same value. */
 const ASSISTANT_CHAT_ASIDE_INSET_PX = 10;
@@ -261,9 +262,10 @@ export default function DashboardLayout({
             if (scrollTop > 10 && !scrolled) setScrolled(true);
             if (scrollTop <= 10 && scrolled) setScrolled(false);
           }}
-          className={`dashboard-main-scroll scroll-fade-mask scrollbar-autohide fixed inset-0 z-[10] overflow-x-hidden scroll-smooth [overflow-anchor:none] ${
-            isChatV2Open ? "overflow-hidden" : "overflow-y-auto"
-          }`}
+          className={cn(
+            "dashboard-main-scroll scroll-fade-mask scrollbar-autohide fixed inset-0 z-[10] overflow-x-hidden overflow-y-auto scroll-smooth [overflow-anchor:none]",
+            isChatV2Open && "pointer-events-none",
+          )}
         >
           <div
             className="w-full h-full flex flex-col items-stretch transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
