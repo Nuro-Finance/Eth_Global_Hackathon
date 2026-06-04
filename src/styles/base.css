@@ -68,6 +68,12 @@ button {
     scrollbar-gutter: stable;
 }
 
+/* Dashboard <main>: px-8 is the only horizontal inset; bar sits on viewport right (no stable gutter). */
+.dashboard-main-scroll.scroll-fade-mask,
+.dashboard-main-scroll.scrollbar-autohide {
+    scrollbar-gutter: auto;
+}
+
 /* Dashboard scroll column: no extra padding-right — outer wrapper already has pr from px-4,
    and .main-content-gutter-x matches the nav-side inset (1rem gap + gutter). Extra pr here
    doubled the far-right gutter vs the left-of-content margin. Scrollbar: scrollbar-gutter. */

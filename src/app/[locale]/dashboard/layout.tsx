@@ -261,7 +261,7 @@ export default function DashboardLayout({
             if (scrollTop > 10 && !scrolled) setScrolled(true);
             if (scrollTop <= 10 && scrolled) setScrolled(false);
           }}
-          className={`scroll-fade-mask scrollbar-autohide [scrollbar-gutter:auto] fixed inset-0 z-[10] overflow-x-hidden scroll-smooth [overflow-anchor:none] ${
+          className={`dashboard-main-scroll scroll-fade-mask scrollbar-autohide fixed inset-0 z-[10] overflow-x-hidden scroll-smooth [overflow-anchor:none] ${
             isChatV2Open ? "overflow-hidden" : "overflow-y-auto"
           }`}
         >

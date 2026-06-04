@@ -17,8 +17,8 @@
     --color-moonpay-app: #7d00ff;
     --color-accent: #0D90FF;
     --color-text-on-primary: #ffffff;
-    --color-reload-button-bg: var(--color-primary);
-    --color-reload-button-text: var(--color-text-on-primary);
+    --color-reload-button-text: #ffffff;
+    --color-reload-button-bg: var(--color-cta-button-bg);
     --color-primary-glow: rgba(13, 144, 255, 0.4);
     --color-primary-glow-strong: rgba(13, 144, 255, 0.2);
 
@@ -65,8 +65,8 @@
     --color-bg-input-hover: rgba(255, 255, 255, 0.06);
     --color-border-input-hover: rgba(255, 255, 255, 0.12);
     --color-switch-off: rgba(255, 255, 255, 0.12);
-    --color-cta-button-bg: var(--color-brand-primary);
-    --color-cta-button-bg-hover: #0a73cc;
+    --color-cta-button-bg: #0D90FF;
+    --color-cta-button-bg-hover: #0A73CC;
     --color-cta-button-glow: rgba(13, 144, 255, 0.4);
     --color-bg-address-copy-chip: #272727;
     --color-bg-asset-picker-panel: rgba(20, 20, 20, 0.6);
@@ -130,6 +130,22 @@
     --color-bg-modal-table-row: rgba(255, 255, 255, 0.04);
     --color-bg-modal-table-row-alt: rgba(255, 255, 255, 0.06);
     --color-bg-modal-table-header: rgba(255, 255, 255, 0.10);
+    --color-bg-modal-table-header-hover: transparent;
+
+    /* === CRYPTO TOKEN COLORS (Reload/Withdraw modals — 5.4.26) === */
+    --color-usdc-blue: #2775ca;
+    --color-tether-green: #24a17b;
+    --color-dai-gold: #f5ac37;
+
+    /* === QR/Deposit (Reload/Withdraw modals — 5.4.26) === */
+    --color-bg-qr-container: #ffffff;
+    --color-bg-deposit-input: rgba(255, 255, 255, 0.03);
+    --color-border-deposit-input: rgba(255, 255, 255, 0.1);
+
+    /* === Modal overlay / info (5.4.26) === */
+    --color-bg-modal-info: rgba(255, 255, 255, 0.06);
+    --color-bg-modal-overlay: rgba(0, 0, 0, 0.5);
+    --color-bg-dropdown-hover: rgba(255, 255, 255, 0.04);
 
     /** Dashboard main column horizontal gutter (see .main-content-gutter-x in theme.css) */
     --main-content-gutter-x: 0.75rem;

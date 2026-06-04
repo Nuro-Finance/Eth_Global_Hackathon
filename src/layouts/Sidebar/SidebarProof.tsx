@@ -4,6 +4,10 @@ import { useState, useRef, useEffect, memo } from "react";
 import { usePathname } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import {
+  DASHBOARD_HOME_RESPONSIVE_LAB_PATH,
+  isResponsiveLabEnabled,
+} from "@/features/dashboard/responsive";
+import {
   LayoutDashboard,
   LayoutGrid,
   LayoutPanelLeft,
@@ -164,6 +168,21 @@ export default function SidebarProof({
     //     { id: 'markets', label: 'Polymarket', icon: <PolymarketNavIcon className="!h-[25.3px] !w-[25.3px] shrink-0" />, href: '/dashboard/markets' },
     //   ]
     // }
+    ...(isResponsiveLabEnabled()
+      ? [
+          {
+            label: "DEV",
+            items: [
+              {
+                id: "home-responsive",
+                label: "Home (responsive lab)",
+                icon: <LayoutGrid className="w-5 h-5" />,
+                href: DASHBOARD_HOME_RESPONSIVE_LAB_PATH,
+              },
+            ],
+          },
+        ]
+      : []),
   ];
 
   return (
