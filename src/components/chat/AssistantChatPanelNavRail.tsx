@@ -90,7 +90,7 @@ export function AssistantChatPanelNavRail({
       aria-label="Chat destinations"
     >
       <div
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pl-3 pr-0 pt-4 pb-4 scrollbar-autohide [scrollbar-gutter:auto]"
+        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 pt-4 pb-4 scrollbar-autohide [scrollbar-gutter:auto]"
         onScroll={(e) => revealScrollbarWhileScrolling(e.currentTarget)}
       >
         <NavRow

@@ -551,10 +551,10 @@ export function HeroCashFlowPanel() {
               Cash Flow
               <SampleDataLabel />
             </div>
-            <div className="mt-3 block min-h-[1.15em] sm:mt-3.5">
+            <div className="mt-3 block min-h-[26px] sm:mt-3.5 sm:min-h-[28px]">
               {chartBusy ? (
                 <span role="status" aria-label="Loading cash flow">
-                  <WalletSkeletonText className="text-[26px] font-semibold tabular-nums leading-none tracking-tight sm:text-[28px]">
+                  <WalletSkeletonText className="block text-[26px] font-semibold tabular-nums leading-none tracking-tight sm:text-[28px]">
                     {headlineTotal === 0 ? formatUsdCompact(headlineTotal) : formatUsd(headlineTotal)}
                   </WalletSkeletonText>
                 </span>
@@ -703,20 +703,6 @@ export function HeroCashFlowPanel() {
 
           <div className="flex h-full min-h-[192px] min-w-0 flex-col sm:min-h-[212px]">
             <div className="relative flex min-h-0 flex-1 flex-col">
-              {chartBusy ? (
-                <div
-                  className="pointer-events-none absolute inset-0 z-[3] flex min-h-0 flex-1 items-end gap-px pt-1 pb-1 sm:gap-px"
-                  aria-hidden
-                >
-                  {CASHFLOW_CHART_BUSY_BAR_HEIGHTS.map((h, i) => (
-                    <span
-                      key={i}
-                      className="min-w-0 flex-1 animate-pulse rounded-t-[4px] bg-white/[0.08]"
-                      style={{ height: `${h}%` }}
-                    />
-                  ))}
-                </div>
-              ) : null}
               {chartMode === "bar" ? (
                 <>
                   <div className="pointer-events-none absolute inset-0 flex flex-col justify-between pt-1 pb-1">
