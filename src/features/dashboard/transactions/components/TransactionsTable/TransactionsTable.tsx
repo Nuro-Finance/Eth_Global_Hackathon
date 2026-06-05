@@ -21,6 +21,13 @@ import {
   TablePagination,
   LoadingState,
 } from "./components";
+function buildColumnVisibility(hiddenColumns?: string[]): VisibilityState {
+  const vis: VisibilityState = { type: false, category: true, status: true };
+  if (hiddenColumns) {
+    for (const col of hiddenColumns) vis[col] = false;
+  }
+  return vis;
+}
 
 const cascadeVariants = {
   initial: { opacity: 0, y: -12 },
@@ -73,17 +80,15 @@ function TransactionsTableCore({
   hiddenColumns,
   globalFilter: globalFilterProp,
   onGlobalFilterChange,
+  statusCompact = false,
+  showPaginationItemsInfo = true,
 }: TransactionsTableProps) {
   // Table state
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() => {
-    const vis: VisibilityState = { type: false };
-    if (hiddenColumns) {
-      for (const col of hiddenColumns) vis[col] = false;
-    }
-    return vis;
-  });
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() =>
+    buildColumnVisibility(hiddenColumns),
+  );
   const [internalGlobalFilter, setInternalGlobalFilter] = useState("");
   const globalFilter = globalFilterProp ?? internalGlobalFilter;
 
@@ -109,6 +114,10 @@ function TransactionsTableCore({
     if (isMounted.current) setColumnVisibility(updater);
   }, []);
 
+  useLayoutEffect(() => {
+    setColumnVisibility(buildColumnVisibility(hiddenColumns));
+  }, [hiddenColumns]);
+
   const safeSetGlobalFilter = React.useCallback(
     (updater: string | ((prev: string) => string)) => {
       if (!isMounted.current) return;
@@ -123,6 +132,7 @@ function TransactionsTableCore({
   const columns = useTableColumns({
     onTransactionSelect,
     variant: variant === "embedded" ? "default" : variant,
+    statusCompact,
   });
 
   const embeddedPageSize = Math.max(1, embeddedMaxRows);
@@ -177,7 +187,11 @@ function TransactionsTableCore({
       <div className="flex w-full max-w-full flex-col gap-3 [overflow-anchor:none]">
         <div className="min-h-0 shrink-0 [overflow-anchor:none]">{dataTableInner}</div>
         <div className="flex shrink-0 flex-col justify-start">
-          <TablePagination table={table} pageSizes={[5, 10, 20]} />
+          <TablePagination
+            table={table}
+            pageSizes={[5, 10, 20]}
+            showItemsInfo={showPaginationItemsInfo}
+          />
         </div>
       </div>
     );
@@ -192,7 +206,7 @@ function TransactionsTableCore({
       <motion.div className="shrink-0 [overflow-anchor:none]" variants={cascadeVariants}>
         <SearchAndFilters
           globalFilter={globalFilter}
-          setGlobalFilter={setGlobalFilter}
+          setGlobalFilter={safeSetGlobalFilter}
           columnFilters={columnFilters}
           setColumnFilters={setColumnFilters}
           clearAllFilters={clearAllFilters}
