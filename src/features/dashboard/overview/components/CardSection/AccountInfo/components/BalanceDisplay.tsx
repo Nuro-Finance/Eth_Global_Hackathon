@@ -34,7 +34,7 @@ export function BalanceDisplay({ balance, layout = "standard" }: BalanceDisplayP
     >
       <div
         className={cn(
-          "flex items-center font-semibold leading-none text-[var(--color-text-primary)]",
+          "flex items-center font-semibold leading-none text-[var(--color-text-primary)] select-none",
           isSquish ? "hidden" : "md:hidden",
         )}
       >
@@ -67,7 +67,7 @@ export function BalanceDisplay({ balance, layout = "standard" }: BalanceDisplayP
       </div>
 
       {isSquish ? (
-        <div className="flex min-w-0 items-center font-semibold leading-none text-[var(--color-text-primary)]">
+        <div className="flex min-w-0 items-center font-semibold leading-none text-[var(--color-text-primary)] select-none">
           <div style={{ height: 32 }} className="flex shrink-0 items-center">
             <span style={{ fontSize: 32, lineHeight: 1 }} className="mr-1">
               $
@@ -99,7 +99,7 @@ export function BalanceDisplay({ balance, layout = "standard" }: BalanceDisplayP
           </div>
         </div>
       ) : (
-        <div className="hidden md:flex items-center font-semibold leading-none text-[var(--color-text-primary)]">
+        <div className="hidden md:flex items-center font-semibold leading-none text-[var(--color-text-primary)] select-none">
           <div style={{ height: 40 }} className="flex items-center">
             <span style={{ fontSize: 40, lineHeight: 1 }} className="mr-1">
               $

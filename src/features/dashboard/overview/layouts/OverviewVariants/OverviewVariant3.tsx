@@ -20,7 +20,7 @@ import {
 import { TransactionsTableBusyOverlay } from "@/features/dashboard/transactions/layouts/TransactionsGrid/components/TransactionsDataSkeletons";
 import { useDevPreviewMode } from "@/providers/DevPreviewModeProvider";
 
-function Variant3Inner() {
+function Variant3Inner({ homeResponsiveSvgDeck = false }: { homeResponsiveSvgDeck?: boolean }) {
   const tTx = useTranslations("Transactions");
   const { dateRange } = useDashboardDateRange();
   const {
@@ -48,6 +48,7 @@ function Variant3Inner() {
         <OverviewTopThreeHeroRow
           overviewLayout="3"
           newUserPrimaryCardCta={newUserEmpty}
+          homeResponsiveSvgDeck={homeResponsiveSvgDeck}
         />
 
         <DemoSurfaceRegion className="mt-4" showActions>
@@ -98,12 +99,16 @@ function Variant3Inner() {
   );
 }
 
-export default function OverviewVariant3() {
+export default function OverviewVariant3({
+  homeResponsiveSvgDeck = false,
+}: {
+  homeResponsiveSvgDeck?: boolean;
+} = {}) {
   return (
     <DashboardDateRangeProvider>
       <DashboardRefreshProvider>
         <PrimaryDeckStackProvider>
-          <Variant3Inner />
+          <Variant3Inner homeResponsiveSvgDeck={homeResponsiveSvgDeck} />
         </PrimaryDeckStackProvider>
       </DashboardRefreshProvider>
     </DashboardDateRangeProvider>

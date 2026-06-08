@@ -1,10 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { AnimatePresence } from "framer-motion";
+import { useState, useEffect, useMemo } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useLocale } from "next-intl";
 import { cn } from "@/lib/utils";
 import { CreditCard } from "@/components";
+import { NuroCodeCard } from "@/components/NuroCodeCard";
+import { MOCK_CARDS } from "@/config/mock-data";
+import {
+  useAccountBalance,
+  getDesignMockCardFrontOverlay,
+} from "../AccountInfo/hooks/useAccountBalance";
 import { useCardSwap, useCardPositions } from "./hooks";
 import { CardData } from "./config/cardStack.config";
 import type { CardSectionLayout } from "../types";
@@ -14,17 +20,34 @@ interface CardStackProps {
   cardColor?: string;
   isFrozen?: boolean;
   layout?: CardSectionLayout;
+  useNuroCodeCard?: boolean;
+  onActiveCardIdChange?: (cardId: string) => void;
 }
 
-export default function CardStack({ cards, cardColor, isFrozen, layout = "standard" }: CardStackProps) {
+export default function CardStack({
+  cards,
+  cardColor,
+  isFrozen,
+  layout = "standard",
+  useNuroCodeCard = false,
+  onActiveCardIdChange,
+}: CardStackProps) {
   const isSquish = layout === "squish";
   const isFlat = layout === "flat";
   const [narrowViewport, setNarrowViewport] = useState(false);
+  const [sensitiveRevealed, setSensitiveRevealed] = useState(false);
   const locale = useLocale();
   const isRtl = locale === "ar";
   const totalCards = cards.length;
   /** Tilt only on standard (md3/xl). md1 squish + md2 flat stay square. */
   const flatCard = isSquish || isFlat || narrowViewport;
+
+  const {
+    balance: accountBalance,
+    primarySensitive,
+    cards: accountCards,
+    isOverlayLoading,
+  } = useAccountBalance();
 
   useEffect(() => {
     const check = () => setNarrowViewport(window.innerWidth < 768);
@@ -48,6 +71,49 @@ export default function CardStack({ cards, cardColor, isFrozen, layout = "standa
     .sort(
       (a, b) => getStackIndex(b.originalIndex) - getStackIndex(a.originalIndex),
     );
+
+  const frontCard = cards[activeCardIndex] ?? cards[0];
+  const nuroFace = useMemo(() => {
+    if (!frontCard) return null;
+    const mockOverlay =
+      getDesignMockCardFrontOverlay(frontCard.id) ??
+      getDesignMockCardFrontOverlay(accountCards[0]?.id ?? "c1");
+    const accountCard =
+      accountCards.find((c) => c.id === frontCard.id) ?? accountCards[0];
+    const mockRow =
+      MOCK_CARDS.find((c) => c.id === frontCard.id) ?? MOCK_CARDS[0];
+    const sensitive = mockOverlay?.sensitive ?? primarySensitive;
+    const panMasked = sensitive?.panMasked ?? "•••• •••• •••• ----";
+    const panDisplay = sensitiveRevealed
+      ? sensitive?.panRevealed ?? panMasked
+      : panMasked;
+
+    return {
+      balance: mockOverlay?.balance ?? accountCard?.balance ?? accountBalance,
+      panMasked: panDisplay,
+      expiry: sensitive?.expiry ?? frontCard.expiryDate ?? "—/—",
+      cvv: sensitive?.cvv ?? "•••",
+      cardHolderName: frontCard.cardHolder,
+      cardName:
+        accountCard?.name ??
+        (mockRow as { cardName?: string } | undefined)?.cardName ??
+        "",
+    };
+  }, [
+    frontCard,
+    accountCards,
+    accountBalance,
+    primarySensitive,
+    sensitiveRevealed,
+  ]);
+
+  useEffect(() => {
+    setSensitiveRevealed(false);
+  }, [frontCard?.id]);
+
+  useEffect(() => {
+    if (frontCard?.id) onActiveCardIdChange?.(frontCard.id);
+  }, [frontCard?.id, onActiveCardIdChange]);
 
   return (
     <div
@@ -79,6 +145,56 @@ export default function CardStack({ cards, cardColor, isFrozen, layout = "standa
             const position = getCardPosition(stackIndex);
 
             if (!isFront) return null;
+
+            if (useNuroCodeCard && nuroFace) {
+              const animationZIndex = isAnimating && isFront ? 100 : position.zIndex;
+
+              return (
+                <motion.div
+                  key={card.id}
+                  className={cn(
+                    "relative h-full w-full",
+                    isFrozen ? "cursor-default" : "cursor-pointer",
+                  )}
+                  variants={cardVariants}
+                  initial={false}
+                  animate={
+                    isAnimating && isFront
+                      ? "exitUp"
+                      : {
+                          x: position.x,
+                          y: position.y,
+                          rotateZ: position.rotateZ,
+                          scale: position.scale,
+                          opacity: position.opacity,
+                          transition: {
+                            duration: isAnimating ? 0.5 : 0,
+                            ease: [0.32, 0.7, 0, 1],
+                          },
+                        }
+                  }
+                  style={{
+                    transformOrigin: "center center",
+                    zIndex: animationZIndex,
+                    willChange: "transform",
+                  }}
+                  onClick={isFront && !isAnimating && !isFrozen ? handleCardSwap : undefined}
+                >
+                  <NuroCodeCard
+                    balance={nuroFace.balance}
+                    panMasked={nuroFace.panMasked}
+                    expiry={nuroFace.expiry}
+                    cvv={nuroFace.cvv}
+                    sensitiveRevealed={sensitiveRevealed}
+                    onToggleSensitive={() => setSensitiveRevealed((x) => !x)}
+                    cardHolderName={nuroFace.cardHolderName}
+                    cardName={nuroFace.cardName}
+                    isLoading={isOverlayLoading}
+                    hideDetails
+                  />
+                </motion.div>
+              );
+            }
 
             return (
               <CreditCard

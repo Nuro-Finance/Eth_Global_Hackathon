@@ -1,7 +1,12 @@
 "use client";
 
+import { useMemo } from "react";
 import { AccountHeader, BalanceDisplay, ActionButtons } from "./components";
-import { useAccountBalance } from "./hooks";
+import { MOCK_CARDS } from "@/config/mock-data";
+import {
+  useAccountBalance,
+  getDesignMockCardFrontOverlay,
+} from "./hooks/useAccountBalance";
 import { cn } from "@/lib/utils";
 import type { CardSectionLayout } from "../types";
 
@@ -16,6 +21,9 @@ interface AccountInfoProps {
   layout?: CardSectionLayout;
   /** md1 squish: summary = title+balance only; actions = button row under card+numbers */
   squishPart?: "summary" | "actions";
+  /** NuroCodeCard: show active card balance, not wallet total. */
+  usePerCardBalance?: boolean;
+  activeCardId?: string;
 }
 
 export default function AccountInfo({
@@ -28,8 +36,26 @@ export default function AccountInfo({
   onWithdrawClick,
   layout = "standard",
   squishPart,
+  usePerCardBalance = false,
+  activeCardId,
 }: AccountInfoProps) {
-  const { balance } = useAccountBalance();
+  const { balance: walletBalance, cards: accountCards } = useAccountBalance();
+  const balance = useMemo(() => {
+    if (!usePerCardBalance) return walletBalance;
+    const resolvedId = activeCardId ?? accountCards[0]?.id ?? "c1";
+    const mockOverlay =
+      getDesignMockCardFrontOverlay(resolvedId) ??
+      getDesignMockCardFrontOverlay(accountCards[0]?.id ?? "c1");
+    const accountCard =
+      accountCards.find((c) => c.id === resolvedId) ?? accountCards[0];
+    const mockRow =
+      MOCK_CARDS.find((c) => c.id === resolvedId) ?? MOCK_CARDS[0];
+    return (
+      mockOverlay?.balance ??
+      accountCard?.balance ??
+      (typeof mockRow?.balance === "number" ? mockRow.balance : walletBalance)
+    );
+  }, [usePerCardBalance, activeCardId, accountCards, walletBalance]);
 
   const isSquish = layout === "squish";
 

@@ -12,6 +12,7 @@ import {
   useState,
   type CSSProperties,
   type ReactElement,
+  type ReactNode,
   type RefCallback,
 } from "react";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,7 @@ import {
 } from "./overviewVariantUtils";
 import { useTranslations } from "next-intl";
 import { MOCK_CARDS } from "@/config/mock-data";
+import { NuroCodeCard } from "@/components/NuroCodeCard";
 import { DEMO_USER_FULL_NAME, DEMO_USER_SHORT_NAME } from "@/config/demo-user";
 import { useAppSession } from "@/hooks/useAppSession";
 import { useDesignSampleDataActive } from "../../hooks/designSampleData";
@@ -244,6 +246,7 @@ function Variant2TopSortableShell({
   shellCallbackRef,
   shellStyle,
   shellClassName,
+  deckAutoHeight = false,
   disabled = false,
 }: {
   id: TopVariant2CardId;
@@ -258,6 +261,8 @@ function Variant2TopSortableShell({
   /** Layout 3: painted stack height from deck shell — slim shells + deck shell (see layout effect memos). */
   shellStyle?: CSSProperties;
   shellClassName?: string;
+  /** Home-responsive xl: deck shell shrink-wraps to painted stack (no h-full stretch). */
+  deckAutoHeight?: boolean;
   disabled?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -285,13 +290,21 @@ function Variant2TopSortableShell({
 
   const shellClass = cn(
     "min-w-0 w-full",
-    heroSlot === "deck" || !slimShrinkWrap ? "h-full" : "h-auto min-h-0 self-start",
+    heroSlot === "deck" && deckAutoHeight
+      ? "h-auto min-h-0 self-start overflow-hidden"
+      : heroSlot === "deck" || !slimShrinkWrap
+        ? "h-full"
+        : "h-auto min-h-0 self-start",
     heroSlot === "deck" ? "xl:col-span-4" : slimFlat ? "xl:col-span-4" : "",
     shellClassName,
   );
 
   const childHeightClass =
-    heroSlot === "deck" || !slimShrinkWrap ? "[&>div]:h-full" : "[&>div]:!h-auto [&>div]:min-h-0";
+    heroSlot === "deck" && deckAutoHeight
+      ? "[&>div]:!h-auto [&>div]:min-h-0 [&>div]:overflow-hidden"
+      : heroSlot === "deck" || !slimShrinkWrap
+        ? "[&>div]:h-full"
+        : "[&>div]:!h-auto [&>div]:min-h-0";
 
   if (isDragging) {
     return (
@@ -343,6 +356,10 @@ const PRIMARY_DECK_STACK_LAYOUT_EXTRA_BELOW_PX = Math.max(
  * below-reserve so overall stack **in-flow height** is unchanged (quick actions / grid sync stay put).
  */
 const PRIMARY_DECK_EXPAND_ASPECT_WINDOW_SHRINK_PX = 7;
+
+/** Home-responsive xl SVG: peek zone below front card frame (prod expand reserve). */
+const NURO_SVG_STACK_PEEK_RESERVE_PX =
+  PRIMARY_DECK_STACK_LAYOUT_EXTRA_BELOW_PX + PRIMARY_DECK_EXPAND_ASPECT_WINDOW_SHRINK_PX;
 
 /** sm pass B: Reload/Withdraw exactly 16px below lowest painted deck tier (measured in HomeSmPrimaryCardTop). */
 const SM_DECK_TO_ACTIONS_GAP_PX = 16;
@@ -521,6 +538,12 @@ function VariantPrimaryDeckStack({
   /** Pass B sm only: larger balance, holder name above balance, expiry/CVV match PAN size. */
   smCardFace = false,
   cardHolderLine,
+  /** Responsive sm home: SVG NuroCodeCard face instead of PNG + HTML overlay. */
+  nuroCodeCardFace = false,
+  /** Home-responsive xl: SVG stack clipped inside deck widget only. */
+  nuroCodeCardStack = false,
+  /** Home-responsive xl: hero-band H (px); until set, measure root bootstraps intrinsic height. */
+  svgDeckPaintHeightPx = null,
   deckQuickActions: deckQuickActionsProp,
 }: {
   deck: PrimaryDeckItem[];
@@ -540,8 +563,13 @@ function VariantPrimaryDeckStack({
   suppressQuickActionsBar?: boolean;
   smCardFace?: boolean;
   cardHolderLine?: string;
+  nuroCodeCardFace?: boolean;
+  nuroCodeCardStack?: boolean;
+  svgDeckPaintHeightPx?: number | null;
   deckQuickActions?: PrimaryDeckQuickActions;
 }) {
+  const useSvgTier = (isFront: boolean) =>
+    nuroCodeCardStack || (isFront && nuroCodeCardFace);
   const internalQuickActions = usePrimaryDeckQuickActions(newUserPrimaryCardCta);
   const deckQuickActions = deckQuickActionsProp ?? internalQuickActions;
   const {
@@ -654,6 +682,9 @@ function VariantPrimaryDeckStack({
   const y2 = useTransform([swipePv, intentCodeMv], ([p, code]) =>
     primaryDeckLayerY(2, unpackIntent(Number(code)), Number(p)),
   );
+  /** Svg xl deck only: peek-band-top anchor + prod y → card 3 bottom flush with widget. */
+  const nuroSvgCard3Y = useTransform(y2, (v) => v + NURO_SVG_STACK_PEEK_RESERVE_PX - PRIMARY_DECK_REST_Y[2]);
+  const nuroSvgCard2Y = useTransform([y0, nuroSvgCard3Y], ([frontY, card3Y]) => (Number(frontY) + Number(card3Y)) / 2);
   const y3 = useTransform([swipePv, intentCodeMv], ([p, code]) =>
     primaryDeckLayerY(3, unpackIntent(Number(code)), Number(p)),
   );
@@ -841,7 +872,236 @@ function VariantPrimaryDeckStack({
   const tierFrontPct = expand ? 100 : boost === 1 ? null : Math.min(100, 92 * boost);
   const tierAnchorClass = "bottom-0";
 
+  const svgCardFaceWrapClass = (_isFront: boolean) =>
+    "relative z-[1] w-full aspect-[316/190]";
+
+  const renderSvgCardFace = (face: ReactNode, flexibleHeight = false) =>
+    flexibleHeight ? (
+      <div className="relative z-[1] h-full min-h-0 w-full max-w-none">{face}</div>
+    ) : (
+      <div
+        className="relative z-[1] w-full max-w-none"
+        style={{ paddingBottom: "calc(100% * (190 / 316))" }}
+      >
+        <div className="absolute inset-0 overflow-hidden">{face}</div>
+      </div>
+    );
+
+  function renderNuroSvgTierContent(card: PrimaryDeckItem, idx: number) {
+    const isFront = idx === 0;
+    const isNext = idx === 1;
+    const isT2 = idx === 2;
+
+    const mockTier = getDesignMockCardFrontOverlay(card.id);
+    const tierBalance = mockTier?.balance ?? hookUsdBalance;
+    const tierSensitive = mockTier?.sensitive ?? hookSensitive;
+    const tierCardName =
+      (MOCK_CARDS.find((c) => c.id === card.id) as { cardName?: string } | undefined)?.cardName ?? "";
+    const tierPan =
+      isFront && sensitiveRevealed
+        ? tierSensitive?.panRevealed ?? tierSensitive?.panMasked ?? "•••• •••• •••• ----"
+        : tierSensitive?.panMasked ?? "•••• •••• •••• ----";
+
+    return (
+      <div
+        className={cn(
+          "relative w-full max-w-none",
+          PRIMARY_DECK_CARD_CLIP_CLASS,
+          isFront ? "h-full min-h-0" : "",
+          isFront && newUserPrimaryCardCta && "group/card",
+        )}
+      >
+        {isFront && !isDeckCtaRole(card.role) && newUserPrimaryCardCta ? (
+          <div className="pointer-events-none absolute inset-0 z-[26] flex items-center justify-center px-3">
+            <button
+              type="button"
+              className={cn(
+                DECK_CTA_UPGRADE_BUTTON_CLASSNAME,
+                "pointer-events-none w-auto max-w-none whitespace-nowrap px-5 py-3 opacity-0 transition-opacity duration-200",
+                "group-hover/card:pointer-events-auto group-hover/card:opacity-100",
+                "focus-visible:pointer-events-auto focus-visible:opacity-100",
+              )}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (cardActivated) {
+                  setReloadModalOpen(true);
+                } else {
+                  startKyc();
+                }
+              }}
+              disabled={!cardActivated && kycStarting}
+            >
+              {cardActivated ? "Deposit Now" : tDash("deckHeroActivateFreeCardCta")}
+            </button>
+          </div>
+        ) : null}
+
+        {!isDeckCtaRole(card.role) ? (
+          renderSvgCardFace(
+            <NuroCodeCard
+              balance={tierBalance}
+              panMasked={tierPan}
+              expiry={tierSensitive?.expiry ?? "—/—"}
+              cvv={tierSensitive?.cvv ?? "•••"}
+              sensitiveRevealed={isFront ? sensitiveRevealed : false}
+              onToggleSensitive={
+                isFront && !newUserPrimaryCardCta ? () => setSensitiveRevealed((x) => !x) : undefined
+              }
+              cardHolderName={cardHolderLine ?? "CHRIS BRIGNOLA"}
+              cardName={tierCardName}
+              isLoading={isFront ? overlayBalanceLoading : false}
+              hideDetails={!isFront || newUserPrimaryCardCta}
+              showShadow={false}
+              showStroke={false}
+            />,
+            isFront,
+          )
+        ) : (
+          <img
+            src={isFront ? PRIMARY_DECK_C1_FACE_SRC : PRIMARY_DECK_STACK_BEHIND_FACE_SRC}
+            alt={isFront ? "Nuro card" : ""}
+            decoding="sync"
+            draggable={false}
+            className={cn(
+              "relative z-[1] block w-full pointer-events-none select-none",
+              isFront ? "h-full object-cover" : "object-contain object-bottom",
+            )}
+          />
+        )}
+
+        {!isFront && isNext ? (
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-0 z-[2] rounded-[22px]",
+              PRIMARY_DECK_PEEK_SCRIM_CLASS[1],
+            )}
+            aria-hidden
+          />
+        ) : null}
+        {!isFront && isT2 ? (
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-0 z-[2] rounded-[22px]",
+              PRIMARY_DECK_PEEK_SCRIM_CLASS[2],
+            )}
+            aria-hidden
+          />
+        ) : null}
+
+        {card.role === "deck-cta-plus" ? (
+          <div className="pointer-events-none absolute inset-0 z-[24]">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 py-3">
+              <button
+                type="button"
+                className={cn(DECK_CTA_UPGRADE_BUTTON_CLASSNAME, "pointer-events-auto")}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setUpgradeModalOpen(true);
+                }}
+              >
+                {tDash("deckHeroNuroPlusCta")}
+              </button>
+              <p className="max-w-[min(100%,15rem)] text-center text-[10px] font-medium leading-snug text-white/80">
+                {tDash("deckHeroNuroPlusSubcopy")}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {card.role === "deck-cta-pro" ? (
+          <div className="pointer-events-none absolute inset-0 z-[24]">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 py-3">
+              <button
+                type="button"
+                className={cn(DECK_CTA_UPGRADE_BUTTON_CLASSNAME, "pointer-events-auto")}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setUpgradeModalOpen(true);
+                }}
+              >
+                {tDash("deckHeroNuroProCta")}
+              </button>
+              <p className="max-w-[min(100%,15rem)] text-center text-[10px] font-medium leading-snug text-white/78">
+                {tDash("deckHeroNuroProSubcopy")}
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderNuroSvgDeckTiers() {
+    return deck.slice(0, 3).map((card, idx) => {
+      const isFront = idx === 0;
+      const isNext = idx === 1;
+      const isT2 = idx === 2;
+
+      let zIndex = 0;
+      let y = y3;
+      let scale = scale3;
+      let opacity = opacityBehind3;
+
+      if (isFront) {
+        zIndex = 3;
+        y = y0;
+        scale = scale0;
+        opacity = opacity0;
+      } else if (isNext) {
+        zIndex = 2;
+        y = nuroSvgCard2Y;
+        scale = scale1;
+        opacity = opacityBehind1;
+      } else if (isT2) {
+        zIndex = 1;
+        y = nuroSvgCard3Y;
+        scale = scale2;
+        opacity = opacityBehind2;
+      }
+
+      return (
+        <motion.span
+          key={`primary-deck-tier-${idx}`}
+          data-primary-deck-tier
+          aria-hidden={!isFront}
+          className={cn(
+            "absolute inset-x-0 block w-full max-w-none",
+            isFront ? "top-0" : "",
+            isFront && deck.length > 1 && "cursor-grab active:cursor-grabbing",
+            !isFront && "pointer-events-none",
+          )}
+          style={{
+            ...tierMotionStyle,
+            zIndex,
+            y,
+            scale,
+            opacity,
+            bottom: NURO_SVG_STACK_PEEK_RESERVE_PX,
+            ...(isFront ? { top: 0 } : {}),
+            touchAction: isFront ? "pan-y" : undefined,
+          }}
+          onPointerDown={isFront ? onFrontDown : undefined}
+        >
+          {isFront ? (
+            <div className="absolute inset-0 min-h-0">{renderNuroSvgTierContent(card, idx)}</div>
+          ) : (
+            <div className="flex w-full flex-col justify-end">{renderNuroSvgTierContent(card, idx)}</div>
+          )}
+        </motion.span>
+      );
+    });
+  }
+
   function renderDeckTiers() {
+    if (nuroCodeCardStack) {
+      return (
+        <div className="absolute inset-0 overflow-visible">{renderNuroSvgDeckTiers()}</div>
+      );
+    }
+
     return (
       <>
         {/* 1. Phantom back card: clone of the front card during swipe to handle wrap-around without flashes */}
@@ -911,8 +1171,8 @@ function VariantPrimaryDeckStack({
               data-primary-deck-tier
               aria-hidden={!isFront}
               className={cn(
-                "absolute inset-x-0 mx-auto block max-w-[100%]",
-                tierAnchorClass,
+                "absolute mx-auto block max-w-[100%]",
+                cn("inset-x-0", tierAnchorClass),
                 boost === 1 && !expand && "w-[92%]",
                 isFront && deck.length > 1 && "cursor-grab active:cursor-grabbing",
                 !isFront && "pointer-events-none",
@@ -930,13 +1190,13 @@ function VariantPrimaryDeckStack({
             >
               <div
                 className={cn(
-                  "relative w-full",
+                  "relative w-full max-w-none",
                   PRIMARY_DECK_CARD_CLIP_CLASS,
                   isFront && newUserPrimaryCardCta && "group/card",
                 )}
               >
                 {/* Front Overlay */}
-                {isFront && !isDeckCtaRole(card.role) && (
+                {isFront && !isDeckCtaRole(card.role) && !useSvgTier(isFront) && (
                   <motion.div className="absolute inset-0 z-[25]" style={{ opacity: tier0OverlayOpacity }}>
                     {!newUserPrimaryCardCta && (
                       <div className="pointer-events-none absolute left-[8%] right-[26%] top-[11%] z-[20]">
@@ -1096,6 +1356,32 @@ function VariantPrimaryDeckStack({
                   </motion.div>
                 )}
 
+                {isFront && !isDeckCtaRole(card.role) && useSvgTier(isFront) && newUserPrimaryCardCta && (
+                  <div className="pointer-events-none absolute inset-0 z-[26] flex items-center justify-center px-3">
+                    <button
+                      type="button"
+                      className={cn(
+                        DECK_CTA_UPGRADE_BUTTON_CLASSNAME,
+                        "pointer-events-none w-auto max-w-none whitespace-nowrap px-5 py-3 opacity-0 transition-opacity duration-200",
+                        "group-hover/card:pointer-events-auto group-hover/card:opacity-100",
+                        "focus-visible:pointer-events-auto focus-visible:opacity-100",
+                      )}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (cardActivated) {
+                          setReloadModalOpen(true);
+                        } else {
+                          startKyc();
+                        }
+                      }}
+                      disabled={!cardActivated && kycStarting}
+                    >
+                      {cardActivated ? "Deposit Now" : tDash("deckHeroActivateFreeCardCta")}
+                    </button>
+                  </div>
+                )}
+
                 {/* Next Overlay */}
                 {isNext && !isDeckCtaRole(card.role) && (
                   <motion.div
@@ -1174,19 +1460,56 @@ function VariantPrimaryDeckStack({
                 <div
                   className={cn(
                     "relative w-full",
-                    isFront && "flex flex-col justify-end",
+                    isFront && !nuroCodeCardStack && "flex flex-col justify-end",
                   )}
                 >
-                  <img
-                    src={isFront ? PRIMARY_DECK_C1_FACE_SRC : PRIMARY_DECK_STACK_BEHIND_FACE_SRC}
-                    alt={isFront ? "Nuro card" : ""}
-                    decoding="sync"
-                    draggable={false}
-                    className={cn(
-                      "relative z-[1] block w-full pointer-events-none select-none",
-                      isFront ? "h-auto" : "object-contain object-bottom",
-                    )}
-                  />
+                  {useSvgTier(isFront) && !isDeckCtaRole(card.role) ? (
+                    (() => {
+                      const mockTier = getDesignMockCardFrontOverlay(card.id);
+                      const tierBalance = mockTier?.balance ?? hookUsdBalance;
+                      const tierSensitive = mockTier?.sensitive ?? hookSensitive;
+                      const tierCardName =
+                        (MOCK_CARDS.find((c) => c.id === card.id) as { cardName?: string } | undefined)
+                          ?.cardName ?? "";
+                      const tierPan =
+                        isFront && sensitiveRevealed
+                          ? tierSensitive?.panRevealed ?? tierSensitive?.panMasked ?? "•••• •••• •••• ----"
+                          : tierSensitive?.panMasked ?? "•••• •••• •••• ----";
+                      const tierFace = (
+                        <NuroCodeCard
+                          balance={tierBalance}
+                          panMasked={tierPan}
+                          expiry={tierSensitive?.expiry ?? "—/—"}
+                          cvv={tierSensitive?.cvv ?? "•••"}
+                          sensitiveRevealed={isFront ? sensitiveRevealed : false}
+                          onToggleSensitive={
+                            isFront && !newUserPrimaryCardCta
+                              ? () => setSensitiveRevealed((x) => !x)
+                              : undefined
+                          }
+                          cardHolderName={cardHolderLine ?? "CHRIS BRIGNOLA"}
+                          cardName={tierCardName}
+                          isLoading={isFront ? overlayBalanceLoading : false}
+                          hideDetails={!isFront || newUserPrimaryCardCta}
+                          showShadow={false}
+                        />
+                      );
+                      return (
+                        <div className={svgCardFaceWrapClass(isFront)}>{tierFace}</div>
+                      );
+                    })()
+                  ) : (
+                    <img
+                      src={isFront ? PRIMARY_DECK_C1_FACE_SRC : PRIMARY_DECK_STACK_BEHIND_FACE_SRC}
+                      alt={isFront ? "Nuro card" : ""}
+                      decoding="sync"
+                      draggable={false}
+                      className={cn(
+                        "relative z-[1] block w-full pointer-events-none select-none",
+                        isFront ? "h-auto" : "object-contain object-bottom",
+                      )}
+                    />
+                  )}
                   {!isFront && isNext ? (
                     <div
                       className={cn(
@@ -1260,36 +1583,56 @@ function VariantPrimaryDeckStack({
   return (
     <div
       className={cn(
-        "flex min-h-0 min-w-0 w-full flex-col overflow-visible",
-        expand ? "w-full shrink-0 pb-0" : "flex-1 pb-4",
+        "flex w-full flex-col",
+        nuroCodeCardStack ? "shrink-0 overflow-hidden" : "min-h-0 min-w-0 overflow-visible",
+        expand ? "w-full shrink-0 pb-0" : "min-h-0 flex-1 pb-4",
       )}
     >
       {expand ? (
         <div
           data-primary-deck-measure-root
-          className="flex min-h-0 min-w-0 w-full shrink-0 flex-col items-stretch justify-start overflow-visible rounded-none"
+          className={cn(
+            "w-full shrink-0 rounded-none",
+            nuroCodeCardStack
+              ? "relative w-full shrink-0 overflow-visible"
+              : "flex min-h-0 min-w-0 shrink-0 flex-col items-stretch justify-start overflow-visible",
+          )}
+          style={
+            nuroCodeCardStack
+              ? svgDeckPaintHeightPx != null && svgDeckPaintHeightPx > 0
+                ? { height: svgDeckPaintHeightPx }
+                : {
+                    height: 0,
+                    paddingBottom: `calc(100% * (190 / 316) + ${NURO_SVG_STACK_PEEK_RESERVE_PX}px)`,
+                  }
+              : undefined
+          }
         >
-          <div
-            className="relative w-full max-w-full shrink-0 overflow-visible"
-            style={{
-              paddingBottom:
-                smCardFace && suppressQuickActionsBar
-                  ? 0
-                  : PRIMARY_DECK_STACK_LAYOUT_EXTRA_BELOW_PX +
-                    PRIMARY_DECK_EXPAND_ASPECT_WINDOW_SHRINK_PX,
-            }}
-          >
+          {nuroCodeCardStack ? (
+            <div className="absolute inset-0 min-h-0 overflow-visible">{renderDeckTiers()}</div>
+          ) : (
             <div
-              className="relative w-full max-w-full overflow-visible"
+              className="relative w-full max-w-full shrink-0 overflow-visible"
               style={{
-                height: 0,
-                paddingBottom: "calc(100% * (100 / 158))",
+                paddingBottom:
+                  smCardFace && suppressQuickActionsBar
+                    ? 0
+                    : PRIMARY_DECK_STACK_LAYOUT_EXTRA_BELOW_PX +
+                      PRIMARY_DECK_EXPAND_ASPECT_WINDOW_SHRINK_PX,
               }}
             >
-              <div className="absolute inset-0 overflow-visible">{renderDeckTiers()}</div>
+              <div
+                className="relative w-full max-w-full overflow-visible"
+                style={{
+                  height: 0,
+                  paddingBottom: "calc(100% * (100 / 158))",
+                }}
+              >
+                <div className="absolute inset-0 overflow-visible">{renderDeckTiers()}</div>
+              </div>
             </div>
-          </div>
-          {!suppressQuickActionsBar ? (
+          )}
+          {!suppressQuickActionsBar && !nuroCodeCardStack ? (
             <Layout3DeckQuickActionsBar
               deckActionsEnabled={deckActionsEnabled}
               onReload={() => setReloadModalOpen(true)}
@@ -1405,6 +1748,7 @@ export function HomeSmPrimaryCardTop({
       }
       expandToCell
       smCardFace
+      nuroCodeCardFace
       cardHolderLine={cardHolderLine}
       newUserPrimaryCardCta={newUserPrimaryCardCta}
       suppressQuickActionsBar
@@ -1730,6 +2074,7 @@ export function OverviewTopThreeHeroRow({
   newUserPrimaryCardCta = false,
   hidePrimaryDeck = false,
   smHeroKpisOnly = false,
+  homeResponsiveSvgDeck = false,
 }: {
   overviewLayout: "2" | "3";
   /** Layout 3 only: `3` = three slim widgets (default); `2` = two wider slim widgets + deck. */
@@ -1740,6 +2085,8 @@ export function OverviewTopThreeHeroRow({
   hidePrimaryDeck?: boolean;
   /** sm lab: Card + Wallet KPIs only, side by side — no total / upgrade / cash flow */
   smHeroKpisOnly?: boolean;
+  /** Home-responsive xl: SVG stack clipped inside deck widget; right rail unchanged. */
+  homeResponsiveSvgDeck?: boolean;
 }) {
   const layout3TwoLeft = overviewLayout === "3" && layout3LeftColumns === 2;
   const [topCardOrderL3, setTopCardOrderL3] = useState<TopVariant2CardId[]>(() =>
@@ -1761,7 +2108,13 @@ export function OverviewTopThreeHeroRow({
   }, [activeTopId]);
 
   const layout3TwoLeftDeckShellRef = useRef<HTMLDivElement | null>(null);
+  const layout3SvgDeckShellRef = useRef<HTMLDivElement | null>(null);
+  const layout3HeroBandTopRef = useRef<HTMLDivElement | null>(null);
+  const layout3HeroBandBottomRef = useRef<HTMLDivElement | null>(null);
   const [layout3TwoLeftDeckHeightPx, setLayout3TwoLeftDeckHeightPx] = useState<number | null>(null);
+  const [layout3SvgDeckPaintHeightPx, setLayout3SvgDeckPaintHeightPx] = useState<number | null>(
+    null,
+  );
   const [layout3HeroXl, setLayout3HeroXl] = useState(false);
 
   useEffect(() => {
@@ -1786,6 +2139,73 @@ export function OverviewTopThreeHeroRow({
     ro.observe(el);
     return () => ro.disconnect();
   }, [layout3TwoLeft]);
+
+  const measureLayout3SvgDeckHeight = useCallback(() => {
+    if (!homeResponsiveSvgDeck || overviewLayout !== "3" || layout3TwoLeft) return;
+    const topEl = layout3HeroBandTopRef.current;
+    const bottomEl = layout3HeroBandBottomRef.current;
+    if (!topEl || !bottomEl) return;
+    const h = Math.round(bottomEl.getBoundingClientRect().bottom - topEl.getBoundingClientRect().top);
+    if (h > 0) setLayout3SvgDeckPaintHeightPx(h);
+  }, [homeResponsiveSvgDeck, overviewLayout, layout3TwoLeft]);
+
+  const bindLayout3HeroBandTopRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      layout3HeroBandTopRef.current = node;
+      measureLayout3SvgDeckHeight();
+    },
+    [measureLayout3SvgDeckHeight],
+  );
+
+  const bindLayout3HeroBandBottomRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      layout3HeroBandBottomRef.current = node;
+      measureLayout3SvgDeckHeight();
+    },
+    [measureLayout3SvgDeckHeight],
+  );
+
+  useLayoutEffect(() => {
+    if (!homeResponsiveSvgDeck || overviewLayout !== "3" || layout3TwoLeft) {
+      setLayout3SvgDeckPaintHeightPx(null);
+      return;
+    }
+
+    let cancelled = false;
+    let rafId = 0;
+    let ro: ResizeObserver | null = null;
+    let retryCount = 0;
+
+    const bindObservers = () => {
+      const topEl = layout3HeroBandTopRef.current;
+      const bottomEl = layout3HeroBandBottomRef.current;
+      if (!topEl || !bottomEl || typeof ResizeObserver === "undefined") return;
+      ro?.disconnect();
+      ro = new ResizeObserver(measureLayout3SvgDeckHeight);
+      ro.observe(topEl);
+      ro.observe(bottomEl);
+    };
+
+    const tick = () => {
+      if (cancelled) return;
+      measureLayout3SvgDeckHeight();
+      bindObservers();
+      if (retryCount < 90) {
+        retryCount += 1;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    tick();
+    window.addEventListener("resize", measureLayout3SvgDeckHeight);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener("resize", measureLayout3SvgDeckHeight);
+    };
+  }, [homeResponsiveSvgDeck, overviewLayout, layout3TwoLeft, measureLayout3SvgDeckHeight]);
 
   const {
     balance: overviewCardsUsdBalance,
@@ -2076,6 +2496,8 @@ export function OverviewTopThreeHeroRow({
         expandToCell={overviewLayout === "3"}
         newUserPrimaryCardCta={newUserPrimaryCardCta}
         suppressQuickActionsBar={overviewLayout === "3"}
+        nuroCodeCardStack={homeResponsiveSvgDeck}
+        svgDeckPaintHeightPx={layout3SvgDeckPaintHeightPx}
         deckQuickActions={deckQuickActions}
         sharedReloadModal={
           newUserPrimaryCardCta
@@ -2114,11 +2536,18 @@ export function OverviewTopThreeHeroRow({
             headerDragOverlay
             title=""
             fullHeight={false}
+            flushContent={homeResponsiveSvgDeck}
             className={cn(
-              "hidden min-h-0 w-full bg-transparent dark:bg-transparent dark:backdrop-blur-none xl:block",
-              "shadow-none ring-0 !overflow-visible",
+              "hidden w-full bg-transparent dark:bg-transparent dark:backdrop-blur-none xl:block",
+              homeResponsiveSvgDeck
+                ? "!h-auto !min-h-0 !shrink-0 overflow-hidden shadow-none ring-0"
+                : "min-h-0 shadow-none ring-0 !overflow-visible",
             )}
-            contentClassName="relative flex min-h-0 w-full shrink-0 flex-col justify-end overflow-visible !p-0"
+            contentClassName={
+              homeResponsiveSvgDeck
+                ? "block w-full shrink-0 overflow-hidden"
+                : "relative flex min-h-0 w-full shrink-0 flex-col justify-end overflow-visible !p-0"
+            }
           >
             {deckStack}
           </WidgetCard>
@@ -2165,6 +2594,8 @@ export function OverviewTopThreeHeroRow({
     designSampleActive,
     deckQuickActions,
     layout3CardUsageWidget,
+    homeResponsiveSvgDeck,
+    layout3SvgDeckPaintHeightPx,
   ]);
 
   const spendingCardMemo = useMemo((): ReactElement<WidgetCardProps> => {
@@ -2488,12 +2919,14 @@ export function OverviewTopThreeHeroRow({
         >
           {newUserPrimaryCardCta ? (
             <div
+              ref={bindLayout3HeroBandTopRef}
               className={cn(
                 "relative grid min-h-0 min-w-0 grid-cols-1 gap-4 self-stretch xl:col-span-8 xl:h-full",
                 "xl:grid-rows-[auto_auto_minmax(0,1fr)]",
               )}
             >
               <div
+                ref={bindLayout3HeroBandBottomRef}
                 className={cn(
                   "grid min-w-0 shrink-0 grid-cols-1 gap-4 xl:col-span-1 xl:row-span-2 xl:row-start-1 xl:grid-cols-2 xl:items-start xl:self-start",
                   overviewLayout === "3" && "min-h-0 min-w-0",
@@ -2537,6 +2970,7 @@ export function OverviewTopThreeHeroRow({
           ) : (
             <>
               <div
+                ref={bindLayout3HeroBandTopRef}
                 className={cn(
                   "grid min-w-0 shrink-0 grid-cols-1 md:grid-cols-3 xl:col-span-8 xl:row-start-1 xl:grid-cols-3 xl:items-start xl:self-start",
                   LAYOUT3_HERO_GUTTER_CLASS,
@@ -2557,6 +2991,7 @@ export function OverviewTopThreeHeroRow({
                   ))}
               </div>
               <div
+                ref={bindLayout3HeroBandBottomRef}
                 className={cn(
                   "relative w-full shrink-0 overflow-hidden xl:col-span-8 xl:row-start-2 xl:self-start",
                   "bg-[var(--color-bg-card)] dark:bg-[var(--color-bg-card)] dark:backdrop-blur-[var(--widget-blur)] glass-card-inner rounded-[var(--radius-card)] sm:rounded-[var(--radius-xl)]",
@@ -2598,15 +3033,20 @@ export function OverviewTopThreeHeroRow({
               id="card"
               heroSlot="deck"
               disabled
+              deckAutoHeight={homeResponsiveSvgDeck}
               shellClassName={
                 layout3TwoLeft
                   ? "xl:!h-auto xl:self-start"
                   : overviewLayout === "3"
-                    ? "xl:col-start-9 xl:row-span-3 xl:row-start-1 xl:self-end [&>div]:!h-auto [&>div]:min-h-0"
+                    ? homeResponsiveSvgDeck
+                      ? "xl:!h-auto xl:self-start xl:col-start-9 xl:row-span-3 xl:row-start-1 xl:min-h-0 xl:overflow-hidden"
+                      : "xl:col-start-9 xl:row-span-3 xl:row-start-1 xl:self-end [&>div]:!h-auto [&>div]:min-h-0"
                     : undefined
               }
               shellCallbackRef={(node) => {
                 layout3TwoLeftDeckShellRef.current = node;
+                layout3SvgDeckShellRef.current = node;
+                measureLayout3SvgDeckHeight();
               }}
             >
               {gridCardById("card")}

@@ -48,6 +48,8 @@ interface CardSectionProps {
   onWithdrawClick?: () => void;
   /** Set by page tier slot — not viewport JS. */
   layout?: CardSectionLayout;
+  /** Responsive home: SVG NuroCodeCard face instead of CreditCard. */
+  useNuroCodeCard?: boolean;
 }
 
 const FREEZE_EASE = [0.22, 1, 0.36, 1] as const;
@@ -75,6 +77,7 @@ export default function CardSection({
   onReloadClick,
   onWithdrawClick,
   layout = "standard",
+  useNuroCodeCard = false,
 }: CardSectionProps) {
   const isSquish = layout === "squish";
   const { resolvedTheme } = useTheme();
@@ -82,6 +85,7 @@ export default function CardSection({
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [demoCards, setDemoCards] = useState(initialCardsData);
+  const [activeCardId, setActiveCardId] = useState<string | undefined>();
 
   // Real API cards
   const { cards: apiCards, handleAddCard: apiHandleAddCard } = useCardsState();
@@ -216,6 +220,8 @@ export default function CardSection({
                     cardColor={cardColor}
                     isFrozen={isFrozen}
                     layout={layout}
+                    useNuroCodeCard={useNuroCodeCard}
+                    onActiveCardIdChange={useNuroCodeCard ? setActiveCardId : undefined}
                   />
                 </div>
                 <AccountInfo
@@ -228,6 +234,8 @@ export default function CardSection({
                   onWithdrawClick={handleWithdraw}
                   layout={layout}
                   squishPart="summary"
+                  usePerCardBalance={useNuroCodeCard}
+                  activeCardId={activeCardId}
                 />
               </div>
               <AccountInfo
@@ -244,12 +252,19 @@ export default function CardSection({
             </>
           ) : (
             <>
-              <div className="flex min-w-0 flex-1 items-center justify-center">
+              <div
+                className={cn(
+                  "flex min-w-0 flex-1 items-center justify-center",
+                  useNuroCodeCard && "overflow-visible",
+                )}
+              >
                 <CardStack
                   cards={displayCards}
                   cardColor={cardColor}
                   isFrozen={isFrozen}
                   layout={layout}
+                  useNuroCodeCard={useNuroCodeCard}
+                  onActiveCardIdChange={useNuroCodeCard ? setActiveCardId : undefined}
                 />
               </div>
               <AccountInfo
@@ -261,6 +276,8 @@ export default function CardSection({
                 onReloadClick={handleReceive}
                 onWithdrawClick={handleWithdraw}
                 layout={layout}
+                usePerCardBalance={useNuroCodeCard}
+                activeCardId={activeCardId}
               />
             </>
           )}

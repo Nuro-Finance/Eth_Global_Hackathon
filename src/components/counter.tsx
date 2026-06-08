@@ -137,6 +137,8 @@ export default function Counter({
     color: textColor,
     fontWeight: fontWeight,
     alignItems: "center",
+    userSelect: "none",
+    WebkitUserSelect: "none",
   };
 
   const separatorStyle: React.CSSProperties = {

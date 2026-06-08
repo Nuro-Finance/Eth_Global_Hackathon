@@ -18,6 +18,7 @@ export type NuroCodeCardProps = {
   gradientEnd?: string;
   hideDetails?: boolean;
   showStroke?: boolean;
+  showShadow?: boolean;
   isLoading?: boolean;
 };
 
@@ -34,6 +35,7 @@ export function NuroCodeCard({
   gradientEnd = "#171717",
   hideDetails = false,
   showStroke = true,
+  showShadow = true,
   isLoading = false,
 }: NuroCodeCardProps) {
   const formattedBalance = new Intl.NumberFormat("en-US", {
@@ -43,6 +45,14 @@ export function NuroCodeCard({
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [cw, setCw] = React.useState<number>(316);
+
+  React.useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (el) {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setCw(w);
+    }
+  }, []);
 
   React.useEffect(() => {
     if (!containerRef.current) return;
@@ -72,15 +82,10 @@ export function NuroCodeCard({
       style={{ "--cw": `${cw}px` } as React.CSSProperties}
     >
       <div
-        className={cn(
-          "relative w-full h-full overflow-hidden shadow-2xl",
-        )}
+        className={cn("relative w-full h-full overflow-hidden", showShadow && "shadow-2xl")}
         style={{
           backgroundColor: "#171717",
           borderRadius: "calc(var(--cw) * 0.0585)",
-          transform: "translateZ(0)",
-          backfaceVisibility: "hidden",
-          WebkitBackfaceVisibility: "hidden",
         }}
       >
         {/* Stroke border */}
@@ -121,6 +126,7 @@ export function NuroCodeCard({
             right: "5.7%",
             width: "19.6%",
             height: "auto",
+            transform: "translateZ(1px)",
           }}
         />
 
@@ -134,6 +140,7 @@ export function NuroCodeCard({
               right: 0,
               bottom: "27.95%", // exactly the footer height
               padding: "calc(var(--cw) * 0.0475) calc(var(--cw) * 0.0625) calc(var(--cw) * 0.03) calc(var(--cw) * 0.0625)",
+              transform: "translateZ(1px)",
             }}
           >
             {/* Top: Balance & Card Name */}
@@ -224,6 +231,7 @@ export function NuroCodeCard({
             borderBottomRightRadius: "calc(var(--cw) * 0.0585)",
             paddingLeft: "6.25%",
             paddingRight: "6.25%",
+            transform: "translateZ(1px)",
           }}
         >
           {/* Token SVGs */}

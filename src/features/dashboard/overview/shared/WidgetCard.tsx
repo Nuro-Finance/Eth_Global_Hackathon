@@ -68,6 +68,8 @@ export interface WidgetCardProps {
   showBurst?: boolean;
   /** When true, shows a Sample data tag beside the widget title while design sample data is active */
   sampleDataLabel?: boolean;
+  /** Skip default content padding (`px-4 sm:px-6 py-4 sm:py-5`) */
+  flushContent?: boolean;
 }
 
 /**
@@ -94,6 +96,7 @@ export function WidgetCard({
   isDraggable = false,
   showBurst = false,
   sampleDataLabel = false,
+  flushContent = false,
 }: WidgetCardProps) {
   const { className: headerTitleClassName, ...headerTitleRest } = headerTitleProps ?? {};
 
@@ -113,7 +116,7 @@ export function WidgetCard({
       )}
       <div
         className={cn(
-          "px-4 sm:px-6 py-4 sm:py-5",
+          !flushContent && "px-4 sm:px-6 py-4 sm:py-5",
           fullHeight && "flex min-h-0 h-full flex-col",
           hideHeader && headerDragOverlay && "relative",
           scrollFade ? "" : contentClassName,

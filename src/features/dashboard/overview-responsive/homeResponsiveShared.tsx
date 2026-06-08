@@ -66,7 +66,7 @@ function HomeResponsiveShellInner({
       <DashboardHeader />
       <DemoSurfaceRoot>
         <div className="mt-4">
-          <CardSection layout={cardLayout} />
+          <CardSection layout={cardLayout} useNuroCodeCard />
         </div>
         <div className="mt-4">
           <OverviewTopThreeHeroRow
