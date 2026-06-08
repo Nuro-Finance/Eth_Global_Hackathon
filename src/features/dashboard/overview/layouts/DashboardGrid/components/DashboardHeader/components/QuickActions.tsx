@@ -29,7 +29,7 @@ export default function QuickActions() {
   const { isRefreshing: refreshing, refresh: handleRefresh } = useDashboardRefresh();
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
       <DashboardInFlightBanner />
       {demoActive && exploring ? (
         <button
@@ -43,7 +43,11 @@ export default function QuickActions() {
       {deckStack ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={MORE_BUTTON_CLASSNAME} aria-label={tDash("deckStackMenuAriaLabel")}>
+            <button
+              type="button"
+              className={cn(MORE_BUTTON_CLASSNAME, "hidden min-[1280px]:inline-flex")}
+              aria-label={tDash("deckStackMenuAriaLabel")}
+            >
               <MoreHorizontal className="h-4 w-4 shrink-0 opacity-90" strokeWidth={2} aria-hidden />
             </button>
           </DropdownMenuTrigger>
@@ -85,8 +89,8 @@ export default function QuickActions() {
         />
       </button>
 
-      {/* Static Date Display - Replaced DateRangePicker */}
-      <div className="hidden md:flex items-center gap-2.5 h-10 px-4 rounded-[10px] bg-[var(--color-bg-chrome-on-canvas)] text-[var(--color-text-primary)] text-[13px] font-medium border-none opacity-90 cursor-default">
+      {/* Date pill: hidden md1 (768–959); visible md2+ (960px+) */}
+      <div className="hidden min-[960px]:flex items-center gap-2.5 h-10 px-4 rounded-[10px] bg-[var(--color-bg-chrome-on-canvas)] text-[var(--color-text-primary)] text-[13px] font-medium border-none opacity-90 cursor-default">
         <CalendarIcon className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2} aria-hidden />
         <span className="tabular-nums">
           {new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}

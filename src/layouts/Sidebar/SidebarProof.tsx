@@ -4,12 +4,7 @@ import { useState, useRef, useEffect, memo } from "react";
 import { usePathname } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import {
-  DASHBOARD_HOME_RESPONSIVE_LAB_PATH,
-  isResponsiveLabEnabled,
-} from "@/features/dashboard/responsive";
-import {
   LayoutDashboard,
-  LayoutGrid,
   LayoutPanelLeft,
   CreditCard,
   Wallet,
@@ -31,6 +26,19 @@ import {
 import { PolymarketNavIcon } from "@/components/icons/PolymarketNavIcon";
 import { SidebarRailTooltip } from "@/components/SidebarRailTooltip";
 import SidebarProfile from "./components/SidebarProfile";
+import { DASHBOARD_HOME_RESPONSIVE_LAB_PATH } from "@/features/dashboard/responsive/constants";
+
+function isSidebarNavActive(cleanPath: string, item: { id: string; href: string }): boolean {
+  if (cleanPath === item.href) return true;
+  if (item.id === "overview") {
+    return (
+      cleanPath === "/dashboard" ||
+      cleanPath === DASHBOARD_HOME_RESPONSIVE_LAB_PATH ||
+      cleanPath === "/dashboard-responsive"
+    );
+  }
+  return false;
+}
 
 // Literal sub-component from original SidebarNavigation.tsx to handle soft transitions
 const CollapsibleSection = memo(({ isExpanded, items, cleanPath, expanded, tooltipSide }: { isExpanded: boolean, items: any[], cleanPath: string, expanded: boolean, tooltipSide: "left" | "right" }) => {
@@ -50,7 +58,7 @@ const CollapsibleSection = memo(({ isExpanded, items, cleanPath, expanded, toolt
     >
       <div ref={contentRef} className="flex flex-col gap-1">
         {items.map((item) => {
-          const isActive = cleanPath === item.href;
+          const isActive = isSidebarNavActive(cleanPath, item);
           return (
             <SidebarRailTooltip
               key={item.id}
@@ -99,15 +107,21 @@ CollapsibleSection.displayName = "CollapsibleSection";
 
 export default function SidebarProof({
   expanded,
-  setExpanded
+  setExpanded,
+  expandLocked = false,
 }: {
-  expanded: boolean,
-  setExpanded: (expanded: boolean) => void
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
+  /** sm: rail only — hide toggle, parent blocks expand */
+  expandLocked?: boolean;
 }) {
   const [openSections, setOpenSections] = useState<string[]>(['MAIN', 'CARDS', 'WALLET']);
   const pathname = usePathname();
 
-  const toggle = () => setExpanded(!expanded);
+  const toggle = () => {
+    if (expandLocked) return;
+    setExpanded(!expanded);
+  };
 
   const toggleSection = (label: string) => {
     setOpenSections(prev =>
@@ -168,21 +182,6 @@ export default function SidebarProof({
     //     { id: 'markets', label: 'Polymarket', icon: <PolymarketNavIcon className="!h-[25.3px] !w-[25.3px] shrink-0" />, href: '/dashboard/markets' },
     //   ]
     // }
-    ...(isResponsiveLabEnabled()
-      ? [
-          {
-            label: "DEV",
-            items: [
-              {
-                id: "home-responsive",
-                label: "Home (responsive lab)",
-                icon: <LayoutGrid className="w-5 h-5" />,
-                href: DASHBOARD_HOME_RESPONSIVE_LAB_PATH,
-              },
-            ],
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -211,19 +210,32 @@ export default function SidebarProof({
             />
           </div>
           
-          {/* Toggle - Sliding Left Offset to match drawer speed (x=196px expanded, x=20px collapsed) */}
+          {/* Toggle — sm (expandLocked): visible, non-interactive */}
           <button
             type="button"
-            onClick={toggle}
+            onClick={expandLocked ? undefined : toggle}
+            disabled={expandLocked}
+            aria-disabled={expandLocked}
             className={`
-               absolute top-1/2 -translate-y-1/2 group flex items-center justify-center p-1
+               absolute top-1/2 -translate-y-1/2 flex items-center justify-center p-1
                transition-[left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]
                ${expanded ? "left-[184px]" : "left-[8px]"}
+               ${expandLocked ? "cursor-default opacity-40" : "group cursor-pointer"}
             `}
-            aria-label="Toggle Sidebar"
+            aria-label={expandLocked ? "Sidebar collapsed" : "Toggle Sidebar"}
           >
-            <div className="w-4 h-4 rounded-[4px] border border-[var(--color-text-muted)] group-hover:border-white p-[1.5px] flex transition-all duration-200 opacity-40 group-hover:opacity-100">
-              <div className="w-[5px] h-full bg-[var(--color-text-muted)] group-hover:bg-white rounded-[1px]" />
+            <div
+              className={`w-4 h-4 rounded-[4px] border border-[var(--color-text-muted)] p-[1.5px] flex transition-all duration-200 ${
+                expandLocked
+                  ? "opacity-40"
+                  : "opacity-40 group-hover:border-white group-hover:opacity-100"
+              }`}
+            >
+              <div
+                className={`w-[5px] h-full rounded-[1px] bg-[var(--color-text-muted)] ${
+                  expandLocked ? "" : "group-hover:bg-white"
+                }`}
+              />
             </div>
           </button>
         </div>

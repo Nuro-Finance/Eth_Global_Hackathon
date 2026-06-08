@@ -18,6 +18,7 @@
     --color-nuro-brand: #846FFF;
     /* Third-party: MoonPay app / on-ramp tile (see public/Moonpay Logo.svg) */
     --color-moonpay-app: #7d00ff;
+    --color-card-base-bg: #171717;
 }
 
 /* Light Mode Colors (Default) */
@@ -31,6 +32,7 @@
     --color-bg-secondary: #ffffff;
     --color-bg-tertiary: #f1f5f9;
     --color-bg-card: #ffffff;
+    --color-card-base-bg: #171717;
     --color-bg-picker-panel: var(--color-bg-secondary);
     --color-bg-hover: rgba(0, 0, 0, 0.03);
     --color-bg-input: #ffffff;

@@ -22,17 +22,18 @@ interface CardPositions {
  * Hook for calculating card positions based on RTL/LTR direction
  * Supports unlimited number of cards with consistent animation
  */
-export function useCardPositions(isRtl: boolean, totalCards: number = 2, isMobile: boolean = false): CardPositions {
+/** @param flatCard When true, front card has no desktop tilt (squish layout or &lt;768 viewport). */
+export function useCardPositions(isRtl: boolean, totalCards: number = 2, flatCard: boolean = false): CardPositions {
     const getCardPosition = useCallback((stackIndex: number) => {
         // Front card (stackIndex = 0) — slight desktop tilt (5.4.26 parity)
         if (stackIndex === 0) {
             return {
-                x: isMobile ? 0 : (isRtl ? -10 : 10),
+                x: flatCard ? 0 : (isRtl ? -10 : 10),
                 y: 0,
                 z: 0,
                 rotateX: 0,
                 rotateY: 0,
-                rotateZ: isMobile ? 0 : (isRtl ? 5 : -5),
+                rotateZ: flatCard ? 0 : (isRtl ? 5 : -5),
                 scale: 1,
                 zIndex: totalCards + 10,
                 opacity: 1,
@@ -51,7 +52,7 @@ export function useCardPositions(isRtl: boolean, totalCards: number = 2, isMobil
             zIndex: totalCards - stackIndex,
             opacity: 1,
         };
-    }, [isRtl, totalCards, isMobile]);
+    }, [isRtl, totalCards, flatCard]);
 
     const cardVariants = useMemo((): Variants => ({
         exitUp: {
@@ -60,7 +61,7 @@ export function useCardPositions(isRtl: boolean, totalCards: number = 2, isMobil
             z: 2,
             rotateX: 20,
             rotateY: 0,
-            rotateZ: isMobile ? 0 : (isRtl ? 5 : -5),
+            rotateZ: flatCard ? 0 : (isRtl ? 5 : -5),
             scale: 1,
             opacity: 1,
             transition: {
@@ -74,7 +75,7 @@ export function useCardPositions(isRtl: boolean, totalCards: number = 2, isMobil
             z: 0,
             rotateX: 20,
             rotateY: 0,
-            rotateZ: isMobile ? 0 : (isRtl ? -5 : 5),
+            rotateZ: flatCard ? 0 : (isRtl ? -5 : 5),
             scale: 1,
             opacity: 1,
             transition: {
@@ -82,7 +83,7 @@ export function useCardPositions(isRtl: boolean, totalCards: number = 2, isMobil
                 ease: [0.32, 0.7, 0, 1],
             },
         },
-    }), [isRtl, isMobile]);
+    }), [isRtl, flatCard]);
 
     return { getCardPosition, cardVariants };
 }

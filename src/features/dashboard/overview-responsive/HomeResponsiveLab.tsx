@@ -8,31 +8,20 @@ const OverviewVariant3 = dynamic(
   { ssr: false },
 );
 
-function HomeResponsiveTierScaffold({ tier }: { tier: "md" | "sm" }) {
-  const label =
-    tier === "md"
-      ? "md tier (768px–1279px) — build home slots here"
-      : "sm tier (below 768px) — build home slots here";
+import HomeResponsiveSm from "./HomeResponsiveSm";
 
-  return (
-    <div
-      className="rounded-[var(--radius-card)] border border-dashed border-white/15 bg-[var(--color-bg-card)] px-4 py-10 text-center text-[13px] text-[var(--color-text-muted)] sm:rounded-[var(--radius-xl)]"
-      data-responsive-tier={tier}
-    >
-      {label}
-    </div>
-  );
-}
+const HomeResponsiveMd1 = dynamic(() => import("./HomeResponsiveMd1"), { ssr: false });
+const HomeResponsiveMd2 = dynamic(() => import("./HomeResponsiveMd2"), { ssr: false });
+const HomeResponsiveMd3 = dynamic(() => import("./HomeResponsiveMd3"), { ssr: false });
 
-/**
- * Pass B home lab — sm / md / xl tiers. xl matches prod; md and sm are scaffolds.
- */
 export function HomeResponsiveLab() {
   return (
     <DashboardResponsivePage
+      sm={<HomeResponsiveSm />}
+      md1={<HomeResponsiveMd1 />}
+      md2={<HomeResponsiveMd2 />}
+      md3={<HomeResponsiveMd3 />}
       xl={<OverviewVariant3 />}
-      md={<HomeResponsiveTierScaffold tier="md" />}
-      sm={<HomeResponsiveTierScaffold tier="sm" />}
     />
   );
 }

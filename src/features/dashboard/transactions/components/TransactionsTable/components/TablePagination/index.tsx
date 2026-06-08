@@ -8,6 +8,7 @@ import { Transaction } from "../../types";
 interface TablePaginationProps {
   table: TableType<Transaction>;
   pageSizes?: number[];
+  showItemsInfo?: boolean;
 }
 
 /**
@@ -17,6 +18,7 @@ interface TablePaginationProps {
 export function TablePagination({
   table,
   pageSizes = [10, 20, 50],
+  showItemsInfo = true,
 }: TablePaginationProps) {
   const t = useTranslations("Transactions");
 
@@ -42,6 +44,7 @@ export function TablePagination({
       onPageSizeChange={handlePageSizeChange}
       pageSizes={pageSizes}
       showPageNumbers={true}
+      showItemsInfo={showItemsInfo}
       visiblePageCount={5}
       showingLabel={t("showing")}
       toLabel={t("to")}

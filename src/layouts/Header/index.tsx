@@ -82,7 +82,7 @@ export default function Header({
       {/* Left: wordmark and breadcrumbs */}
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="hidden lg:block min-w-0">
+          <div className="min-w-0">
             <Breadcrumbs scrolled={scrolled} />
           </div>
         </div>
@@ -107,7 +107,7 @@ export default function Header({
           {/* 2026-05-25: ThemeToggle removed. Dark-only. The
               theme provider hard-locks to dark and ignores any other
               value. Settings page hides the darkMode row too. */}
-          <div className="mr-2 hidden lg:block">
+          <div className="mr-2">
             <NotificationsDropdown />
           </div>
           <button

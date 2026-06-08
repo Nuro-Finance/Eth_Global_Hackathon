@@ -55,6 +55,7 @@ import {
   getDesignMockCardFrontOverlay,
   type PrimaryCardSensitiveFields,
 } from "../../components/CardSection/AccountInfo/hooks/useAccountBalance";
+import { ActionButtons } from "../../components/CardSection/AccountInfo/components/ActionButtons";
 import { SegmentedBarSparkline } from "@/features/dashboard/shared/SegmentedBarSparkline";
 import { Eye, EyeOff, Settings2 } from "lucide-react";
 import {
@@ -87,6 +88,8 @@ import {
 } from "./overviewVariantUtils";
 import { useTranslations } from "next-intl";
 import { MOCK_CARDS } from "@/config/mock-data";
+import { DEMO_USER_FULL_NAME, DEMO_USER_SHORT_NAME } from "@/config/demo-user";
+import { useAppSession } from "@/hooks/useAppSession";
 import { useDesignSampleDataActive } from "../../hooks/designSampleData";
 import { TransactionsModal } from "@/features/dashboard/cards/components/TransactionsModal";
 import { ReloadModal } from "@/features/dashboard/cards/components/ReloadModal";
@@ -140,21 +143,54 @@ function HeroBalanceAmount({
   );
 }
 
-/** Layout 3 three-up: short/smaller title only `1280px`–`1399px`; unchanged otherwise. */
-function HeroSlimWidgetTitle({ longLabel, shortLabel }: { longLabel: string; shortLabel: string }) {
+const HERO_SLIM_WIDGET_HEADER_TITLE_PROPS = {
+  className:
+    "[&_h3]:min-w-0 [&_h3]:max-w-full [&_h3]:flex-nowrap [&_h3]:overflow-hidden [&_p]:truncate [&_p]:whitespace-nowrap",
+} as const;
+
+/**
+ * Squeeze only when primary card is square (no tilt, below 1024 — matches CardStack) or narrow desktop 1280–1399.
+ * 1024–1279: full titles + original amount sizes while card stays tilted.
+ */
+function HeroSlimWidgetTitle({
+  longLabel,
+  shortLabel,
+  forceShort,
+}: {
+  longLabel: string;
+  shortLabel: string;
+  /** sm KPI pair: always show short truncated label */
+  forceShort?: boolean;
+}) {
+  if (forceShort) {
+    return (
+      <span className="block min-w-0 max-w-full truncate">{shortLabel}</span>
+    );
+  }
   return (
-    <>
-      <span className="inline min-[1280px]:max-[1399px]:hidden">{longLabel}</span>
-      <span className="hidden min-[1280px]:max-[1399px]:inline text-[14px] font-normal leading-none">
+    <span className="block min-w-0 max-w-full truncate">
+      <span className="inline min-[768px]:max-[1023px]:hidden min-[1280px]:max-[1399px]:hidden">
+        {longLabel}
+      </span>
+      <span className="hidden min-[768px]:max-[1023px]:inline min-[1280px]:max-[1399px]:inline">
         {shortLabel}
       </span>
-    </>
+    </span>
   );
 }
 
-/** Original sizes everywhere; smaller amount only in the squeezed `1280`–`1399px` window band. */
+/** md1: 15px; md2: 20px; md3+: default; narrow xl: 17px */
 const HERO_SLIM_BALANCE_AMOUNT_CLASS =
-  "w-full min-w-0 max-w-full shrink-0 text-[24px] sm:text-[28px] min-[1280px]:max-[1399px]:!text-[17px]";
+  "w-full min-w-0 max-w-full shrink-0 text-[24px] sm:text-[28px] min-[768px]:max-[959px]:!text-[15px] min-[960px]:max-[1023px]:!text-[20px] min-[1280px]:max-[1399px]:!text-[17px]";
+
+/** sm home-responsive: two-up Cards + Wallets under primary card */
+const HERO_SM_KPI_AMOUNT_CLASS =
+  "w-full min-w-0 max-w-full shrink-0 text-[17px] tabular-nums";
+
+const HERO_SM_KPI_HEADER_TITLE_PROPS = {
+  className:
+    "[&_h3]:min-w-0 [&_h3]:max-w-full [&_h3]:text-[14px] [&_h3]:flex-nowrap [&_h3]:overflow-hidden [&_p]:hidden",
+} as const;
 
 function SpendingDonut({
   data,
@@ -307,6 +343,9 @@ const PRIMARY_DECK_STACK_LAYOUT_EXTRA_BELOW_PX = Math.max(
  * below-reserve so overall stack **in-flow height** is unchanged (quick actions / grid sync stay put).
  */
 const PRIMARY_DECK_EXPAND_ASPECT_WINDOW_SHRINK_PX = 7;
+
+/** sm pass B: Reload/Withdraw exactly 16px below lowest painted deck tier (measured in HomeSmPrimaryCardTop). */
+const SM_DECK_TO_ACTIONS_GAP_PX = 16;
 
 /** Layout 3 hero band: always 16px between blocks (not `gap-4` / viewport-driven grid rows). */
 const LAYOUT3_HERO_GUTTER_CLASS = "gap-[16px]";
@@ -479,6 +518,9 @@ function VariantPrimaryDeckStack({
   sharedReloadModal,
   /** Layout 3 hero: quick-actions bar renders in grid row 3 beside Cash Flow (not under card). */
   suppressQuickActionsBar = false,
+  /** Pass B sm only: larger balance, holder name above balance, expiry/CVV match PAN size. */
+  smCardFace = false,
+  cardHolderLine,
   deckQuickActions: deckQuickActionsProp,
 }: {
   deck: PrimaryDeckItem[];
@@ -496,6 +538,8 @@ function VariantPrimaryDeckStack({
     onOpenChange: (open: boolean) => void;
   };
   suppressQuickActionsBar?: boolean;
+  smCardFace?: boolean;
+  cardHolderLine?: string;
   deckQuickActions?: PrimaryDeckQuickActions;
 }) {
   const internalQuickActions = usePrimaryDeckQuickActions(newUserPrimaryCardCta);
@@ -513,7 +557,7 @@ function VariantPrimaryDeckStack({
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const reloadModalOpen = sharedReloadModal?.open ?? localReloadModalOpen;
   const setReloadModalOpen = sharedReloadModal?.onOpenChange ?? setLocalReloadModalOpen;
-  const { startKyc, starting: kycStarting } = useKycStartFlow();
+  const { startKyc, starting: kycStarting, cardActivated } = useKycStartFlow();
   const { dateRange } = useDashboardDateRange();
   const tTx = useTranslations("Transactions");
   const tDash = useTranslations("Dashboard");
@@ -804,6 +848,7 @@ function VariantPrimaryDeckStack({
         {deck.length > 3 && (
           <motion.span
             key="phantom-back"
+            data-primary-deck-tier
             aria-hidden
             className={cn(
               "pointer-events-none absolute inset-x-0 z-[0] mx-auto block max-w-[100%]",
@@ -863,6 +908,7 @@ function VariantPrimaryDeckStack({
           return (
             <motion.span
               key={`primary-deck-tier-${idx}`}
+              data-primary-deck-tier
               aria-hidden={!isFront}
               className={cn(
                 "absolute inset-x-0 mx-auto block max-w-[100%]",
@@ -894,6 +940,14 @@ function VariantPrimaryDeckStack({
                   <motion.div className="absolute inset-0 z-[25]" style={{ opacity: tier0OverlayOpacity }}>
                     {!newUserPrimaryCardCta && (
                       <div className="pointer-events-none absolute left-[8%] right-[26%] top-[11%] z-[20]">
+                        {smCardFace && cardHolderLine ? (
+                          <p
+                            className="mb-1 truncate font-medium leading-tight text-white/80"
+                            style={{ fontSize: "clamp(0.6875rem, 2.4vw, 0.8125rem)" }}
+                          >
+                            {cardHolderLine}
+                          </p>
+                        ) : null}
                         <div
                           aria-live="polite"
                           aria-label={
@@ -903,13 +957,25 @@ function VariantPrimaryDeckStack({
                           }
                         >
                         {overlayBalanceLoading ? (
-                          <span className="inline-block font-semibold tabular-nums tracking-tight text-white/55">
+                          <span
+                            className="inline-block font-semibold tabular-nums tracking-tight text-white/55"
+                            style={
+                              smCardFace
+                                ? { fontSize: "clamp(1.375rem, 7vw, 2.25rem)", lineHeight: 1.05 }
+                                : undefined
+                            }
+                          >
                             —
                           </span>
                         ) : (
                           <span
                             className="inline-block font-semibold tabular-nums tracking-tight text-white"
-                            style={{ fontSize: "clamp(1rem, 3.2vw, 1.35rem)", lineHeight: 1.1 }}
+                            style={{
+                              fontSize: smCardFace
+                                ? "clamp(1.375rem, 7vw, 2.25rem)"
+                                : "clamp(1rem, 3.2vw, 1.35rem)",
+                              lineHeight: 1.05,
+                            }}
                           >
                             {formatUsd(overlayUsdBalance)}
                           </span>
@@ -938,7 +1004,11 @@ function VariantPrimaryDeckStack({
                                   "leading-none flex flex-nowrap items-center gap-x-4 tabular-nums transition-colors",
                                   sensitiveRevealed ? "text-white" : "text-white/55",
                                 )}
-                                style={{ fontSize: "clamp(0.625rem, 2vw, 0.6875rem)" }}
+                                style={{
+                                  fontSize: smCardFace
+                                    ? "clamp(0.875rem, 3.4vw, 1.0625rem)"
+                                    : "clamp(0.625rem, 2vw, 0.6875rem)",
+                                }}
                               >
                                 <span className="shrink-0 whitespace-nowrap">
                                   <span className={sensitiveRevealed ? "text-white/72" : "text-white/50"}>
@@ -1195,12 +1265,18 @@ function VariantPrimaryDeckStack({
       )}
     >
       {expand ? (
-        <div className="flex min-h-0 min-w-0 w-full shrink-0 flex-col items-stretch justify-start overflow-visible rounded-none">
+        <div
+          data-primary-deck-measure-root
+          className="flex min-h-0 min-w-0 w-full shrink-0 flex-col items-stretch justify-start overflow-visible rounded-none"
+        >
           <div
             className="relative w-full max-w-full shrink-0 overflow-visible"
             style={{
               paddingBottom:
-                PRIMARY_DECK_STACK_LAYOUT_EXTRA_BELOW_PX + PRIMARY_DECK_EXPAND_ASPECT_WINDOW_SHRINK_PX,
+                smCardFace && suppressQuickActionsBar
+                  ? 0
+                  : PRIMARY_DECK_STACK_LAYOUT_EXTRA_BELOW_PX +
+                    PRIMARY_DECK_EXPAND_ASPECT_WINDOW_SHRINK_PX,
             }}
           >
             <div
@@ -1249,6 +1325,114 @@ function VariantPrimaryDeckStack({
         }}
         tx={selectedTransaction}
       />
+    </div>
+  );
+}
+
+/** Pass B sm (&lt;768): balance/PAN on card face; Reload + Withdraw below — no My Card widget. */
+export function HomeSmPrimaryCardTop({
+  newUserPrimaryCardCta = false,
+}: {
+  newUserPrimaryCardCta?: boolean;
+}) {
+  const { data: session } = useAppSession();
+  const { primaryDeck, rotatePrimaryDeck } = usePrimaryDeckStack();
+  const {
+    balance: overviewCardsUsdBalance,
+    isOverlayLoading: overviewCardsOverlayLoading,
+    primarySensitive: overviewPrimarySensitive,
+  } = useAccountBalance();
+  const dashboardRefresh = useDashboardRefreshOptional();
+  const deckQuickActions = usePrimaryDeckQuickActions(newUserPrimaryCardCta);
+  const [reloadModalOpen, setReloadModalOpen] = useState(false);
+  const frontId = primaryDeck[0]?.id ?? "";
+  const cardHolderLine = useMemo(() => {
+    const mc = MOCK_CARDS.find((c) => c.id === frontId) as
+      | { cardHolder?: string }
+      | undefined;
+    if (mc?.cardHolder) {
+      return mc.cardHolder === DEMO_USER_FULL_NAME ? DEMO_USER_SHORT_NAME : mc.cardHolder;
+    }
+    const sessionName = (session?.user as { name?: string } | undefined)?.name;
+    if (sessionName && !sessionName.startsWith("Nuro User")) {
+      return sessionName.split(" ")[0] ?? sessionName;
+    }
+    return DEMO_USER_SHORT_NAME;
+  }, [frontId, session]);
+
+  const deckWrapRef = useRef<HTMLDivElement>(null);
+  const [actionsMarginTopPx, setActionsMarginTopPx] = useState(SM_DECK_TO_ACTIONS_GAP_PX);
+
+  useLayoutEffect(() => {
+    const root = deckWrapRef.current;
+    if (!root) return;
+
+    const measure = () => {
+      const shell =
+        root.querySelector<HTMLElement>("[data-primary-deck-measure-root]") ?? root;
+      const layoutH = shell.offsetHeight;
+      const rootTop = shell.getBoundingClientRect().top;
+      const tiers = root.querySelectorAll<HTMLElement>("[data-primary-deck-tier]");
+      let maxBottom = 0;
+      tiers.forEach((tier) => {
+        maxBottom = Math.max(maxBottom, tier.getBoundingClientRect().bottom - rootTop);
+      });
+      if (layoutH <= 0 || maxBottom <= 0) {
+        setActionsMarginTopPx(SM_DECK_TO_ACTIONS_GAP_PX);
+        return;
+      }
+      setActionsMarginTopPx(maxBottom + SM_DECK_TO_ACTIONS_GAP_PX - layoutH);
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [primaryDeck]);
+
+  const deckStack = (
+    <VariantPrimaryDeckStack
+      deck={primaryDeck}
+      onRotate={rotatePrimaryDeck}
+      hookUsdBalance={overviewCardsUsdBalance}
+      hookSensitive={overviewPrimarySensitive}
+      hookOverlayLoading={
+        overviewCardsOverlayLoading || (dashboardRefresh?.isRefreshing ?? false)
+      }
+      expandToCell
+      smCardFace
+      cardHolderLine={cardHolderLine}
+      newUserPrimaryCardCta={newUserPrimaryCardCta}
+      suppressQuickActionsBar
+      deckQuickActions={deckQuickActions}
+      sharedReloadModal={
+        newUserPrimaryCardCta
+          ? { open: reloadModalOpen, onOpenChange: setReloadModalOpen }
+          : undefined
+      }
+    />
+  );
+
+  return (
+    <div className="flex w-full min-w-0 flex-col overflow-visible">
+      <div ref={deckWrapRef} className="relative w-full shrink-0 overflow-visible">
+        {deckStack}
+      </div>
+      <div style={{ marginTop: actionsMarginTopPx }}>
+        <ActionButtons
+          noTopMargin
+          reloadOnly
+          onReloadClick={() => {
+            if (newUserPrimaryCardCta) setReloadModalOpen(true);
+            else deckQuickActions.setReloadModalOpen(true);
+          }}
+          onWithdrawClick={() => deckQuickActions.setWithdrawModalOpen(true)}
+        />
+      </div>
     </div>
   );
 }
@@ -1544,12 +1728,18 @@ export function OverviewTopThreeHeroRow({
   overviewLayout,
   layout3LeftColumns = 3,
   newUserPrimaryCardCta = false,
+  hidePrimaryDeck = false,
+  smHeroKpisOnly = false,
 }: {
   overviewLayout: "2" | "3";
   /** Layout 3 only: `3` = three slim widgets (default); `2` = two wider slim widgets + deck. */
   layout3LeftColumns?: 2 | 3;
   /** New-user preview: front deck card shows activate CTA instead of balance/PAN. */
   newUserPrimaryCardCta?: boolean;
+  /** Pass B md: compact CardSection replaces hero deck — keep KPI / cash flow / upgrade row. */
+  hidePrimaryDeck?: boolean;
+  /** sm lab: Card + Wallet KPIs only, side by side — no total / upgrade / cash flow */
+  smHeroKpisOnly?: boolean;
 }) {
   const layout3TwoLeft = overviewLayout === "3" && layout3LeftColumns === 2;
   const [topCardOrderL3, setTopCardOrderL3] = useState<TopVariant2CardId[]>(() =>
@@ -1781,6 +1971,7 @@ export function OverviewTopThreeHeroRow({
         subtitle="App wide"
         fullHeight={false}
         className="w-full"
+        headerTitleProps={HERO_SLIM_WIDGET_HEADER_TITLE_PROPS}
         contentClassName="flex min-h-0 flex-col gap-4 sm:gap-5 [&>:first-child]:!mb-0 [&>:first-child]:shrink-0"
       >
         {bodyLayout3}
@@ -2048,23 +2239,44 @@ export function OverviewTopThreeHeroRow({
     }
 
     const bodyLayout3 = (
-      <HeroBalanceAmount busy={heroAmountBusy} className={HERO_SLIM_BALANCE_AMOUNT_CLASS}>
+      <HeroBalanceAmount
+        busy={heroAmountBusy}
+        className={smHeroKpisOnly ? HERO_SM_KPI_AMOUNT_CLASS : HERO_SLIM_BALANCE_AMOUNT_CLASS}
+      >
         {formatUsd(walletBalancesAmount)}
       </HeroBalanceAmount>
     );
 
     return (
       <WidgetCard
-        title={<HeroSlimWidgetTitle longLabel="Wallet balances" shortLabel="Wallet" />}
+        title={
+          <HeroSlimWidgetTitle
+            longLabel="Wallet balances"
+            shortLabel="Wallets"
+            forceShort={smHeroKpisOnly}
+          />
+        }
         subtitle="All wallets"
         fullHeight={false}
         className="w-full"
+        headerTitleProps={
+          smHeroKpisOnly ? HERO_SM_KPI_HEADER_TITLE_PROPS : HERO_SLIM_WIDGET_HEADER_TITLE_PROPS
+        }
         contentClassName="flex min-h-0 flex-col gap-4 sm:gap-5 [&>:first-child]:!mb-0 [&>:first-child]:shrink-0"
       >
         {bodyLayout3}
       </WidgetCard>
     );
-  }, [overviewLayout, cardBalancesAmount, walletBalancesAmount, weekSpend, weeklyLimit, spentTotal, heroAmountBusy]);
+  }, [
+    overviewLayout,
+    cardBalancesAmount,
+    walletBalancesAmount,
+    weekSpend,
+    weeklyLimit,
+    spentTotal,
+    heroAmountBusy,
+    smHeroKpisOnly,
+  ]);
 
   const insightCardMemo = useMemo((): ReactElement<WidgetCardProps> => {
     if (overviewLayout !== "3") {
@@ -2077,18 +2289,30 @@ export function OverviewTopThreeHeroRow({
 
     return (
       <WidgetCard
-        title={<HeroSlimWidgetTitle longLabel="Card balances" shortLabel="Card" />}
+        title={
+          <HeroSlimWidgetTitle
+            longLabel="Card balances"
+            shortLabel="Cards"
+            forceShort={smHeroKpisOnly}
+          />
+        }
         subtitle="All cards"
         fullHeight={false}
         className="w-full"
+        headerTitleProps={
+          smHeroKpisOnly ? HERO_SM_KPI_HEADER_TITLE_PROPS : HERO_SLIM_WIDGET_HEADER_TITLE_PROPS
+        }
         contentClassName="flex min-h-0 flex-col gap-4 sm:gap-5 [&>:first-child]:!mb-0 [&>:first-child]:shrink-0"
       >
-        <HeroBalanceAmount busy={heroAmountBusy} className={HERO_SLIM_BALANCE_AMOUNT_CLASS}>
+        <HeroBalanceAmount
+          busy={heroAmountBusy}
+          className={smHeroKpisOnly ? HERO_SM_KPI_AMOUNT_CLASS : HERO_SLIM_BALANCE_AMOUNT_CLASS}
+        >
           {formatUsd(cardBalancesAmount)}
         </HeroBalanceAmount>
       </WidgetCard>
     );
-  }, [overviewLayout, cardBalancesAmount, heroAmountBusy]);
+  }, [overviewLayout, cardBalancesAmount, heroAmountBusy, smHeroKpisOnly]);
 
   const gridCardById = useCallback(
     (id: TopVariant2CardId): ReactElement => {
@@ -2178,6 +2402,20 @@ export function OverviewTopThreeHeroRow({
   const handleTopDragCancel = useCallback(() => {
     setActiveTopId(null);
   }, []);
+
+  if (overviewLayout === "3" && smHeroKpisOnly) {
+    return (
+      <div className={cn("flex w-full min-w-0 flex-col", LAYOUT3_HERO_GUTTER_CLASS)}>
+        <div className="grid w-full grid-cols-2 gap-3">
+          {insightCardMemo}
+          {spendingCardMemo}
+        </div>
+        <DemoSurfaceRegion showActions>
+          <HeroCashFlowPanel />
+        </DemoSurfaceRegion>
+      </div>
+    );
+  }
 
   if (overviewLayout === "2") {
     return (
@@ -2300,7 +2538,7 @@ export function OverviewTopThreeHeroRow({
             <>
               <div
                 className={cn(
-                  "grid min-w-0 shrink-0 grid-cols-1 xl:col-span-8 xl:row-start-1 xl:grid-cols-3 xl:items-start xl:self-start",
+                  "grid min-w-0 shrink-0 grid-cols-1 md:grid-cols-3 xl:col-span-8 xl:row-start-1 xl:grid-cols-3 xl:items-start xl:self-start",
                   LAYOUT3_HERO_GUTTER_CLASS,
                   "min-h-0 min-w-0",
                 )}
@@ -2332,10 +2570,15 @@ export function OverviewTopThreeHeroRow({
                     <h2
                       className={cn(
                         WIDGET_HEADER_TITLE_SUBTITLE_GAP_CLASS,
-                        "text-[11px] font-normal leading-snug text-[var(--color-text-muted)] sm:text-[13px]",
+                        "text-[11px] font-normal leading-snug text-[var(--color-text-muted)] sm:text-[13px] min-[768px]:max-[1023px]:whitespace-nowrap",
                       )}
                     >
-                      More cards, lower fees, better control
+                      <span className="hidden min-[768px]:max-[1023px]:inline">
+                        More cards, lower fees
+                      </span>
+                      <span className="inline min-[768px]:max-[1023px]:hidden">
+                        More cards, lower fees, better control
+                      </span>
                     </h2>
                   </div>
                   <HeroKycFinishButton />
@@ -2349,25 +2592,27 @@ export function OverviewTopThreeHeroRow({
               </DemoSurfaceRegion>
             </>
           )}
-          <Variant2TopSortableShell
-            key="card"
-            id="card"
-            heroSlot="deck"
-            disabled
-            shellClassName={
-              layout3TwoLeft
-                ? "xl:!h-auto xl:self-start"
-                : overviewLayout === "3"
-                  ? "xl:col-start-9 xl:row-span-3 xl:row-start-1 xl:self-end [&>div]:!h-auto [&>div]:min-h-0"
-                  : undefined
-            }
-            shellCallbackRef={(node) => {
-              layout3TwoLeftDeckShellRef.current = node;
-            }}
-          >
-            {gridCardById("card")}
-          </Variant2TopSortableShell>
-          {layout3RightRail}
+          {!hidePrimaryDeck ? (
+            <Variant2TopSortableShell
+              key="card"
+              id="card"
+              heroSlot="deck"
+              disabled
+              shellClassName={
+                layout3TwoLeft
+                  ? "xl:!h-auto xl:self-start"
+                  : overviewLayout === "3"
+                    ? "xl:col-start-9 xl:row-span-3 xl:row-start-1 xl:self-end [&>div]:!h-auto [&>div]:min-h-0"
+                    : undefined
+              }
+              shellCallbackRef={(node) => {
+                layout3TwoLeftDeckShellRef.current = node;
+              }}
+            >
+              {gridCardById("card")}
+            </Variant2TopSortableShell>
+          ) : null}
+          {!hidePrimaryDeck ? layout3RightRail : null}
         </div>
       </SortableContext>
 

@@ -1,33 +1,65 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { DashboardStack } from "./DashboardStack";
 import { DashboardTablet } from "./DashboardTablet";
+import {
+  resolveDashboardLayoutTier,
+  type DashboardLayoutTier,
+} from "./constants";
 
 type DashboardResponsivePageProps = {
-  /** xl tier (Tailwind `xl`+, ≥1280px): existing wide layout — parity until promote. */
+  /** xl (≥1280px) */
   xl: ReactNode;
-  /** md tier (768–1279px): middle layout; per-page slots. */
-  md: ReactNode;
-  /** sm tier (below Tailwind `md`, &lt;768px): narrowest layout. */
+  /** md3 (1024–1279px) */
+  md3: ReactNode;
+  /** md2 (960–1023px) */
+  md2: ReactNode;
+  /** md1 (768–959px) */
+  md1: ReactNode;
+  /** sm (&lt;768px) */
   sm: ReactNode;
   className?: string;
 };
 
+function useDashboardLayoutTier(): DashboardLayoutTier {
+  const [tier, setTier] = useState<DashboardLayoutTier>("sm");
+
+  useLayoutEffect(() => {
+    const sync = () => setTier(resolveDashboardLayoutTier(window.innerWidth));
+    sync();
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, []);
+
+  return tier;
+}
+
 /**
- * Three-tier page wrapper — product names sm / md / xl; CSS gates `md:hidden`, `md:block xl:hidden`, `xl:block`.
+ * Five-tier page wrapper — mounts exactly one slot (sm / md1 / md2 / md3 / xl).
  */
-export function DashboardResponsivePage({ xl, md, sm, className }: DashboardResponsivePageProps) {
+export function DashboardResponsivePage({
+  xl,
+  md3,
+  md2,
+  md1,
+  sm,
+  className,
+}: DashboardResponsivePageProps) {
+  const tier = useDashboardLayoutTier();
+  const slots: Record<DashboardLayoutTier, ReactNode> = { sm, md1, md2, md3, xl };
+  const active = slots[tier];
+
   return (
     <div className={cn("min-h-0 w-full min-w-0", className)}>
-      <div className="md:hidden">
-        <DashboardStack>{sm}</DashboardStack>
-      </div>
-      <div className="hidden md:block xl:hidden">
-        <DashboardTablet>{md}</DashboardTablet>
-      </div>
-      <div className="hidden min-h-0 w-full min-w-0 xl:block">{xl}</div>
+      {tier === "sm" ? (
+        <DashboardStack>{active}</DashboardStack>
+      ) : tier === "xl" ? (
+        active
+      ) : (
+        <DashboardTablet>{active}</DashboardTablet>
+      )}
     </div>
   );
 }

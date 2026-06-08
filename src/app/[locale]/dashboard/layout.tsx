@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { DASHBOARD_SM_MAX_PX } from "@/features/dashboard/responsive/constants";
 import { createPortal } from "react-dom";
 import SidebarProof from "@/layouts/Sidebar/SidebarProof";
 import Header from "@/layouts/Header";
@@ -30,6 +31,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
+  const [isSmViewport, setIsSmViewport] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [isChatV2Open, setIsChatV2Open] = useState(false);
@@ -43,6 +45,7 @@ export default function DashboardLayout({
   const startX = useRef(0);
   const startWidth = useRef(460);
   const chatV2ResizeHandleRef = useRef<HTMLDivElement | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const lastPointerRef = useRef({ x: 0, y: 0 });
 
   /** Fresh document / refresh: allow the chat BYOK intro modal once before dismiss for this visit. */
@@ -147,6 +150,53 @@ export default function DashboardLayout({
     setMounted(true);
   }, []);
 
+  /** sm (&lt;768): rail only — collapsed by default, expand blocked */
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${DASHBOARD_SM_MAX_PX}px)`);
+    const sync = () => {
+      const sm = mq.matches;
+      setIsSmViewport(sm);
+      if (sm) setIsSidebarExpanded(false);
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const setSidebarExpanded = useCallback(
+    (next: boolean) => {
+      if (typeof window !== "undefined" && window.innerWidth <= DASHBOARD_SM_MAX_PX && next) {
+        return;
+      }
+      setIsSidebarExpanded(next);
+    },
+    [],
+  );
+
+  /** Scrollport loses width to the bar; header does not — expand page content to match wallet. */
+  useEffect(() => {
+    const el = mainScrollRef.current;
+    if (!el) return;
+
+    const syncScrollbarLane = () => {
+      const lane = Math.max(0, el.offsetWidth - el.clientWidth);
+      document.documentElement.style.setProperty(
+        "--dashboard-scrollbar-lane",
+        `${lane}px`,
+      );
+    };
+
+    syncScrollbarLane();
+    const ro = new ResizeObserver(syncScrollbarLane);
+    ro.observe(el);
+    window.addEventListener("resize", syncScrollbarLane);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncScrollbarLane);
+      document.documentElement.style.removeProperty("--dashboard-scrollbar-lane");
+    };
+  }, [mounted]);
+
   useEffect(() => {
     const openChatV2 = () => setIsChatV2Open(true);
     window.addEventListener("nuro:open-chat-v2", openChatV2);
@@ -166,7 +216,8 @@ export default function DashboardLayout({
   }
 
   // MATHEMATICAL MIRROR CONSTANTS
-  const sidebarWidth = isSidebarExpanded ? 240 : 64;
+  const sidebarExpanded = isSmViewport ? false : isSidebarExpanded;
+  const sidebarWidth = sidebarExpanded ? 240 : 64;
   const contentOffset = 16 + sidebarWidth; // Exact Sidebar Edge (shell + nav)
 
   return (
@@ -182,6 +233,20 @@ export default function DashboardLayout({
             overflow: hidden !important;
             margin: 0 !important;
             padding: 0 !important;
+            scrollbar-gutter: auto !important;
+          }
+          /* Scrollport pinned viewport-right; 32px pad is on .dashboard-main-scroll-pad only */
+          .dashboard-main-scroll {
+            position: absolute !important;
+            top: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            left: 2rem !important;
+            width: auto !important;
+            max-width: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            scrollbar-gutter: auto !important;
           }
         `}</style>
 
@@ -195,8 +260,9 @@ export default function DashboardLayout({
           style={{ width: `${sidebarWidth}px` }}
         >
           <SidebarProof
-            expanded={isSidebarExpanded}
-            setExpanded={setIsSidebarExpanded}
+            expanded={sidebarExpanded}
+            setExpanded={setSidebarExpanded}
+            expandLocked={isSmViewport}
           />
         </aside>
 
@@ -225,8 +291,7 @@ export default function DashboardLayout({
           </svg>
         </div>
         <div
-          className="fixed top-4 z-[39] pointer-events-none"
-          style={{ right: 32 }}
+          className="fixed top-4 right-0 z-[39] pointer-events-none"
           aria-hidden
         >
           <svg width="16" height="16" viewBox="0 0 16 16">
@@ -242,7 +307,7 @@ export default function DashboardLayout({
           className="fixed top-0 right-0 z-[40] pointer-events-none transition-[left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
           style={{ left: `${contentOffset}px` }}
         >
-          <div className="w-full mt-4 px-8 pointer-events-auto">
+          <div className="pointer-events-auto mt-4 box-border w-full px-8">
             <div className="w-full h-12 flex items-center bg-white/0 backdrop-blur-xl border border-transparent rounded-2xl">
               <Header
                 scrolled={scrolled}
@@ -256,24 +321,32 @@ export default function DashboardLayout({
             THE CONTENT MIRROR 
         */}
         <main
-          onScroll={(e) => {
-            revealScrollbarWhileScrolling(e.currentTarget);
-            const scrollTop = e.currentTarget.scrollTop;
-            if (scrollTop > 10 && !scrolled) setScrolled(true);
-            if (scrollTop <= 10 && scrolled) setScrolled(false);
-          }}
           className={cn(
-            "dashboard-main-scroll scroll-fade-mask scrollbar-autohide fixed inset-0 z-[10] overflow-x-hidden overflow-y-auto scroll-smooth [overflow-anchor:none]",
+            "fixed top-0 bottom-0 right-0 z-[10] overflow-hidden transition-[left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]",
             isChatV2Open && "pointer-events-none",
           )}
+          style={{ left: `${contentOffset}px` }}
         >
           <div
-            className="w-full h-full flex flex-col items-stretch transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
-            style={{ paddingLeft: `${contentOffset}px` }}
+            ref={mainScrollRef}
+            onScroll={(e) => {
+              revealScrollbarWhileScrolling(e.currentTarget);
+              const scrollTop = e.currentTarget.scrollTop;
+              if (scrollTop > 10 && !scrolled) setScrolled(true);
+              if (scrollTop <= 10 && scrolled) setScrolled(false);
+            }}
+            className={cn(
+              "dashboard-main-scroll scroll-fade-mask scrollbar-autohide pointer-events-auto overflow-x-hidden overflow-y-auto scroll-smooth [overflow-anchor:none]",
+            )}
           >
-            {/* THE STRICT 32px PROTECTIVE BUFFER */}
+            {/* 32px right pad on content — scrollport right edge = viewport (bar in that band) */}
             <div
-              className="mt-[5.5rem] px-8 space-y-8 w-full pb-[var(--scroll-fade-bottom-content-pad)]"
+              className="dashboard-main-scroll-pad mt-[5.5rem] box-border space-y-8 pb-[var(--scroll-fade-bottom-content-pad)]"
+              style={{
+                paddingRight: 32,
+                width: "calc(100% + var(--dashboard-scrollbar-lane, 0px))",
+                maxWidth: "calc(100% + var(--dashboard-scrollbar-lane, 0px))",
+              }}
             >
               <KycBanner />
               {children}

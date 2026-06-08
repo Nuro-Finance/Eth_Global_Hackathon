@@ -30,9 +30,11 @@ function Skel({ className }: { className?: string }) {
 export function WalletSkeletonText({
   children,
   className,
+  style,
 }: {
   children: React.ReactNode;
   className?: string;
+  style?: React.CSSProperties;
 }) {
   return (
     <span
@@ -41,6 +43,7 @@ export function WalletSkeletonText({
         className,
         "!text-transparent",
       )}
+      style={style}
     >
       {children}
     </span>

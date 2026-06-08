@@ -300,13 +300,14 @@ export function Pagination({
   return (
     <div
       className={cn(
-        "flex flex-col lg:flex-row items-center justify-between space-y-2 lg:space-y-0 lg:space-x-2 py-0",
+        "flex w-full flex-col md:flex-row items-end md:items-center justify-between gap-2 py-0",
+        "min-[768px]:max-[959px]:justify-end",
         className
       )}
     >
-      {/* Items info */}
+      {/* Items info — hidden in md1 only (768–959) */}
       {showItemsInfo && (
-        <div className="text-sm text-[var(--color-text-muted)] text-center lg:text-left">
+        <div className="text-sm text-[var(--color-text-muted)] max-md:block min-[768px]:max-[959px]:hidden min-[960px]:block min-[960px]:text-left text-right">
           {showingLabel} {from} {toLabel} {to} {ofLabel} {totalItems}{" "}
           {itemsLabel}
         </div>
@@ -360,22 +361,33 @@ export function Pagination({
                   >
                     <MoreHorizontal className="h-4 w-4 text-[var(--color-text-muted)]" />
                   </span>
-                ) : (
+                ) : page === pageIndex ? (
                   <Button
                     key={page}
-                    variant={page === pageIndex ? "ghost" : "glassSm"}
+                    variant="ghost"
                     size="sm"
                     onClick={() => onPageChange(page)}
                     className={cn(
-                      "h-8 w-8 border-transparent p-0 text-xs font-semibold tabular-nums transition-[background-color,color,opacity,transform] duration-200",
+                      "h-8 w-8 border-0 p-0 text-xs font-semibold tabular-nums shadow-none transition-[background-color,color,opacity] duration-200",
                       "rounded-[10px]",
-                      page === pageIndex
-                        ? "!border-transparent !bg-white/[0.04] !text-[var(--color-primary)] hover:!bg-[var(--color-bg-hover)] hover:!text-[var(--color-primary)]"
-                        : ""
+                      "!bg-white/[0.04] !text-[var(--color-primary)] hover:!bg-[var(--color-bg-hover)] hover:!text-[var(--color-primary)]",
                     )}
                   >
                     {page + 1}
                   </Button>
+                ) : (
+                  <button
+                    key={page}
+                    type="button"
+                    onClick={() => onPageChange(page)}
+                    className={cn(
+                      "inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] border-0 bg-transparent p-0",
+                      "text-xs font-medium tabular-nums text-[var(--color-text-muted)]",
+                      "transition-colors duration-200 hover:bg-white/[0.06] hover:text-[var(--color-text-primary)]",
+                    )}
+                  >
+                    {page + 1}
+                  </button>
                 )
               )
               : null}

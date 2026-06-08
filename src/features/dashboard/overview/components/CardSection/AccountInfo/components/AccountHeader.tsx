@@ -5,27 +5,46 @@ import { useTranslations } from "next-intl";
 import { Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { CardSectionLayout } from "../../types";
 
 interface AccountHeaderProps {
   onAddCard?: () => void;
   cardName?: string;
   isFrozen?: boolean;
+  layout?: CardSectionLayout;
 }
 
 /**
  * Account header with title and add card button
  */
-export function AccountHeader({ onAddCard, cardName = "My Card", isFrozen = false }: AccountHeaderProps) {
+export function AccountHeader({
+  onAddCard,
+  cardName = "My Card",
+  isFrozen = false,
+  layout = "standard",
+}: AccountHeaderProps) {
   const t = useTranslations();
+  const isSquish = layout === "squish";
 
   return (
     <motion.div
-      className={cn("flex items-center justify-between mt-4 sm:mt-0 mb-3 sm:mb-4 md:mb-6", isFrozen && "opacity-80")}
+      className={cn(
+        "flex items-center justify-between",
+        isSquish ? "mt-0 mb-4" : "mt-4 sm:mt-0 mb-3 sm:mb-4 md:mb-6",
+        isFrozen && "opacity-80",
+      )}
       initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.2, duration: 0.5 }}
     >
-      <h3 className="text-[var(--color-text-primary)] text-[18px] md:text-[18px] font-bold text-start truncate max-w-[150px] sm:max-w-[200px] md:max-w-[280px]">
+      <h3
+        className={cn(
+          "text-start font-bold text-[var(--color-text-primary)] truncate",
+          isSquish
+            ? "text-[18px] max-w-[150px] sm:max-w-[200px]"
+            : "text-[18px] md:text-[18px] max-w-[150px] sm:max-w-[200px] md:max-w-[280px]",
+        )}
+      >
         {cardName}
       </h3>
       <div className="hidden lg:block">

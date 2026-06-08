@@ -35,6 +35,8 @@ import {
 interface UseTableColumnsProps {
   onTransactionSelect?: (transaction: Transaction) => void;
   variant?: "default" | "modal";
+  /** md2 slot: smaller status label, no colored dot */
+  statusCompact?: boolean;
 }
 
 const SORTABLE_HEADER_CLASS =
@@ -43,7 +45,11 @@ const SORTABLE_HEADER_CLASS =
 /**
  * Hook for generating table columns configuration
  */
-export function useTableColumns({ onTransactionSelect, variant = "default" }: UseTableColumnsProps) {
+export function useTableColumns({
+  onTransactionSelect,
+  variant = "default",
+  statusCompact = false,
+}: UseTableColumnsProps) {
   const t = useTranslations("Transactions");
   const { data: session } = useSession();
   const exportUserName = resolveTransactionsExportUserName(
@@ -86,17 +92,20 @@ export function useTableColumns({ onTransactionSelect, variant = "default" }: Us
     }
 
     return (
-      <Badge 
-        variant="plain" 
-        size="sm" 
-        className="text-white/70 !border-transparent !hover:border-transparent gap-2"
-        style={{ backgroundColor: 'rgba(255, 255, 255, 0.05)' }}
-      >
-        {displayStatus === "Complete" && (
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)]" />
+      <Badge
+        variant="plain"
+        size="sm"
+        className={cn(
+          "text-white/70 !border-transparent !hover:border-transparent gap-2",
+          statusCompact && "gap-0 !px-1.5 !py-0.5 !text-[10px]",
         )}
-        {displayStatus === "Pending" && (
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-warning)]" />
+        style={{ backgroundColor: "rgba(255, 255, 255, 0.05)" }}
+      >
+        {!statusCompact && displayStatus === "Complete" && (
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-success)]" />
+        )}
+        {!statusCompact && displayStatus === "Pending" && (
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-warning)]" />
         )}
         {displayStatus}
       </Badge>

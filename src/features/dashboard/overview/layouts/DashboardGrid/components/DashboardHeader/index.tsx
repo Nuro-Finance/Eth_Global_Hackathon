@@ -1,23 +1,20 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { PageHeader, Greeting } from "@/components";
+import { Greeting } from "@/components";
 import QuickActions from "./components/QuickActions";
-import { DateRangePicker } from "@/components/dateRangePicker";
-import { useDashboardDateRange } from "../../context/DashboardDateRangeContext";
 
 export default function DashboardHeader() {
-  const t = useTranslations("Dashboard");
-  const { dateRange, setDateRange } = useDashboardDateRange();
-
   return (
-    <PageHeader
-      leftSection={<Greeting />}
-      rightSection={
-        <div className="flex items-center gap-3">
+    <div className="mb-8">
+      <div className="flex min-w-0 flex-row items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <Greeting />
+        </div>
+        <div className="flex shrink-0 items-center">
           <QuickActions />
         </div>
-      }
-    />
+      </div>
+    </div>
   );
 }

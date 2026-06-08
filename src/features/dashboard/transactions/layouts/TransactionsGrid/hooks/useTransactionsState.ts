@@ -29,12 +29,14 @@ interface UseTransactionsStateOptions {
 interface BackendTransaction {
     id: string;
     card_id?: string;
+    cardId?: string;
     name?: string;
     amount: number;
     description?: string;
     type?: string;
     status?: string;
     created_at?: string;
+    date?: string;
     merchant_name?: string;
     category?: string;
 }
@@ -53,10 +55,10 @@ function mapBackendTransaction(tx: BackendTransaction): Transaction {
         type: tx.type ?? "bankTransfer",
         amount: Math.abs(tx.amount),
         isIncoming,
-        date: tx.created_at ?? new Date().toISOString(),
+        date: tx.created_at ?? tx.date ?? new Date().toISOString(),
         category: tx.category ?? (isIncoming ? "income" : "shopping"),
         status: tx.status ?? "completed",
-        cardId: tx.card_id,
+        cardId: tx.card_id ?? tx.cardId,
     };
 }
 
@@ -69,9 +71,9 @@ export function useTransactionsState({ t, externalDateRange }: UseTransactionsSt
 
     const useDesignSample = shouldUseDesignSampleData();
 
-    // Real data first — start empty, loading state shows until fetch completes
+    // Initialize with mock data only when dev preview and design sample flag are on
     const [transactions, setTransactions] = useState<Transaction[]>(
-        isDevPreviewAvailable() && useDesignSample ? MOCK_TRANSACTIONS.map(mapBackendTransaction) : [],
+        isDevPreviewAvailable() && shouldUseDesignSampleData() ? MOCK_TRANSACTIONS.map(mapBackendTransaction) : [],
     );
     const [isLoading, setIsLoading] = useState(!isDevPreviewAvailable());
 

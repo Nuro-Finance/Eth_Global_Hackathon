@@ -1,55 +1,70 @@
+"use client";
+
 import { useState, useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useLocale } from "next-intl";
+import { cn } from "@/lib/utils";
 import { CreditCard } from "@/components";
 import { useCardSwap, useCardPositions } from "./hooks";
 import { CardData } from "./config/cardStack.config";
+import type { CardSectionLayout } from "../types";
 
 interface CardStackProps {
   cards: CardData[];
   cardColor?: string;
   isFrozen?: boolean;
+  layout?: CardSectionLayout;
 }
 
-/**
- * CardStack - Animated stack of credit cards with swap functionality
- * Supports unlimited number of cards with proper stacking animation
- */
-export default function CardStack({ cards, cardColor, isFrozen }: CardStackProps) {
-  const [isMobile, setIsMobile] = useState(false);
+export default function CardStack({ cards, cardColor, isFrozen, layout = "standard" }: CardStackProps) {
+  const isSquish = layout === "squish";
+  const isFlat = layout === "flat";
+  const [narrowViewport, setNarrowViewport] = useState(false);
   const locale = useLocale();
   const isRtl = locale === "ar";
   const totalCards = cards.length;
+  /** Tilt only on standard (md3/xl). md1 squish + md2 flat stay square. */
+  const flatCard = isSquish || isFlat || narrowViewport;
 
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
+    const check = () => setNarrowViewport(window.innerWidth < 768);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
   }, []);
 
   const { activeCardIndex, isAnimating, handleCardSwap } =
     useCardSwap(totalCards);
-  const { getCardPosition, cardVariants } = useCardPositions(isRtl, totalCards, isMobile);
+  const { getCardPosition, cardVariants } = useCardPositions(isRtl, totalCards, flatCard);
 
-  // Calculate stack order - cards are ordered based on their distance from activeCardIndex
   const getStackIndex = (cardIndex: number): number => {
     const diff = cardIndex - activeCardIndex;
     if (diff >= 0) return diff;
     return totalCards + diff;
   };
 
-  // Sort cards by stack index (front to back) for proper rendering order
   const sortedCards = [...cards]
     .map((card, index) => ({ card, originalIndex: index }))
     .sort(
-      (a, b) => getStackIndex(b.originalIndex) - getStackIndex(a.originalIndex)
+      (a, b) => getStackIndex(b.originalIndex) - getStackIndex(a.originalIndex),
     );
 
   return (
-    <div className="relative w-full h-[180px] sm:h-[240px] flex items-center justify-center sm:-mt-8 md:mt-0 md:h-auto perspective-[1000px] z-10 mb-2">
+    <div
+      className={cn(
+        "relative z-10 flex w-full perspective-[1000px]",
+        isSquish
+          ? "mb-0 mt-0 h-[108px] w-[172px] shrink-0 items-center justify-center"
+          : "mb-2 flex items-center justify-center sm:-mt-8 sm:h-[240px] md:mt-0 md:mb-0 md:h-auto",
+      )}
+    >
       <div
-        className="relative w-[260px] h-[164px] sm:w-[300px] sm:h-[189px] md:w-[240px] md:h-[151px] lg:w-[240px] lg:h-[151px] xl:w-[280px] xl:h-[176px] 2xl:w-[320px] 2xl:h-[202px] mx-auto md:mx-0"
+        className={cn(
+          "relative mx-auto shrink-0",
+          isSquish
+            ? "h-[108px] w-[172px]"
+            : "h-[164px] w-[260px] sm:h-[189px] sm:w-[300px] md:mx-0 md:h-[151px] md:w-[240px] xl:h-[176px] xl:w-[280px] 2xl:h-[202px] 2xl:w-[320px]",
+        )}
         style={{
           perspective: "1000px",
           transformStyle: "preserve-3d",
@@ -63,7 +78,6 @@ export default function CardStack({ cards, cardColor, isFrozen }: CardStackProps
             const isFront = stackIndex === 0;
             const position = getCardPosition(stackIndex);
 
-            // Only render the front card (no stack)
             if (!isFront) return null;
 
             return (
@@ -79,6 +93,7 @@ export default function CardStack({ cards, cardColor, isFrozen }: CardStackProps
                 isRtl={isRtl}
                 onSwap={handleCardSwap}
                 isFrozen={isFrozen}
+                className={isSquish ? "!h-[108px] !w-[172px]" : undefined}
               />
             );
           })}

@@ -18,7 +18,7 @@ export interface WidgetHeaderProps {
   /** Widget title - can be string or JSX element */
   title: ReactNode;
   /** Optional subtitle text */
-  subtitle?: string;
+  subtitle?: ReactNode;
   /** Optional status element (e.g. Live / Stale) */
   status?: ReactNode;
   /** Header action configuration */
@@ -38,7 +38,7 @@ export interface WidgetCardProps {
   /** Widget title */
   title: ReactNode;
   /** Optional subtitle text */
-  subtitle?: string;
+  subtitle?: ReactNode;
   /** Optional status element (e.g. Live / Stale) */
   status?: ReactNode;
   /** Header action configuration */

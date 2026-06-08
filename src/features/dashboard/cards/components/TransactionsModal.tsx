@@ -158,7 +158,7 @@ export function TransactionsModal({
         className={cn(
           "notifications-full-dialog z-[110] flex min-h-0 flex-col gap-0 overflow-hidden p-[12px] w-[calc(100vw-2rem)] max-w-[920px] !rounded-[56px] backdrop-blur-md shadow-xl",
           lockedShellHeightPx == null
-            ? "h-fit max-h-[min(85vh,42rem)]"
+            ? "h-fit max-h-[min(85vh,40rem)]"
             : "min-h-0",
         )}
         style={{
@@ -180,7 +180,7 @@ export function TransactionsModal({
           className={cn(
             "relative flex w-full min-w-0 flex-col overflow-y-auto overscroll-contain scroll-gutter-stable rounded-[44px] border !backdrop-blur-none",
             lockedShellHeightPx == null
-              ? "max-h-[min(85vh,42rem)]"
+              ? "max-h-[min(85vh,40rem)]"
               : "min-h-0 flex-1",
           )}
           style={{

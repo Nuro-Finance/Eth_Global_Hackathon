@@ -20,6 +20,7 @@ import {
 import { GradientCrossfadeLayers } from "@/components/GradientCrossfadeLayers";
 import { useCardsState } from "@/features/dashboard/cards/layouts/CardsGrid/hooks/useCardsState";
 import ReloadModal from "@/features/dashboard/my-card-v2/ReloadModal";
+import WithdrawModal from "./WithdrawModal";
 import { UpgradeModal } from "@/features/dashboard/settings/components/SubscriptionContent/components/UpgradeModal";
 
 const DEFAULT_CTA_BLOB_BG =
@@ -35,6 +36,9 @@ function resolveBlobBackground(cardColor: string | undefined): string {
   return cardColor!.trim();
 }
 
+import type { CardSectionLayout } from "./types";
+export type { CardSectionLayout } from "./types";
+
 interface CardSectionProps {
   isFrozen?: boolean;
   onToggleFreeze?: () => void;
@@ -42,6 +46,8 @@ interface CardSectionProps {
   cardColor?: string;
   onReloadClick?: () => void;
   onWithdrawClick?: () => void;
+  /** Set by page tier slot — not viewport JS. */
+  layout?: CardSectionLayout;
 }
 
 const FREEZE_EASE = [0.22, 1, 0.36, 1] as const;
@@ -61,9 +67,19 @@ const GLASS_CARD_INNER_SHADOW_DARK = "inset 0 -1px 0 0 rgba(0, 0, 0, 0.12)";
 const CARD_RADIUS_OUTER = "rounded-[24px]";
 const CARD_RADIUS_INNER = "rounded-[23px]";
 
-export default function CardSection({ isFrozen, onToggleFreeze, cardName, cardColor, onReloadClick, onWithdrawClick }: CardSectionProps) {
+export default function CardSection({
+  isFrozen,
+  onToggleFreeze,
+  cardName,
+  cardColor,
+  onReloadClick,
+  onWithdrawClick,
+  layout = "standard",
+}: CardSectionProps) {
+  const isSquish = layout === "squish";
   const { resolvedTheme } = useTheme();
   const [reloadOpen, setReloadOpen] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [demoCards, setDemoCards] = useState(initialCardsData);
 
@@ -114,6 +130,7 @@ export default function CardSection({ isFrozen, onToggleFreeze, cardName, cardCo
   const blobOpacityUnfrozen = 0.6;
 
   const handleReceive = onReloadClick ?? (() => setReloadOpen(true));
+  const handleWithdraw = onWithdrawClick ?? (() => setWithdrawOpen(true));
 
   return (
     <>
@@ -170,7 +187,10 @@ export default function CardSection({ isFrozen, onToggleFreeze, cardName, cardCo
 
         <div
           className={cn(
-            "relative z-10 flex h-auto flex-col gap-4 overflow-hidden p-6 md:h-[250px] md:flex-row md:items-center md:justify-between md:gap-10 [transform:translateZ(0)]",
+            "relative z-10 flex h-auto overflow-hidden [transform:translateZ(0)]",
+            isSquish
+              ? "flex-col gap-4 p-8"
+              : "flex-col gap-4 p-6 md:h-[250px] md:flex-row md:items-center md:justify-between md:gap-10",
             CARD_RADIUS_INNER,
           )}
         >
@@ -187,23 +207,68 @@ export default function CardSection({ isFrozen, onToggleFreeze, cardName, cardCo
           </div>
 
 
-          <div className="flex-1 flex justify-center md:justify-center">
-            <CardStack cards={displayCards} cardColor={cardColor} isFrozen={isFrozen} />
-          </div>
-
-          <AccountInfo
-            onAddCard={handleUpgradeClick}
-            isFrozen={isFrozen}
-            onToggleFreeze={onToggleFreeze}
-            cardName={cardName}
-            cardColor={cardColor}
-            onReloadClick={handleReceive}
-            onWithdrawClick={onWithdrawClick}
-          />
+          {isSquish ? (
+            <>
+              <div className="flex w-full min-w-0 items-center gap-5">
+                <div className="flex w-[172px] shrink-0 items-center justify-center">
+                  <CardStack
+                    cards={displayCards}
+                    cardColor={cardColor}
+                    isFrozen={isFrozen}
+                    layout={layout}
+                  />
+                </div>
+                <AccountInfo
+                  onAddCard={handleUpgradeClick}
+                  isFrozen={isFrozen}
+                  onToggleFreeze={onToggleFreeze}
+                  cardName={cardName}
+                  cardColor={cardColor}
+                  onReloadClick={handleReceive}
+                  onWithdrawClick={handleWithdraw}
+                  layout={layout}
+                  squishPart="summary"
+                />
+              </div>
+              <AccountInfo
+                onAddCard={handleUpgradeClick}
+                isFrozen={isFrozen}
+                onToggleFreeze={onToggleFreeze}
+                cardName={cardName}
+                cardColor={cardColor}
+                onReloadClick={handleReceive}
+                onWithdrawClick={handleWithdraw}
+                layout={layout}
+                squishPart="actions"
+              />
+            </>
+          ) : (
+            <>
+              <div className="flex min-w-0 flex-1 items-center justify-center">
+                <CardStack
+                  cards={displayCards}
+                  cardColor={cardColor}
+                  isFrozen={isFrozen}
+                  layout={layout}
+                />
+              </div>
+              <AccountInfo
+                onAddCard={handleUpgradeClick}
+                isFrozen={isFrozen}
+                onToggleFreeze={onToggleFreeze}
+                cardName={cardName}
+                cardColor={cardColor}
+                onReloadClick={handleReceive}
+                onWithdrawClick={handleWithdraw}
+                layout={layout}
+              />
+            </>
+          )}
         </div>
       </motion.div>
 
       <ReloadModal open={reloadOpen} onClose={() => setReloadOpen(false)} />
+      <WithdrawModal open={withdrawOpen} onClose={() => setWithdrawOpen(false)} />
       <UpgradeModal open={upgradeOpen} onOpenChange={setUpgradeOpen} />
     </>
   );

@@ -178,3 +178,21 @@
 .chat-panel-confirm-content[data-state="closed"] {
     animation: chat-panel-confirm-content-out 0.28s cubic-bezier(0.33, 1, 0.68, 1) forwards !important;
 }
+
+@keyframes candy-shimmer {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+.candy-shimmer {
+    background: linear-gradient(90deg, #846fff, #ff7a7a, #16e0a9, #846fff);
+    background-size: 200% 200%;
+    animation: candy-shimmer 1.5s infinite linear;
+}

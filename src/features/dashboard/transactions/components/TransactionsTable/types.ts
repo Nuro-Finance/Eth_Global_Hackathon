@@ -27,6 +27,10 @@ export interface TransactionsTableProps {
   /** Controlled global search (optional; embedded toolbar manages search by default). */
   globalFilter?: string;
   onGlobalFilterChange?: (value: string) => void;
+  /** md2 page slot: status pills without dot, 10px text */
+  statusCompact?: boolean;
+  /** Hide "Showing X to Y of Z …" under the table (sm embedded) */
+  showPaginationItemsInfo?: boolean;
 }
 
 export interface QuickFilter {
