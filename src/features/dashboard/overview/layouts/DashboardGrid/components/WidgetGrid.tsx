@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import CardSection from "../../../components/CardSection";
 import TransactionsPanel from "../../../components/TransactionsPanel";
 import StatisticsChart from "../../../components/StatisticsChart";
-import SmartInvestPanel from "../../../components/SmartInvestPanel";
 import BarChartWidget from "../../../components/BarChartWidget";
 import { GRID_ANIMATION } from "../config/animations";
 
@@ -14,13 +13,6 @@ const WIDGETS = [
     Component: CardSection,
     className: "col-span-1 md:col-span-2 xl:col-span-2 h-auto",
     delay: 0,
-  },
-  {
-    id: "smart-invest",
-    Component: SmartInvestPanel,
-    className:
-      "col-span-1 md:col-span-2 xl:col-span-1 xl:row-start-1 xl:col-start-3 xl:row-span-2 h-auto min-h-0",
-    delay: 0.1,
   },
   {
     id: "transactions",

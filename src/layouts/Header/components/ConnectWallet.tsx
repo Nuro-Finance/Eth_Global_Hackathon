@@ -47,7 +47,7 @@ export function ConnectWallet() {
   const [isOpen, setIsOpen] = useState(false);
   const showGlow = isHovered || isOpen;
 
-  // ===== DESIGN MODE BYPASS: INSTANT RENDER =====
+ // ===== DESIGN MODE BYPASS: INSTANT RENDER =====
   if (DESIGN_MODE) {
     const mockMenuItems = [
       { id: "copy", label: "Copy address", icon: <Copy className="h-4 w-4" />, onClick: () => {} },
@@ -116,16 +116,16 @@ function ConnectWalletPrivy({
   const { wallets } = useWallets();
   const pendingConnectRef = useRef(false);
 
-  // Day-6: prefer external wallets (MetaMask/Rabby/Coinbase/etc.) over
-  // the Privy-auto-created embedded wallet.
-  //
-  // Day-7 fix: previously, when there was NO external wallet, the
-  // fallback `wallets[0]` would grab the embedded wallet anyway, so a
-  // brand-new email-only signup saw a phantom 0xe798... address in the
-  // header even though they never connected a wallet. Now we filter
-  // out embedded from BOTH the wallets[] array and the linkedAccounts
-  // fallback. If nothing external is connected, address stays empty
-  // and the pill renders "Connect Wallet" CTA.
+ // Day-6: prefer external wallets (MetaMask/Rabby/Coinbase/etc.) over
+ // the Privy-auto-created embedded wallet.
+ //
+ // Day-7 fix: previously, when there was NO external wallet, the
+ // fallback `wallets[0]` would grab the embedded wallet anyway, so a
+ // brand-new email-only signup saw a phantom 0xe798... address in the
+ // header even though they never connected a wallet. Now we filter
+ // out embedded from BOTH the wallets[] array and the linkedAccounts
+ // fallback. If nothing external is connected, address stays empty
+ // and the pill renders "Connect Wallet" CTA.
   const externalWallet = wallets.find(
     (w) => String((w as { connectorType?: string }).connectorType || "") !== "embedded",
   );
@@ -158,7 +158,7 @@ function ConnectWalletPrivy({
       return;
     }
 
-    // Email/Google users are already authenticated — linkWallet opens the modal.
+ // Email/Google users are already authenticated — linkWallet opens the modal.
     linkWallet({
       description: "Connect a wallet to use with your Nuro account.",
       walletList,
@@ -210,14 +210,14 @@ function ConnectWalletPrivy({
     },
   ];
 
-  // 2026-05-25 fix: previously there was a silent-disabled button here that
-  // swallowed clicks while Privy was still hydrating. That ate Richard's
-  // clicks for two days. The Reload modal flow worked because it rendered
-  // deeper in the tree, after Privy had hydrated. Now: the live button at
-  // the bottom of this component always renders, and the `if (!ready) return`
-  // guard inside handleConnect short-circuits cleanly without a different
-  // disabled DOM element absorbing the click. Hydration is fast enough that
-  // users effectively never click during the window anyway.
+ // 2026-05-25 fix: previously there was a silent-disabled button here that
+ // swallowed clicks while Privy was still hydrating. That ate 
+ // clicks for two days. The Reload modal flow worked because it rendered
+ // deeper in the tree, after Privy had hydrated. Now: the live button at
+ // the bottom of this component always renders, and the `if (!ready) return`
+ // guard inside handleConnect short-circuits cleanly without a different
+ // disabled DOM element absorbing the click. Hydration is fast enough that
+ // users effectively never click during the window anyway.
 
 
   if (address) {

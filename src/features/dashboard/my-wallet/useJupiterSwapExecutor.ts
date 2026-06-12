@@ -5,18 +5,18 @@
  *
  * Drives the user-signs-once Solana swap flow end-to-end:
  *
- *   idle → fetching-quote → awaiting-signature → broadcasting → confirming → confirmed
- *                                                                             └→ error (terminal)
+ * idle → fetching-quote → awaiting-signature → broadcasting → confirming → confirmed
+ * └→ error (terminal)
  *
  * Each call to execute() runs the pipeline:
- *   1. POST /api/quote/swap-solana/firm with the user's pubkey + the
- *      destination ATA. Returns a base64 versioned Solana tx.
- *   2. Deserialize via VersionedTransaction.deserialize().
- *   3. Hand to Privy's useSolanaWallets() signTransaction() for the
- *      embedded-wallet signature.
- *   4. Broadcast via @solana/web3.js Connection.sendRawTransaction().
- *   5. Poll confirmTransaction until 'confirmed' (or fail past
- *      lastValidBlockHeight).
+ * 1. POST /api/quote/swap-solana/firm with the user's pubkey + the
+ * destination ATA. Returns a base64 versioned Solana tx.
+ * 2. Deserialize via VersionedTransaction.deserialize().
+ * 3. Hand to Privy's useSolanaWallets() signTransaction() for the
+ * embedded-wallet signature.
+ * 4. Broadcast via @solana/web3.js Connection.sendRawTransaction().
+ * 5. Poll confirmTransaction until 'confirmed' (or fail past
+ * lastValidBlockHeight).
  *
  * Why a hook (not just a service): we need React state for the progress
  * UX pill, plus retries that re-fetch a fresh firm quote — we can't
@@ -45,16 +45,16 @@ export type SwapExecStatus =
 export interface SwapExecState {
   status: SwapExecStatus;
   txHash: string | null;
-  /** Best-effort human-readable error reason for the UI. */
+ /** Best-effort human-readable error reason for the UI. */
   error: string | null;
-  /** Mirror of the firm-quote response so the UI can show route info. */
+ /** Mirror of the firm-quote response so the UI can show route info. */
   routeLabels: string[] | null;
   inAmountRaw: string | null;
   outAmountRaw: string | null;
-  /** When true, the swap output was routed to the user's Nuro Solana
-   *  deposit USDC ATA → CCTP monitor will bridge + credit card. When
-   *  false, output lands in the user's own ATA (no auto-reload). Drives
-   *  the "Sign & swap → card credit" vs "Sign & swap → wallet" copy. */
+ /** When true, the swap output was routed to the user's Nuro Solana
+ * deposit USDC ATA → CCTP monitor will bridge + credit card. When
+ * false, output lands in the user's own ATA (no auto-reload). Drives
+ * the "Sign & swap → card credit" vs "Sign & swap → wallet" copy. */
   depositRoutingActive: boolean;
 }
 
@@ -69,18 +69,18 @@ const INITIAL_STATE: SwapExecState = {
 };
 
 export interface ExecuteArgs {
-  /** Symbol from the Solana allowlist (e.g. 'PENGU') OR raw mint base58. */
+ /** Symbol from the Solana allowlist (e.g. 'PENGU') OR raw mint base58. */
   sellToken: string;
-  /** Human-readable input amount (e.g. '1.5'). */
+ /** Human-readable input amount (e.g. '1.5'). */
   amount: string;
-  /** Optional buy mint or symbol; backend defaults to USDC on Solana. */
+ /** Optional buy mint or symbol; backend defaults to USDC on Solana. */
   buyToken?: string;
-  /**
-   * Optional destination ATA to receive the swap output. When set, the
-   * single user signature swaps + deposits in one tx. Phase 3c will pass
-   * the user's Nuro Solana deposit USDC ATA here so output flows directly
-   * into the CCTP-monitored reserve account.
-   */
+ /**
+ * Optional destination ATA to receive the swap output. When set, the
+ * single user signature swaps + deposits in one tx. Phase 3c will pass
+ * the user's Nuro Solana deposit USDC ATA here so output flows directly
+ * into the CCTP-monitored reserve account.
+ */
   destinationTokenAccount?: string;
 }
 
@@ -100,7 +100,7 @@ function useSolanaSigner(): {
   const { address: pubkey, ready } = useSolanaAddress();
   let signer: ((tx: VersionedTransaction) => Promise<VersionedTransaction>) | null = null;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+ // eslint-disable-next-line @typescript-eslint/no-require-imports
     const solanaModule = require("@privy-io/react-auth/solana");
     const { useSolanaWallets } = solanaModule;
     if (typeof useSolanaWallets === "function") {
@@ -108,9 +108,9 @@ function useSolanaSigner(): {
       const wallets: any[] = result?.wallets || [];
       const embedded = wallets.find((w: any) => w?.walletClientType === "privy");
       const picked = embedded || wallets[0];
-      // Privy v3 Solana wallet exposes `signTransaction(tx) → signedTx`.
-      // Some builds also expose signAndSendTransaction; we don't use that
-      // path so we control the broadcast RPC explicitly.
+ // Privy v3 Solana wallet exposes `signTransaction(tx) → signedTx`.
+ // Some builds also expose signAndSendTransaction; we don't use that
+ // path so we control the broadcast RPC explicitly.
       if (picked && typeof picked.signTransaction === "function") {
         signer = (tx: VersionedTransaction) => picked.signTransaction(tx);
       }
@@ -142,8 +142,8 @@ export function useJupiterSwapExecutor() {
   const execute = useCallback(
     async (args: ExecuteArgs) => {
       if (inflightRef.current) {
-        // Refuse double-fire — protects against double-tap on the CTA
-        // before status has progressed past 'awaiting-signature'.
+ // Refuse double-fire — protects against double-tap on the CTA
+ // before status has progressed past 'awaiting-signature'.
         return;
       }
       if (!accessToken) {
@@ -169,7 +169,7 @@ export function useJupiterSwapExecutor() {
 
       inflightRef.current = true;
 
-      // ─── STEP 1: fetch firm quote + tx ─────────────────────────────────
+ // ─── STEP 1: fetch firm quote + tx ─────────────────────────────────
       setState({ ...INITIAL_STATE, status: "fetching-quote" });
       const params = new URLSearchParams({
         sellToken: args.sellToken,
@@ -202,7 +202,7 @@ export function useJupiterSwapExecutor() {
         return;
       }
 
-      // ─── STEP 2: deserialize ───────────────────────────────────────────
+ // ─── STEP 2: deserialize ───────────────────────────────────────────
       let tx: VersionedTransaction;
       try {
         const buf = Buffer.from(firm.swapTransaction, "base64");
@@ -217,7 +217,7 @@ export function useJupiterSwapExecutor() {
         return;
       }
 
-      // ─── STEP 3: user signs via Privy ──────────────────────────────────
+ // ─── STEP 3: user signs via Privy ──────────────────────────────────
       setState({
         ...INITIAL_STATE,
         status: "awaiting-signature",
@@ -230,7 +230,7 @@ export function useJupiterSwapExecutor() {
       try {
         signed = await signer(tx);
       } catch (err: any) {
-        // Most-common: user rejected the prompt
+ // Most-common: user rejected the prompt
         const rejected = /reject|denied|cancel/i.test(err?.message || "");
         inflightRef.current = false;
         setState({
@@ -241,7 +241,7 @@ export function useJupiterSwapExecutor() {
         return;
       }
 
-      // ─── STEP 4: broadcast ─────────────────────────────────────────────
+ // ─── STEP 4: broadcast ─────────────────────────────────────────────
       setState((s) => ({ ...s, status: "broadcasting" }));
       let txHash: string;
       try {
@@ -251,8 +251,8 @@ export function useJupiterSwapExecutor() {
         });
       } catch (err: any) {
         inflightRef.current = false;
-        // Common: BlockhashNotFound (>60s elapsed since quote), insufficient
-        // SOL for fee, or RPC unreachable. Surface a retry-able error.
+ // Common: BlockhashNotFound (>60s elapsed since quote), insufficient
+ // SOL for fee, or RPC unreachable. Surface a retry-able error.
         const msg = err?.message || "Broadcast failed";
         const stale = /blockhash|expired|not found/i.test(msg);
         setState({
@@ -263,15 +263,15 @@ export function useJupiterSwapExecutor() {
         return;
       }
 
-      // ─── STEP 5: poll confirmation ─────────────────────────────────────
+ // ─── STEP 5: poll confirmation ─────────────────────────────────────
       setState((s) => ({ ...s, status: "confirming", txHash }));
       try {
         const conf = await connection.confirmTransaction(
           {
             signature: txHash,
             blockhash: tx.message.recentBlockhash,
-            // Jupiter response includes lastValidBlockHeight; if missing
-            // (older response), fall back to the polling default.
+ // Jupiter response includes lastValidBlockHeight; if missing
+ // (older response), fall back to the polling default.
             lastValidBlockHeight: firm.lastValidBlockHeight || (await connection.getBlockHeight()) + 150,
           },
           "confirmed",
@@ -295,7 +295,7 @@ export function useJupiterSwapExecutor() {
         return;
       }
 
-      // ─── DONE ──────────────────────────────────────────────────────────
+ // ─── DONE ──────────────────────────────────────────────────────────
       inflightRef.current = false;
       setState((s) => ({ ...s, status: "confirmed" }));
     },
@@ -306,9 +306,9 @@ export function useJupiterSwapExecutor() {
     ...state,
     execute,
     reset,
-    /** True when the hook is ready to accept an execute() call. */
+ /** True when the hook is ready to accept an execute() call. */
     canExecute: ready && !!signer && !!accessToken && !!pubkey,
-    /** Public for UI display. */
+ /** Public for UI display. */
     pubkey,
   };
 }

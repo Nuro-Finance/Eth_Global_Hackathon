@@ -39,12 +39,12 @@ function client(): AxiosInstance {
     headers: { 'Content-Type': 'application/json' },
     timeout: 10000,
   })
-  // Helm HELM-101 — track outbound requests. Observe-only unless
-  // HELM_EGRESS_ENFORCE=on.
+ // Helm egress-observe — track outbound requests. Observe-only unless
+ // HELM_EGRESS_ENFORCE=on.
   try {
-    // Lazy require so modules that import jupiter-client at test-time
-    // don't need the full heimdall boot chain.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+ // Lazy require so modules that import jupiter-client at test-time
+ // don't need the full security boot chain.
+ // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { instrumentAxios } = require('./helm')
     instrumentAxios(_client, 'jupiter-client')
   } catch { /* heimdall not initialized yet — skip */ }
@@ -107,9 +107,9 @@ async function refreshSolanaAllowlistSnapshot(): Promise<void> {
     solanaAllowlistByMint = new Map(next.map((t) => [t.mint, t]))
     solanaAllowlistLastRefresh = Date.now()
   } catch (err: any) {
-    // Keep previous snapshot on error — safer than wiping the allowlist
-    // (which would disable every Solana quote silently). Log so audit
-    // trails pick it up.
+ // Keep previous snapshot on error — safer than wiping the allowlist
+ // (which would disable every Solana quote silently). Log so audit
+ // trails pick it up.
     console.warn(`[jupiter] Solana allowlist refresh failed: ${err.message?.slice(0, 80)}`)
   }
 }
@@ -127,7 +127,7 @@ export async function forceRefreshSolanaAllowlist(): Promise<void> {
 }
 
 /** Sync read of the snapshot. Await ensureSolanaAllowlistFresh() first if
- *  freshness matters (admin panel, monitor poll). */
+ * freshness matters (admin panel, monitor poll). */
 export function getSolanaAllowlist(): SolanaTokenInfo[] {
   return solanaAllowlistSnapshot
 }
@@ -207,9 +207,9 @@ export async function getJupiterQuote(
     const data = res.data
     if (!data || !data.outAmount) return null
 
-    // Output is USDC (6 decimals) in our Phase 1 flow. We hardcode the
-    // decimals lookup against our Solana catalog so that if we ever quote
-    // against a non-USDC output (Phase 2+), this stays correct.
+ // Output is USDC (6 decimals) in our Phase 1 flow. We hardcode the
+ // decimals lookup against our Solana catalog so that if we ever quote
+ // against a non-USDC output (Phase 2+), this stays correct.
     const outputInfo = findSolanaTokenByMint(data.outputMint)
     const outDecimals = outputInfo?.decimals ?? 6
     const buyAmountUsd = Number(data.outAmount) / 10 ** outDecimals
@@ -236,8 +236,8 @@ export async function getJupiterQuote(
       source: 'jupiter',
     }
   } catch (err: any) {
-    // 422 = no route found for pair; 400 = bad mint; all network errors here
-    // are non-fatal — caller falls back to next source.
+ // 422 = no route found for pair; 400 = bad mint; all network errors here
+ // are non-fatal — caller falls back to next source.
     const status = err?.response?.status
     if (status && status >= 400 && status < 500) {
       console.warn(`[jupiter] no route ${inputMint}→${outputMint} (HTTP ${status})`)
@@ -258,7 +258,7 @@ async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Prom
   const hit = _cache.get(key) as CachedEntry<T> | undefined
   if (hit && hit.expiresAt > now) return hit.value
   const value = await fn()
-  // Don't cache null — we want retries on the next call if Jupiter blipped.
+ // Don't cache null — we want retries on the next call if Jupiter blipped.
   if (value !== null && value !== undefined) {
     _cache.set(key, { value, expiresAt: now + ttlMs })
   }
@@ -287,11 +287,11 @@ export async function getJupiterQuoteCached(
 //
 // The destinationTokenAccount parameter is the magic that lets us do a
 // one-signature flow:
-//   - User's wallet signs ONE Solana tx
-//   - Tx swaps PENGU/BONK/etc → USDC AND deposits the output USDC at OUR
-//     Nuro Solana USDC ATA (associated token account)
-//   - Existing CCTP monitor sees USDC arrive at our deposit address →
-//     burns USDC on Solana → mints USDC on Arbitrum → credits card
+// - User's wallet signs ONE Solana tx
+// - Tx swaps PENGU/BONK/etc → USDC AND deposits the output USDC at OUR
+// Nuro Solana USDC ATA (associated token account)
+// - Existing CCTP monitor sees USDC arrive at our deposit address →
+// burns USDC on Solana → mints USDC on Arbitrum → credits card
 //
 // Without destinationTokenAccount, Jupiter would deposit the swap output
 // in the user's own ATA, requiring a SECOND user signature for an SPL
@@ -305,15 +305,15 @@ export async function getJupiterQuoteCached(
 const JUPITER_SWAP_PATH = '/swap/v1/swap'
 
 export interface JupiterSwapTxResult {
-  /** Base64-encoded versioned Solana transaction. FE deserializes with
-   *  VersionedTransaction.deserialize(Buffer.from(swapTransaction, 'base64')). */
+ /** Base64-encoded versioned Solana transaction. FE deserializes with
+ * VersionedTransaction.deserialize(Buffer.from(swapTransaction, 'base64')). */
   swapTransaction: string
-  /** When this quote/tx becomes invalid. Solana blockhashes have a ~150-slot
-   *  validity window (~60s). Past this, sign+send will fail with
-   *  BlockhashNotFound and we re-fetch. */
+ /** When this quote/tx becomes invalid. Solana blockhashes have a ~150-slot
+ * validity window (~60s). Past this, sign+send will fail with
+ * BlockhashNotFound and we re-fetch. */
   lastValidBlockHeight?: number
-  /** Mirror back the input/output mints + amounts so the FE doesn't have
-   *  to re-derive from the original quote. */
+ /** Mirror back the input/output mints + amounts so the FE doesn't have
+ * to re-derive from the original quote. */
   inputMint: string
   outputMint: string
   inAmount: string
@@ -344,8 +344,8 @@ export async function getJupiterSwapTx(opts: {
   userPublicKey: string
   destinationTokenAccount?: string
 }): Promise<JupiterSwapTxResult | null> {
-  // Fetch a fresh quote (uncached — 60s blockhash window means we don't want
-  // to reuse a 30s-old quote for tx construction).
+ // Fetch a fresh quote (uncached — 60s blockhash window means we don't want
+ // to reuse a 30s-old quote for tx construction).
   let quote: JupiterQuoteRaw
   try {
     const quoteRes = await client().get<JupiterQuoteRaw>(JUPITER_QUOTE_PATH, {
@@ -365,15 +365,15 @@ export async function getJupiterSwapTx(opts: {
     return null
   }
 
-  // Construct the swap tx
+ // Construct the swap tx
   try {
     const swapBody: any = {
       quoteResponse: quote,
       userPublicKey: opts.userPublicKey,
-      // Wraps SOL automatically and unwraps any leftover. Sane default.
+ // Wraps SOL automatically and unwraps any leftover. Sane default.
       wrapAndUnwrapSol: true,
-      // Provider-suggested compute unit pricing — Jupiter picks a sane
-      // value based on current network congestion.
+ // Provider-suggested compute unit pricing — Jupiter picks a sane
+ // value based on current network congestion.
       dynamicComputeUnitLimit: true,
       prioritizationFeeLamports: 'auto',
       asLegacyTransaction: false, // versioned tx — required for routes >2 hops

@@ -80,7 +80,7 @@ const MessageActions = ({
     onCopy?.();
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
-    // Pointer clicks only: blur so :focus doesn’t stack with stuck :hover near glass layers; keep focus for keyboard activation (detail 0).
+ // Pointer clicks only: blur so :focus doesn’t stack with stuck :hover near glass layers; keep focus for keyboard activation (detail 0).
     if (e.detail > 0) {
       queueMicrotask(() => e.currentTarget.blur());
     }
@@ -277,7 +277,7 @@ const BYOK_MODAL_CASCADE_VARIANTS = {
 const BYOK_GLASS_SURFACE_STYLE: CSSProperties = {
   WebkitBackdropFilter: "blur(var(--glass-blur-modal))",
   backdropFilter: "blur(var(--glass-blur-modal))",
-  /** Own compositor layer so blur is not gated on a parent's opacity tween. */
+ /** Own compositor layer so blur is not gated on a parent's opacity tween. */
   transform: "translateZ(0)",
 };
 
@@ -430,7 +430,7 @@ function buildAssistantDemoMessages(): ChatMessage[] {
 type ProviderKeyState = {
   key: string;
   health: KeyHealth;
-  /** Server message when verification fails */
+ /** Server message when verification fails */
   verifyMessage?: string;
 };
 
@@ -501,7 +501,7 @@ function ByokVerifyStatusSlot({
 type ChatPanelConfirmDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Portals into this node so overlay/content stay inside the chat panel (must be `position: relative`). */
+ /** Portals into this node so overlay/content stay inside the chat panel (must be `position: relative`). */
   portalContainer: HTMLElement | null;
   title: string;
   description: string;
@@ -574,7 +574,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
   const accessToken = (session as { accessToken?: string } | null)?.accessToken ?? null;
   const [chatPanelRootEl, setChatPanelRootEl] = useState<HTMLDivElement | null>(null);
   const [message, setMessage] = useState("");
-  /** Tap-to-show meta on touch / coarse pointer (hover alone is unreliable). */
+ /** Tap-to-show meta on touch / coarse pointer (hover alone is unreliable). */
   const [openMessageMetaId, setOpenMessageMetaId] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -597,7 +597,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     const measure = () => setComposerHeight(el.getBoundingClientRect().height);
     measure();
 
-    // Keep scroll padding in sync with textarea growth and responsive layout.
+ // Keep scroll padding in sync with textarea growth and responsive layout.
     const ro = new ResizeObserver(() => measure());
     ro.observe(el);
     window.addEventListener("resize", measure);
@@ -627,11 +627,11 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
   const [gemini, setGemini] = useState<ProviderKeyState>({ key: "", health: "not_set" });
   const [byokIntroMount] = useState(() => readInitialByokIntroMount());
   const [keysModalOpen, setKeysModalOpen] = useState(byokIntroMount.keysModalOpen);
-  /** Bumped when the entry card should replay its stagger (modal session that lands on entry). */
+ /** Bumped when the entry card should replay its stagger (modal session that lands on entry). */
   const [byokEntryCascadeKey, setByokEntryCascadeKey] = useState(byokIntroMount.byokEntryCascadeKey);
-  /** Bumped when the keys form should replay its stagger (Connect API open, entry → keys). */
+ /** Bumped when the keys form should replay its stagger (Connect API open, entry → keys). */
   const [byokKeysCascadeKey, setByokKeysCascadeKey] = useState(0);
-  /** Remount shell reveal + cascade when overlay opens from closed or keys sheet replays. */
+ /** Remount shell reveal + cascade when overlay opens from closed or keys sheet replays. */
   const [byokShellSessionKey, setByokShellSessionKey] = useState(0);
   const prevKeysModalOpenRef = useRef(false);
 
@@ -646,32 +646,32 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     }
   }, [keysModalOpen]);
 
-  /** When true, `setKeysPage("entry")` / success reset wait until BYOK overlay exit finishes — keeps scrim + card one surface while fading. */
+ /** When true, `setKeysPage("entry")` / success reset wait until BYOK overlay exit finishes — keeps scrim + card one surface while fading. */
   const byokOverlayClosePendingRef = useRef(false);
   const [disconnectAllConfirmOpen, setDisconnectAllConfirmOpen] = useState(false);
-  /** Turning off the active live tier switch → demo; confirm before `setModel("demo")`. */
+ /** Turning off the active live tier switch → demo; confirm before `setModel("demo")`. */
   const [switchToDemoConfirmOpen, setSwitchToDemoConfirmOpen] = useState(false);
   const [keysPage, setKeysPage] = useState<"entry" | "keys" | "keys-success">("entry");
-  /** Shown on the post-commit success pane (same modal shell). */
+ /** Shown on the post-commit success pane (same modal shell). */
   const [byokSuccessContext, setByokSuccessContext] = useState<{
     provider: ByokProvider;
   } | null>(null);
-  /** First-ever BYOK commit: apply live intro when the success sheet closes (Start chatting or backdrop). */
+ /** First-ever BYOK commit: apply live intro when the success sheet closes (Start chatting or backdrop). */
   const byokNeedsIntroAfterSuccessRef = useRef(false);
   const [fallbackToDemo, setFallbackToDemo] = useState(true);
   const [verifyBusy, setVerifyBusy] = useState<ByokProvider | null>(null);
-  /** Blocks overlapping Test clicks; avoids disabling all BYOK rows (ghost `disabled:opacity-50` would flash every row). */
+ /** Blocks overlapping Test clicks; avoids disabling all BYOK rows (ghost `disabled:opacity-50` would flash every row). */
   const byokVerifyInFlightRef = useRef(false);
-  /** Increment on disconnect / modal close so late verify responses never repopulate feedback or fight empty inputs. */
+ /** Increment on disconnect / modal close so late verify responses never repopulate feedback or fight empty inputs. */
   const byokVerifySessionRef = useRef(0);
 
-  /** Ephemeral row message beside Test; cleared after `BYOK_VERIFY_FEEDBACK_MS` so the modal height stays stable. */
+ /** Ephemeral row message beside Test; cleared after `BYOK_VERIFY_FEEDBACK_MS` so the modal height stays stable. */
   const BYOK_VERIFY_FEEDBACK_MS = 10_000;
   const [byokVerifyFeedback, setByokVerifyFeedback] = useState<
     Partial<Record<ByokProvider, "valid" | "invalid">>
   >({});
-  // window.setTimeout returns `number` in browsers; the ref is typed to that
-  // (not Node's Timeout) since this component is "use client" only.
+ // window.setTimeout returns `number` in browsers; the ref is typed to that
+ // (not Node's Timeout) since this component is "use client" only.
   const byokVerifyFeedbackTimersRef = useRef<
     Partial<Record<ByokProvider, number>>
   >({});
@@ -742,7 +742,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     };
   }, []);
 
-  // Native 1:1 Header Scroll Tracking
+ // Native 1:1 Header Scroll Tracking
   const headerRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef(0);
   const HEADER_TOP_PX = 16; // `top-4`
@@ -752,7 +752,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     revealScrollbarWhileScrolling(e.currentTarget);
     const currentScrollY = e.currentTarget.scrollTop;
     const maxOffset = Math.max(0, headerHeight + HEADER_TOP_PX + HEADER_HIDE_EXTRA_PX);
-    // Drive header position directly from scrollTop to avoid drift/peeking.
+ // Drive header position directly from scrollTop to avoid drift/peeking.
     const newOffset = Math.max(0, Math.min(currentScrollY, maxOffset));
 
     if (newOffset !== offsetRef.current) {
@@ -764,7 +764,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       }
     }
   };
-  /** Key material in LS; `byokCommitSaved` is set only on Save/Continue — Test never sets it. */
+ /** Key material in LS; `byokCommitSaved` is set only on Save/Continue — Test never sets it. */
   const lsByokKey = (storageKey: string) =>
     typeof window !== "undefined" ? window.localStorage.getItem(storageKey)?.trim() ?? "" : "";
 
@@ -789,11 +789,11 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
 
   const hasConnectedProvider = hasPersistedOpenAi || hasPersistedAnthropic || hasPersistedGemini;
 
-  /** BYOK keys sheet — same rule as hasPersisted*: LS key match + commit flag. */
+ /** BYOK keys sheet — same rule as hasPersisted*: LS key match + commit flag. */
   const lsPersistedOpenAiKey = lsByokKey("nuro.chat.key.openai");
   const lsPersistedAnthropicKey = lsByokKey("nuro.chat.key.anthropic");
   const lsPersistedGeminiKey = lsByokKey("nuro.chat.key.gemini");
-  /** Committed LS key matches this row’s input — show Clear (removes persisted key + drops live model to demo when it was active). */
+ /** Committed LS key matches this row’s input — show Clear (removes persisted key + drops live model to demo when it was active). */
   const showByokModalClearOpenAi =
     lsPersistedOpenAiKey.length > 0 &&
     openAi.key.trim() === lsPersistedOpenAiKey &&
@@ -806,9 +806,9 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     lsPersistedGeminiKey.length > 0 &&
     gemini.key.trim() === lsPersistedGeminiKey &&
     byokCommitSaved("gemini");
-  /** Persisted keys + user picked a live provider — drives tier menu, header “Live”, etc. Demo mode always uses the demo shell even if keys remain in storage. */
+ /** Persisted keys + user picked a live provider — drives tier menu, header “Live”, etc. Demo mode always uses the demo shell even if keys remain in storage. */
   const isLiveByokMode = hasConnectedProvider && model !== "demo";
-  /** Single stored BYOK key — which vendor is connected (persisted). */
+ /** Single stored BYOK key — which vendor is connected (persisted). */
   const connectedByokVendor: ByokProvider | null = hasPersistedOpenAi
     ? "openai"
     : hasPersistedAnthropic
@@ -854,8 +854,8 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
   useLayoutEffect(() => {
     sanitizeByokLocalStorage();
 
-    // Legacy "auto" mode was deprecated; cast through string lets us match it
-    // for migration without widening the ProviderMode type.
+ // Legacy "auto" mode was deprecated; cast through string lets us match it
+ // for migration without widening the ProviderMode type.
     const savedMode = window.localStorage.getItem("nuro.chat.mode") as string | null;
     const savedOpenAi = window.localStorage.getItem("nuro.chat.key.openai");
     const savedAnthropic = window.localStorage.getItem("nuro.chat.key.anthropic");
@@ -876,7 +876,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
         savedMode === "demo" &&
         (savedOpenAi || savedAnthropic || savedGemini)
       ) {
-        /** Mode left on demo after BYOK commit — align with committed vendor so live UI shows. */
+ /** Mode left on demo after BYOK commit — align with committed vendor so live UI shows. */
         const oaC = !!savedOpenAi && window.localStorage.getItem("nuro.chat.byok.commit.openai") === "1";
         const antC = !!savedAnthropic && window.localStorage.getItem("nuro.chat.byok.commit.anthropic") === "1";
         const gemC = !!savedGemini && window.localStorage.getItem("nuro.chat.byok.commit.gemini") === "1";
@@ -884,13 +884,13 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
         setModel(next);
         if (next !== "demo") window.localStorage.setItem("nuro.chat.mode", next);
       } else {
-        // savedMode is narrowed by the .includes() guard above; the cast
-        // re-asserts that to satisfy TS after we widened the load to string.
+ // savedMode is narrowed by the .includes() guard above; the cast
+ // re-asserts that to satisfy TS after we widened the load to string.
         setModel(savedMode as ProviderMode);
       }
     }
 
-    /** After stripUncommittedByokKeysFromLs, any remaining key has a matching commit flag. */
+ /** After stripUncommittedByokKeysFromLs, any remaining key has a matching commit flag. */
     if (savedOpenAi) {
       if (savedAnthropic) window.localStorage.removeItem("nuro.chat.key.anthropic");
       if (savedGemini) window.localStorage.removeItem("nuro.chat.key.gemini");
@@ -902,7 +902,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       setGemini({ key: savedGemini, health: "connected" });
     }
 
-    /** `nuro.chat.mode` missing or still demo while a committed key exists (e.g. legacy state). */
+ /** `nuro.chat.mode` missing or still demo while a committed key exists (e.g. legacy state). */
     {
       const m = window.localStorage.getItem("nuro.chat.mode") as ProviderMode | null;
       const oaC = !!savedOpenAi && window.localStorage.getItem("nuro.chat.byok.commit.openai") === "1";
@@ -945,10 +945,10 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => buildAssistantDemoMessages());
   const assistantTimeoutsRef = useRef<Record<string, number>>({});
-  // Per-message AbortController for live streaming so the Stop button cancels
-  // the in-flight fetch instead of just hiding the pending bubble.
+ // Per-message AbortController for live streaming so the Stop button cancels
+ // the in-flight fetch instead of just hiding the pending bubble.
   const assistantAbortRef = useRef<Record<string, AbortController>>({});
-  /** Tracks live-intro vs demo scroll transcript; kept aligned with `restoreDemoChatTranscript` / `applyLiveIntroChatTranscript`. */
+ /** Tracks live-intro vs demo scroll transcript; kept aligned with `restoreDemoChatTranscript` / `applyLiveIntroChatTranscript`. */
   const liveTranscriptSyncedRef = useRef<boolean | null>(null);
   const clearAllAssistantTimeouts = () => {
     for (const id of Object.keys(assistantTimeoutsRef.current)) {
@@ -1037,7 +1037,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     };
   }, [activeDestinationId, dashboardCards]);
 
-  /** Call only after the user commits keys (Save and continue), not on load or Continue dismiss. */
+ /** Call only after the user commits keys (Save and continue), not on load or Continue dismiss. */
   const applyLiveIntroChatTranscript = () => {
     clearAllAssistantTimeouts();
     liveTranscriptSyncedRef.current = true;
@@ -1046,10 +1046,10 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     setMessages(intro);
   };
 
-  /**
-   * Full demo scroll thread — use only when explicitly requested (e.g. dev reset).
-   * Never run on disconnect: users keep their real chat after connecting once.
-   */
+ /**
+ * Full demo scroll thread — use only when explicitly requested (e.g. dev reset).
+ * Never run on disconnect: users keep their real chat after connecting once.
+ */
   const restoreDemoChatTranscript = () => {
     clearAllAssistantTimeouts();
     liveTranscriptSyncedRef.current = false;
@@ -1058,7 +1058,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     setMessages(demo);
   };
 
-  /** Live connected UI uses single intro line on load / when entering live. Leaving live (disconnect) does not wipe messages. */
+ /** Live connected UI uses single intro line on load / when entering live. Leaving live (disconnect) does not wipe messages. */
   useEffect(() => {
     if (isLiveByokMode) {
       if (liveTranscriptSyncedRef.current !== true) {
@@ -1076,7 +1076,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
   }, [isLiveByokMode, activeDestinationId]);
 
   const uid = () => {
-    // Next/modern browsers generally have crypto; fallback for safety
+ // Next/modern browsers generally have crypto; fallback for safety
     return globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2);
   };
 
@@ -1088,23 +1088,23 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     return "demo";
   };
 
-  /**
-   * Queue an assistant reply for `assistantId`. Two paths:
-   *
-   *  - DEMO mode (`providerForTurn === "demo"`): canned response after 900ms.
-   *    Chris's original simulator preserved for the no-key experience.
-   *
-   *  - LIVE mode (openai / anthropic / gemini): real streaming call to
-   *    `/api/chat` with the user's BYOK key + selected tier. Text deltas
-   *    accumulate into the message content as they arrive (true SSE
-   *    streaming). On error or no-key, optionally falls back to demo
-   *    when `fallbackToDemo` is on.
-   *
-   * `priorMessages` is the conversation history INCLUDING the just-added user
-   * turn but EXCLUDING the pending assistant placeholder — caller computes it
-   * before calling setMessages, since reading state from inside the callback
-   * is racy.
-   */
+ /**
+ * Queue an assistant reply for `assistantId`. Two paths:
+ *
+ * - DEMO mode (`providerForTurn === "demo"`): canned response after 900ms.
+ * Chris's original simulator preserved for the no-key experience.
+ *
+ * - LIVE mode (openai / anthropic / gemini): real streaming call to
+ * `/api/chat` with the user's BYOK key + selected tier. Text deltas
+ * accumulate into the message content as they arrive (true SSE
+ * streaming). On error or no-key, optionally falls back to demo
+ * when `fallbackToDemo` is on.
+ *
+ * `priorMessages` is the conversation history INCLUDING the just-added user
+ * turn but EXCLUDING the pending assistant placeholder — caller computes it
+ * before calling setMessages, since reading state from inside the callback
+ * is racy.
+ */
   const scheduleAssistant = (
     assistantId: string,
     originalText: string,
@@ -1113,7 +1113,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     liveDisplayLabel: string,
     priorMessages: ChatMessage[] = []
   ) => {
-    // === Demo path — unchanged from Chris's original ===
+ // === Demo path — unchanged from Chris's original ===
     if (providerForTurn === "demo") {
       const timeoutId = window.setTimeout(() => {
         setMessages((prev) =>
@@ -1132,7 +1132,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       return;
     }
 
-    // === Live path — real LLM streaming via /api/chat ===
+ // === Live path — real LLM streaming via /api/chat ===
     const apiKey =
       typeof window !== "undefined"
         ? window.localStorage.getItem(`nuro.chat.key.${providerForTurn}`)?.trim() ?? ""
@@ -1145,7 +1145,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
           : geminiModelTier;
 
     if (!apiKey) {
-      // Key disappeared between turn-start and now — fallback to demo if allowed.
+ // Key disappeared between turn-start and now — fallback to demo if allowed.
       const fallbackContent = fallbackToDemo
         ? `Demo fallback: ${liveDisplayLabel} key is no longer connected. Continuing in Demo Mode for this reply.`
         : "Live provider not connected. Add an API key in the keys panel.";
@@ -1157,8 +1157,8 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       return;
     }
 
-    // Build the API-shape message thread (only role + content). Skip system
-    // turns and the pending assistant placeholder.
+ // Build the API-shape message thread (only role + content). Skip system
+ // turns and the pending assistant placeholder.
     const apiMessages = priorMessages
       .filter(
         (m) =>
@@ -1169,7 +1169,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
 
     if (apiMessages.length === 0) {
-      // Defensive: nothing to send; surface a friendly "send something" hint.
+ // Defensive: nothing to send; surface a friendly "send something" hint.
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId ? { ...m, status: "sent", content: "(no message to send)" } : m
@@ -1208,7 +1208,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
 
-          // SSE framing: events delimited by `\n\n`, each line `data: <json>`.
+ // SSE framing: events delimited by `\n\n`, each line `data: <json>`.
           let idx;
           while ((idx = buffer.indexOf("\n\n")) >= 0) {
             const eventBlock = buffer.slice(0, idx);
@@ -1232,19 +1232,19 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
                   );
                 }
               } catch (e: any) {
-                // re-throw to outer catch for unified error handling
+ // re-throw to outer catch for unified error handling
                 throw e;
               }
             }
           }
         }
 
-        // Mark complete
+ // Mark complete
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, status: "sent" } : m))
         );
       } catch (err: any) {
-        // Aborted = user clicked Stop; the handler already sets [Stopped].
+ // Aborted = user clicked Stop; the handler already sets [Stopped].
         if (err?.name === "AbortError") return;
 
         const errMsg = err?.message ?? "stream failed";
@@ -1271,7 +1271,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
   };
 
   const resendAssistant = (assistantId: string) => {
-    // Find the original message + attempt so we can re-run
+ // Find the original message + attempt so we can re-run
     let nextAttempt = 2;
     let originalText = "";
 
@@ -1293,7 +1293,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       );
     });
 
-    // Clear old timeout if present + abort any in-flight stream
+ // Clear old timeout if present + abort any in-flight stream
     const old = assistantTimeoutsRef.current[assistantId];
     if (old) window.clearTimeout(old);
     const oldAbort = assistantAbortRef.current[assistantId];
@@ -1302,10 +1302,10 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       delete assistantAbortRef.current[assistantId];
     }
 
-    // Build conversation history up to (but excluding) the assistant being
-    // retried — i.e. all messages with id !== assistantId, in their current
-    // order. Filter to those with content so we don't poison the thread with
-    // pending placeholders.
+ // Build conversation history up to (but excluding) the assistant being
+ // retried — i.e. all messages with id !== assistantId, in their current
+ // order. Filter to those with content so we don't poison the thread with
+ // pending placeholders.
     const priorMessagesForApi = messages.filter(
       (m) => m.id !== assistantId && typeof m.content === "string" && m.content.length > 0
     );
@@ -1410,8 +1410,8 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
       timestamp: Date.now(),
     };
 
-    // Build the conversation history WITH the new user turn but WITHOUT the
-    // pending assistant placeholder — that's what /api/chat needs as context.
+ // Build the conversation history WITH the new user turn but WITHOUT the
+ // pending assistant placeholder — that's what /api/chat needs as context.
     const priorMessagesForApi = [...messages, userMsg];
 
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
@@ -1428,9 +1428,9 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
   const isStreaming = messages.some((m) => m.status === "pending");
 
   const handleStop = () => {
-    // Clear all pending timers + abort any in-flight live stream + mark pending
-    // messages as stopped. Demo turns just have a setTimeout; live turns have
-    // an AbortController on assistantAbortRef.
+ // Clear all pending timers + abort any in-flight live stream + mark pending
+ // messages as stopped. Demo turns just have a setTimeout; live turns have
+ // an AbortController on assistantAbortRef.
     setMessages((prev) =>
       prev.map((m) => {
         if (m.status !== "pending") return m;
@@ -1444,8 +1444,8 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
           abortController.abort();
           delete assistantAbortRef.current[m.id];
         }
-        // Preserve any partial streamed content; only show "[Stopped]" if the
-        // user hit Stop before any text arrived.
+ // Preserve any partial streamed content; only show "[Stopped]" if the
+ // user hit Stop before any text arrived.
         return {
           ...m,
           status: "sent",
@@ -1463,7 +1463,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     setKeysPage("keys");
   };
 
-  /** Opens the key form sheet (not the entry card) from chrome / menus. */
+ /** Opens the key form sheet (not the entry card) from chrome / menus. */
   const openByokKeysSheet = () => {
     byokOverlayClosePendingRef.current = false;
     setByokSuccessContext(null);
@@ -1476,7 +1476,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     setKeysModalOpen(true);
   };
 
-  /** Remove key material that was never committed via Save/Continue (drafts must not survive modal close). */
+ /** Remove key material that was never committed via Save/Continue (drafts must not survive modal close). */
   const purgeUncommittedByokKeysFromLs = () => {
     if (typeof window === "undefined") return;
     const committed = (p: ByokProvider) =>
@@ -1486,7 +1486,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     if (!committed("gemini")) window.localStorage.removeItem("nuro.chat.key.gemini");
   };
 
-  /** Discard draft key text when the sheet closes — inputs reflect only Save/Continue–committed LS keys. */
+ /** Discard draft key text when the sheet closes — inputs reflect only Save/Continue–committed LS keys. */
   const syncByokKeyInputsFromPersistence = () => {
     if (typeof window === "undefined") return;
     const oa = window.localStorage.getItem("nuro.chat.key.openai")?.trim() ?? "";
@@ -1538,7 +1538,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     try {
       sessionStorage.setItem("nuro.chat.byok.dismissedThisLayoutVisit", "1");
     } catch {
-      /* private mode */
+ /* private mode */
     }
     const hasAnyStoredKey =
       !!window.localStorage.getItem("nuro.chat.key.openai") ||
@@ -1549,7 +1549,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     }
   };
 
-  /** Every time the BYOK sheet opens, drop orphan LS keys and align inputs — survives missed dismiss handlers while panel stays mounted. */
+ /** Every time the BYOK sheet opens, drop orphan LS keys and align inputs — survives missed dismiss handlers while panel stays mounted. */
   useEffect(() => {
     if (!keysModalOpen || typeof window === "undefined") return;
     byokVerifySessionRef.current += 1;
@@ -1558,10 +1558,10 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     clearAllByokVerifyFeedback();
     setVerifyBusy(null);
     byokVerifyInFlightRef.current = false;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run when sheet visibility toggles; helpers are stable per render
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run when sheet visibility toggles; helpers are stable per render
   }, [keysModalOpen]);
 
-  /** Save requires a provider that passed Test (connected). */
+ /** Save requires a provider that passed Test (connected). */
   const canSaveByok =
     (openAi.health === "connected" && openAi.key.trim().length > 0) ||
     (anthropic.health === "connected" && anthropic.key.trim().length > 0) ||
@@ -1588,7 +1588,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
     const verifyToken = byokVerifySessionRef.current;
     setVerifyBusy(provider);
     try {
-      /** Dev bypass for recordings (`1234`). Route mirrors this — client skips the round trip. */
+ /** Dev bypass for recordings (`1234`). Route mirrors this — client skips the round trip. */
       let ok = false;
       let errText: string | undefined;
       if (provider === "openai" && trimmed === "1234") {
@@ -1829,8 +1829,8 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
           onScroll={handleScroll}
           className="relative z-0 isolate transform-gpu scrollbar-autohide [scrollbar-gutter:auto] flex min-h-0 flex-1 overflow-y-auto overscroll-contain px-8 pt-[90px] text-xs text-[var(--color-text-muted)]"
           style={{
-            // Footer composer is absolutely positioned. Pad the scroll region so the last message can scroll
-            // above it (even when the textarea grows).
+ // Footer composer is absolutely positioned. Pad the scroll region so the last message can scroll
+ // above it (even when the textarea grows).
             paddingBottom: Math.max(200, composerHeight + 64),
             scrollPaddingBottom: Math.max(200, composerHeight + 64),
           }}
@@ -1871,7 +1871,7 @@ export function AssistantChatPanelV2({ onClose }: AssistantChatPanelProps) {
                             </span>
                             <MessageActions
                               onCopy={() => navigator.clipboard.writeText(m.content ?? "")}
-                              // Refresh on user bubble should regenerate the next assistant reply (if present).
+ // Refresh on user bubble should regenerate the next assistant reply (if present).
                               onRefresh={() => {
                                 const idx = messages.findIndex((x) => x.id === m.id);
                                 if (idx === -1) return;

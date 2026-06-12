@@ -33,9 +33,9 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     overlayClassName?: string;
     closeClassName?: string;
-    /** When true, the default absolute close control is omitted (use an inline DialogClose). */
+ /** When true, the default absolute close control is omitted (use an inline DialogClose). */
     hideClose?: boolean;
-    /** When true, no dimmed backdrop is rendered (modal panel only). */
+ /** When true, no dimmed backdrop is rendered (modal panel only). */
     hideOverlay?: boolean;
   }
 >(({ className, overlayClassName, closeClassName, hideClose, hideOverlay, children, ...props }, ref) => (

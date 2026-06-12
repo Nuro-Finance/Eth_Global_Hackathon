@@ -4,15 +4,15 @@ import { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
-  /** Left section - typically contains title/greeting */
+ /** Left section - typically contains title/greeting */
   leftSection: ReactNode;
-  /** Fills space between left and right; content is aligned to the end (middle-right on wide layouts). */
+ /** Fills space between left and right; content is aligned to the end (middle-right on wide layouts). */
   middleSection?: ReactNode;
-  /** Right section - typically contains actions/buttons */
+ /** Right section - typically contains actions/buttons */
   rightSection?: ReactNode;
-  /** Optional breadcrumb row above the title */
+ /** Optional breadcrumb row above the title */
   breadcrumb?: ReactNode;
-  /** Additional className for the container */
+ /** Additional className for the container */
   className?: string;
 }
 

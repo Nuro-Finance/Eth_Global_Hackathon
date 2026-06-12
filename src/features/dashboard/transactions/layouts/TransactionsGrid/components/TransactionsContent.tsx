@@ -59,7 +59,7 @@ export function TransactionsContent({
 
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
 
-  // Initialize from URL (?cards=...) then localStorage
+ // Initialize from URL (?cards=...) then localStorage
   useEffect(() => {
     const fromUrl = searchParams.get("cards");
     if (fromUrl) {
@@ -77,9 +77,9 @@ export function TransactionsContent({
       const ids = JSON.parse(raw);
       if (Array.isArray(ids)) setSelectedCardIds(ids.filter((x) => typeof x === "string"));
     } catch {
-      // ignore
+ // ignore
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updateSelectedCardIds = (ids: string[]) => {
@@ -87,7 +87,7 @@ export function TransactionsContent({
     try {
       window.localStorage.setItem("transactions:selectedCards", JSON.stringify(ids));
     } catch {
-      // ignore
+ // ignore
     }
 
     const next = new URLSearchParams(searchParams.toString());

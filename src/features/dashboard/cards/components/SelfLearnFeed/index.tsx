@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * SelfLearnFeed — "What Mythos remembers about you" surface.
+ * SelfLearnFeed — card activity memory surface (Brain tab in CardsGrid).
  *
  * Mounted as the "Brain" tab in CardsGrid. Reads /api/users/me/signals and
  * renders a chronological activity feed. Each row is a signal that the
@@ -158,9 +158,9 @@ export default function SelfLearnFeed() {
             <Brain className="size-4 text-blue-200" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-white">What Mythos remembers about you</h3>
+            <h3 className="text-base font-semibold text-white">What your agent remembers</h3>
             <p className="text-xs text-zinc-400">
-              Your <code className="px-1 py-0.5 bg-zinc-800 rounded text-[10px]">.self_learn</code> activity feed. The agent draws on this when answering.
+              Activity the card agent uses for context when you chat.
             </p>
           </div>
         </div>

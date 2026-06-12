@@ -6,12 +6,12 @@
  * reuse the same helpers.
  *
  * Design notes:
- *   - Signatures are verified against the RAW request body (Buffer), not a
- *     re-stringified version. Key-reordering or whitespace changes would
- *     otherwise break verification.
- *   - Uses `crypto.timingSafeEqual` to avoid leaking match progress via timing.
- *   - Every attempt (pass or fail) is logged to `webhook_verifications` so the
- *     admin console has a complete audit trail.
+ * - Signatures are verified against the RAW request body (Buffer), not a
+ * re-stringified version. Key-reordering or whitespace changes would
+ * otherwise break verification.
+ * - Uses `crypto.timingSafeEqual` to avoid leaking match progress via timing.
+ * - Every attempt (pass or fail) is logged to `webhook_verifications` so the
+ * ops tools has a complete audit trail.
  */
 
 import crypto from 'crypto'
@@ -26,7 +26,7 @@ export function verifyRawBodyHmac(
 ): boolean {
   if (!rawBody || !signatureHex || !secret) return false
 
-  // Allow optional "sha256=" prefix (Stripe / some Issuer variants)
+ // Allow optional "sha256=" prefix (Stripe / some Issuer variants)
   const cleanSig = signatureHex.startsWith('sha256=')
     ? signatureHex.slice('sha256='.length)
     : signatureHex
@@ -87,7 +87,7 @@ export function createIssuerWebhookVerifier(
       }
     }
 
-    // Dev mode — no secret configured
+ // Dev mode — no secret configured
     if (!config.secret) {
       await reportWarning(
         'issuer',
@@ -96,7 +96,7 @@ export function createIssuerWebhookVerifier(
         'ISSUER_WEBHOOK_SECRET not set; accepting webhook without verification'
       )
       await logVerification(false)
-      // Re-parse body as JSON for the handler
+ // Re-parse body as JSON for the handler
       try {
         req.body = rawBody?.length ? JSON.parse(rawBody.toString('utf8')) : {}
       } catch (err: any) {
@@ -106,7 +106,7 @@ export function createIssuerWebhookVerifier(
       return next()
     }
 
-    // Production path — verify signature
+ // Production path — verify signature
     if (!signature) {
       await logVerification(false)
       await reportError(
@@ -131,7 +131,7 @@ export function createIssuerWebhookVerifier(
       return res.status(401).json({ error: 'Invalid signature' })
     }
 
-    // Verified — re-attach parsed JSON
+ // Verified — re-attach parsed JSON
     try {
       req.body = JSON.parse(rawBody.toString('utf8'))
     } catch (err: any) {

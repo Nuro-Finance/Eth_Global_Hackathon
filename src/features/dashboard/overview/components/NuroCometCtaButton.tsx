@@ -7,7 +7,7 @@ import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 type NuroCometCtaButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children: ReactNode;
   wrapperClassName?: string;
-  /** Stretch CTA to container width; keeps orbit circular on wide rects. */
+ /** Stretch CTA to container width; keeps orbit circular on wide rects. */
   fullWidth?: boolean;
 };
 

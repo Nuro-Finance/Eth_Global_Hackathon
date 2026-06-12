@@ -8,19 +8,19 @@
  * CCTP/LZ bridge pipeline to Base → Issuer → Visa card.
  *
  * Architecture decisions:
- *   - 0x Aggregator v2, AllowanceHolder flavor (simpler than permit2 for
- *     native-token swaps — no signature, no permit, just a plain tx).
- *   - One chain at a time: chainId selected by caller, 0x routes via that
- *     chain's liquidity (Uniswap V3, Sushi, PancakeSwap on BSC, etc).
- *   - Slippage: 300 bps (3%) per Richard's MVP call. Configurable via
- *     ZEROX_SLIPPAGE_BPS env var.
- *   - Min swap: $5 USD-equivalent of USDC output. Below that, we decline
- *     the swap and log — user's native token stays put, they can top up.
- *   - Revert-safe: failures log to execution_log with reason, native balance
- *     is untouched. No side effects on failure.
- *   - ALLOWLIST: only tokens in NATIVE_TOKENS below get swapped. Memecoin
- *     support is explicitly deferred — verifiable liquidity + anti-scam
- *     audit required before adding any ERC-20 (Richard's call).
+ * - 0x Aggregator v2, AllowanceHolder flavor (simpler than permit2 for
+ * native-token swaps — no signature, no permit, just a plain tx).
+ * - One chain at a time: chainId selected by caller, 0x routes via that
+ * chain's liquidity (Uniswap V3, Sushi, PancakeSwap on BSC, etc).
+ * - Slippage: 300 bps (3%) per MVP call. Configurable via
+ * ZEROX_SLIPPAGE_BPS env var.
+ * - Min swap: $5 USD-equivalent of USDC output. Below that, we decline
+ * the swap and log — user's native token stays put, they can top up.
+ * - Revert-safe: failures log to execution_log with reason, native balance
+ * is untouched. No side effects on failure.
+ * - ALLOWLIST: only tokens in NATIVE_TOKENS below get swapped. Memecoin
+ * support is explicitly deferred — verifiable liquidity + anti-scam
+ * audit required before adding any ERC-20 ( call).
  */
 import { ethers } from 'ethers'
 import axios from 'axios'
@@ -88,13 +88,13 @@ export const NATIVE_TOKENS: Record<number, NativeTokenInfo> = {
         chainName: 'BSC',
         nativeSymbol: 'BNB',
         nativeDecimals: 18,
-        // BSC USDC is the Binance-Peg 18-dec token (Session 22 decimals incident)
+ // BSC USDC is the Binance-Peg 18-dec token (Session 22 decimals incident)
         usdcAddress: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',
         usdcDecimals: 18,
     },
-    // Session 23 late-add — 7 more chains 0x confirmed supports for native-swap.
-    // Verified via live /price call 2026-04-18. If a chain stops working, remove
-    // it here; the monitor-skips telemetry will surface failures.
+ // Session 23 late-add — 7 more chains 0x confirmed supports for native-swap.
+ // Verified via live /price call 2026-04-18. If a chain stops working, remove
+ // it here; the monitor-skips telemetry will surface failures.
     43114: {
         chainId: 43114,
         chainName: 'Avalanche',
@@ -163,11 +163,11 @@ const ZEROX_API_BASE = 'https://api.0x.org'
 // Session 23 Thread D. Curated list of ERC-20s we accept for reload-card
 // auto-swap. Every token here has been verified against the Memecoin Allowlist
 // Policy (see Neural Net/Claude Memory/Memecoin Allowlist Policy.md):
-//   - Contract source verified on Etherscan/Basescan
-//   - >$500K on-chain liquidity (Uniswap V3 or comparable)
-//   - Age > 6 months
-//   - Not flagged on TokenSniffer/GoPlus/CoinGecko
-//   - 0x has a swap route
+// - Contract source verified on Etherscan/Basescan
+// - >$500K on-chain liquidity (Uniswap V3 or comparable)
+// - Age > 6 months
+// - Not flagged on TokenSniffer/GoPlus/CoinGecko
+// - 0x has a swap route
 // Memecoin additions go behind ERC20_MEMECOIN_ENABLED flag (off by default).
 
 export interface Erc20TokenInfo {
@@ -220,9 +220,9 @@ async function refreshAllowlistSnapshot(): Promise<void> {
         allowlistSnapshot = next
         allowlistLastRefresh = Date.now()
     } catch (err: any) {
-        // Keep previous snapshot on error — safer than wiping the allowlist
-        // (which would disable every ERC-20 swap silently). Log so audit trails
-        // pick it up.
+ // Keep previous snapshot on error — safer than wiping the allowlist
+ // (which would disable every ERC-20 swap silently). Log so audit trails
+ // pick it up.
         console.warn(`[swap] allowlist refresh failed: ${err.message?.slice(0, 80)}`)
     }
 }
@@ -333,14 +333,14 @@ export interface SwapResult {
  * native sentinel or an ERC-20 contract address).
  */
 /** Buy-side override. When omitted, defaults to USDC on `chainId` (backward
- *  compat with the original native/ERC-20 → USDC card-credit pipeline). */
+ * compat with the original native/ERC-20 → USDC card-credit pipeline). */
 export interface BuyTokenOverride {
     address: string
     decimals: number
-    /** USD price-per-unit if known. Used for buyAmountUsd calc. NaN/undefined
-     *  → buyAmountUsd reported as NaN and meetsThreshold falls back to true
-     *  (caller doesn't get the SWAP_MIN_USD floor — fine for user-initiated
-     *  trades where the user picked the destination). */
+ /** USD price-per-unit if known. Used for buyAmountUsd calc. NaN/undefined
+ * → buyAmountUsd reported as NaN and meetsThreshold falls back to true
+ * (caller doesn't get the SWAP_MIN_USD floor — fine for user-initiated
+ * trades where the user picked the destination). */
     usdPricePerUnit?: number
 }
 
@@ -355,8 +355,8 @@ async function fetchZeroExQuote(
     if (!token) throw new Error(`swap: unsupported chainId ${chainId}`)
     if (!CONFIG.ZEROX_API_KEY) throw new Error('swap: ZEROX_API_KEY not set')
 
-    // Default buy-side is USDC on this chain. Override lets the FE wallet
-    // panel target any allowlisted destination (memecoin, bluechip, native).
+ // Default buy-side is USDC on this chain. Override lets the FE wallet
+ // panel target any allowlisted destination (memecoin, bluechip, native).
     const buyAddress = buyOverride?.address ?? token.usdcAddress
     const buyDecimals = buyOverride?.decimals ?? token.usdcDecimals
     const isBuyUsdc = !buyOverride || buyOverride.address.toLowerCase() === token.usdcAddress.toLowerCase()
@@ -383,11 +383,11 @@ async function fetchZeroExQuote(
     const q = res.data
     const buyAmount = ethers.BigNumber.from(q.buyAmount)
     const minBuyAmount = ethers.BigNumber.from(q.minBuyAmount || q.buyAmount)
-    // USDC buys: buyAmount IS the USD value (1:1 6-dec).
-    // Non-USDC buys: need a price feed to translate to USD; if caller passed
-    // one in `buyOverride.usdPricePerUnit`, use it. Otherwise emit NaN and
-    // skip the SWAP_MIN_USD floor (that floor only protects the card-credit
-    // pipeline; non-USDC swaps are user-initiated and don't need it).
+ // USDC buys: buyAmount IS the USD value (1:1 6-dec).
+ // Non-USDC buys: need a price feed to translate to USD; if caller passed
+ // one in `buyOverride.usdPricePerUnit`, use it. Otherwise emit NaN and
+ // skip the SWAP_MIN_USD floor (that floor only protects the card-credit
+ // pipeline; non-USDC swaps are user-initiated and don't need it).
     let buyAmountUsd: number
     let meetsThreshold: boolean
     if (isBuyUsdc) {
@@ -480,8 +480,8 @@ export async function previewSwapQuote(
         const buyDecimals = buyOverride?.decimals ?? token.usdcDecimals
         const isBuyUsdc = !buyOverride || buyOverride.address.toLowerCase() === token.usdcAddress.toLowerCase()
 
-        // 0x /price endpoint is purpose-built for quote previews without a
-        // signer. Returns {buyAmount, minBuyAmount, gas, ...} without calldata.
+ // 0x /price endpoint is purpose-built for quote previews without a
+ // signer. Returns {buyAmount, minBuyAmount, gas, ...} without calldata.
         const params = {
             chainId: String(chainId),
             sellToken: resolvedSellToken,
@@ -526,7 +526,7 @@ export async function previewSwapQuote(
             gasUsd: null,
         }
     } catch (err: any) {
-        // Log enough detail to triage without exposing the API key or calldata.
+ // Log enough detail to triage without exposing the API key or calldata.
         const msg = err?.response?.data
             ? JSON.stringify(err.response.data).slice(0, 200)
             : (err?.message || 'unknown').slice(0, 120)
@@ -541,10 +541,10 @@ export async function previewSwapQuote(
  * output lands at the same deposit address, where the USDC monitor poll
  * picks it up naturally on the next cycle.
  *
- * @param chainId  Source chain
- * @param sellAmount  Native token amount to swap (raw, 18-dec BigNumber)
- * @param depositPrivKey  Private key of the deposit address (HD-derived)
- * @param rpcUrl  RPC URL for this chain
+ * @param chainId Source chain
+ * @param sellAmount Native token amount to swap (raw, 18-dec BigNumber)
+ * @param depositPrivKey Private key of the deposit address (HD-derived)
+ * @param rpcUrl RPC URL for this chain
  */
 export async function executeNativeToUsdcSwap(
     chainId: number,
@@ -557,7 +557,7 @@ export async function executeNativeToUsdcSwap(
         const provider = new ethers.providers.JsonRpcProvider(rpcUrl)
         const wallet = new ethers.Wallet(depositPrivKey, provider)
 
-        // Step 1: fetch quote
+ // Step 1: fetch quote
         const quote = await getNativeSwapQuote(chainId, sellAmount, wallet.address)
 
         if (!quote.meetsThreshold) {
@@ -567,24 +567,24 @@ export async function executeNativeToUsdcSwap(
             }
         }
 
-        // Step 2: estimate gas cost vs swap value — avoid swaps where gas > 30% of output
+ // Step 2: estimate gas cost vs swap value — avoid swaps where gas > 30% of output
         const feeData = await provider.getFeeData()
         const gasPrice = feeData.gasPrice || ethers.BigNumber.from(0)
         const estimatedGas = quote.gas ? ethers.BigNumber.from(quote.gas) : ethers.BigNumber.from(200_000)
         const gasCost = gasPrice.mul(estimatedGas)
-        // Check sender has enough native for gas + sellAmount (sellAmount is already the native balance)
+ // Check sender has enough native for gas + sellAmount (sellAmount is already the native balance)
         const senderBalance = await provider.getBalance(wallet.address)
         const totalNeeded = sellAmount.add(gasCost)
         if (senderBalance.lt(totalNeeded)) {
-            // Reduce sellAmount by gasCost × 1.2 so we have buffer
+ // Reduce sellAmount by gasCost × 1.2 so we have buffer
             return {
                 success: false,
                 reason: `insufficient_for_gas: balance=${ethers.utils.formatEther(senderBalance)} need=${ethers.utils.formatEther(totalNeeded)}`,
             }
         }
 
-        // Helm HELM-105 — value cap on native→USDC swap. quote.buyAmountUsd
-        // is the USDC output value (≈ USD). Observe-only by default.
+ // Helm tx-cap — value cap on native→USDC swap. quote.buyAmountUsd
+ // is the USDC output value (≈ USD). Observe-only by default.
         await enforceTxCap({
             source: `swap-${NATIVE_TOKENS[chainId].nativeSymbol}-usdc`,
             txKind: 'swap',
@@ -595,7 +595,7 @@ export async function executeNativeToUsdcSwap(
             agentId,
         })
 
-        // Step 3: execute swap
+ // Step 3: execute swap
         console.log(`[swap] ${NATIVE_TOKENS[chainId].nativeSymbol}→USDC on ${NATIVE_TOKENS[chainId].chainName}: ${ethers.utils.formatEther(sellAmount)} → ~$${quote.buyAmountUsd.toFixed(4)} USDC`)
         const tx = await wallet.sendTransaction({
             to: quote.to,
@@ -619,7 +619,7 @@ export async function executeNativeToUsdcSwap(
             buyAmount: quote.buyAmount,
         }
     } catch (err: any) {
-        // 0x API errors, RPC errors, signing errors all funnel here.
+ // 0x API errors, RPC errors, signing errors all funnel here.
         const msg = err?.response?.data?.reason || err?.message || 'unknown_error'
         return {
             success: false,
@@ -631,10 +631,10 @@ export async function executeNativeToUsdcSwap(
 /**
  * Execute an ERC-20 → USDC swap. The deposit address must hold the ERC-20
  * and enough native for gas. Two steps:
- *   1. Approve: ERC-20.approve(AllowanceHolder, sellAmount) — required
- *      once per (token, AllowanceHolder) pair. We approve fresh each swap
- *      for safety (small extra gas cost, no stale allowance attack).
- *   2. Swap: plain tx to AllowanceHolder with quote.data payload.
+ * 1. Approve: ERC-20.approve(AllowanceHolder, sellAmount) — required
+ * once per (token, AllowanceHolder) pair. We approve fresh each swap
+ * for safety (small extra gas cost, no stale allowance attack).
+ * 2. Swap: plain tx to AllowanceHolder with quote.data payload.
  *
  * ERC-20 path is more expensive in gas than native (extra approval tx).
  * Caller is responsible for SWAP_MIN_USD threshold check via quote.meetsThreshold.
@@ -651,7 +651,7 @@ export async function executeErc20ToUsdcSwap(
         const provider = new ethers.providers.JsonRpcProvider(rpcUrl)
         const wallet = new ethers.Wallet(depositPrivKey, provider)
 
-        // Step 1: quote
+ // Step 1: quote
         const quote = await getErc20SwapQuote(chainId, token.address, sellAmount, wallet.address)
 
         if (!quote.meetsThreshold) {
@@ -661,10 +661,10 @@ export async function executeErc20ToUsdcSwap(
             }
         }
 
-        // Step 2: gas check — need native for BOTH approval + swap
+ // Step 2: gas check — need native for BOTH approval + swap
         const feeData = await provider.getFeeData()
         const gasPrice = feeData.gasPrice || ethers.BigNumber.from(0)
-        // Approval tx is ~50k gas; swap tx varies. Budget for both.
+ // Approval tx is ~50k gas; swap tx varies. Budget for both.
         const approvalGas = ethers.BigNumber.from(60_000)
         const swapGas = quote.gas ? ethers.BigNumber.from(quote.gas) : ethers.BigNumber.from(300_000)
         const totalGasCost = gasPrice.mul(approvalGas.add(swapGas)).mul(120).div(100)  // 20% buffer
@@ -676,9 +676,9 @@ export async function executeErc20ToUsdcSwap(
             }
         }
 
-        // Helm HELM-105 — value cap on ERC-20→USDC swap. Check BEFORE
-        // approval so an over-cap swap (in enforce mode) doesn't burn gas
-        // setting an unused allowance. quote.buyAmountUsd is USD value out.
+ // Helm tx-cap — value cap on ERC-20→USDC swap. Check BEFORE
+ // approval so an over-cap swap (in enforce mode) doesn't burn gas
+ // setting an unused allowance. quote.buyAmountUsd is USD value out.
         await enforceTxCap({
             source: `swap-${token.symbol.toLowerCase()}-usdc`,
             txKind: 'swap',
@@ -689,7 +689,7 @@ export async function executeErc20ToUsdcSwap(
             agentId,
         })
 
-        // Step 3: ERC-20 approval to AllowanceHolder contract (quote.to)
+ // Step 3: ERC-20 approval to AllowanceHolder contract (quote.to)
         const erc20Iface = new ethers.utils.Interface([
             'function approve(address spender, uint256 amount) returns (bool)',
         ])
@@ -705,7 +705,7 @@ export async function executeErc20ToUsdcSwap(
             return { success: false, reason: `approval_reverted: ${approvalTx.hash}` }
         }
 
-        // Step 4: execute swap
+ // Step 4: execute swap
         console.log(`[swap] ${token.symbol}→USDC: swapping, quote=$${quote.buyAmountUsd.toFixed(4)} USDC`)
         const swapTx = await wallet.sendTransaction({
             to: quote.to,

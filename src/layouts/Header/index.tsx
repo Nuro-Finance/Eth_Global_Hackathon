@@ -42,14 +42,14 @@ export default function Header({
     try {
       restoreDemoSampleForSwitchOff();
     } catch {
-      // ignore
+ // ignore
     }
     didInitDevPreview.current = true;
   }, [isDevAvailable]);
 
   const cleanPath = pathname.replace(/^\/[a-z]{2}/, "") || "/dashboard";
 
-  // Get dynamic page title based on current pathname
+ // Get dynamic page title based on current pathname
   const getPageTitle = () => {
     switch (cleanPath) {
       case "/dashboard":

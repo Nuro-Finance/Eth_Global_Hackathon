@@ -41,7 +41,7 @@ export function restoreDemoSampleForSwitchOff() {
     window.localStorage.removeItem(DEMO_SAMPLE_CLEARED_STORAGE_KEY);
     window.localStorage.removeItem(DEMO_EXPLORING_STORAGE_KEY);
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(DEMO_SAMPLE_RESTORED_EVENT));
   window.dispatchEvent(new Event(DEMO_EXPLORING_CHANGED_EVENT));
@@ -81,7 +81,7 @@ function persistDemoSampleClearedOnly() {
     window.localStorage.setItem(DEMO_SAMPLE_CLEARED_STORAGE_KEY, "1");
     window.localStorage.removeItem(DEMO_EXPLORING_STORAGE_KEY);
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(DEMO_SAMPLE_CLEARED_EVENT));
   window.dispatchEvent(new Event(DEMO_EXPLORING_CHANGED_EVENT));
@@ -93,7 +93,7 @@ export function persistDesignSampleCleared() {
   try {
     window.localStorage.setItem(DEPOSIT_COMPLETE_STORAGE_KEY, "1");
   } catch {
-    /* ignore */
+ /* ignore */
   }
   persistDemoSampleClearedOnly();
   window.dispatchEvent(new Event(ONBOARDING_DEPOSIT_COMPLETE_EVENT));
@@ -109,7 +109,7 @@ export function markDemoExploring() {
   try {
     window.localStorage.setItem(DEMO_EXPLORING_STORAGE_KEY, "1");
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(DEMO_EXPLORING_CHANGED_EVENT));
 }

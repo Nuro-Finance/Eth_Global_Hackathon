@@ -7,8 +7,8 @@
  * covers all 23 of our supported chains with real brand-kit SVGs.
  *
  * Usage:
- *   <ChainIcon name="Arbitrum" size={40} />      // by display name
- *   <ChainIcon chainId={42161} size={40} />      // by EVM chain id
+ * <ChainIcon name="Arbitrum" size={40} /> // by display name
+ * <ChainIcon chainId={42161} size={40} /> // by EVM chain id
  *
  * Internally this maps our display names / chain ids to the @web3icons
  * `id` field (the package's canonical slug). If a name is missing from the
@@ -89,15 +89,15 @@ export const CHAIN_ID_TO_NAME: Record<number, string> = {
 };
 
 export interface ChainIconProps {
-    /** Display name (e.g. "Arbitrum") — preferred. */
+ /** Display name (e.g. "Arbitrum") — preferred. */
     name?: string;
-    /** EVM chain id (e.g. 42161). Used if `name` omitted. */
+ /** EVM chain id (e.g. 42161). Used if `name` omitted. */
     chainId?: number;
-    /** Rendered size in px. Default 40. */
+ /** Rendered size in px. Default 40. */
     size?: number;
-    /** Optional wrapper classes (for rounded bg, ring, etc). */
+ /** Optional wrapper classes (for rounded bg, ring, etc). */
     className?: string;
-    /** Variant — "branded" (color), "mono" (single-color), or "background" */
+ /** Variant — "branded" (color), "mono" (single-color), or "background" */
     variant?: "branded" | "mono" | "background";
 }
 
@@ -110,7 +110,7 @@ export function ChainIcon({ name, chainId, size = 40, className, variant = "bran
     const iconId = resolvedName ? CHAIN_NAME_TO_WEB3ICONS_ID[resolvedName] : undefined;
 
     if (!iconId) {
-        // Fallback — colored circle with first letter
+ // Fallback — colored circle with first letter
         const letter = (resolvedName || "?").charAt(0).toUpperCase();
         return (
             <div
@@ -126,8 +126,8 @@ export function ChainIcon({ name, chainId, size = 40, className, variant = "bran
         );
     }
 
-    // NetworkIcon renders an SVG. Wrap in a rounded container so it looks
-    // consistent with the circular chain tiles across the app.
+ // NetworkIcon renders an SVG. Wrap in a rounded container so it looks
+ // consistent with the circular chain tiles across the app.
     return (
         <NetworkIcon
             id={iconId}

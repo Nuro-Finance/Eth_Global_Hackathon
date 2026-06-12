@@ -3,12 +3,12 @@
 //
 // Covers each branch of verifyInternalAuthorization that the upstream
 // facilitator would cover:
-//   - shape (network, asset, amount)
-//   - expiry (validAfter, validBefore)
-//   - recipient (payTo)
-//   - nonce dedup (execution_log)
-//   - signature recovery (EIP-712)
-//   - budget gate (agent_budgets)
+// - shape (network, asset, amount)
+// - expiry (validAfter, validBefore)
+// - recipient (payTo)
+// - nonce dedup (execution_log)
+// - signature recovery (EIP-712)
+// - budget gate (agent_budgets)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -80,9 +80,9 @@ function freshRequirements(overrides: Partial<{
 }
 
 function makeDb(opts: {
-  /** Existing nonce hits to return on dedup query (default empty). */
+ /** Existing nonce hits to return on dedup query (default empty). */
   dedupHits?: number
-  /** Budget remaining USD (default plenty). null = lookup throws. */
+ /** Budget remaining USD (default plenty). null = lookup throws. */
   budgetRemaining?: number | null
 } = {}) {
   const queryMock = vi.fn(async (sql: string) => {
@@ -113,7 +113,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements(),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(true)
     if (result.isValid) expect(result.payer.toLowerCase()).toBe(signerWallet.address.toLowerCase())
@@ -127,7 +127,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements({ network: 'mars-mainnet' }),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('unsupported network')
@@ -141,7 +141,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements({ asset: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' }),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('asset mismatch')
@@ -156,7 +156,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements(),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('expired')
@@ -171,7 +171,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements(),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('not yet valid')
@@ -185,7 +185,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements({ payTo: PAYEE }),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('recipient')
@@ -199,7 +199,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements({ maxAmountRequired: '1000' }),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toMatch(/value 500 < required 1000/)
@@ -213,7 +213,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements(),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('nonce already used')
@@ -221,7 +221,7 @@ describe('verifyInternalAuthorization', () => {
 
   it('rejects signature signed by a different key', async () => {
     const auth = freshAuth()
-    // Sign with a DIFFERENT wallet than authorization.from claims.
+ // Sign with a DIFFERENT wallet than authorization.from claims.
     const otherWallet = new ethers.Wallet('0x' + 'c'.repeat(63) + '2')
     const sig = await otherWallet._signTypedData(SEPOLIA_DOMAIN, TYPES, auth)
     const result = await verifyInternalAuthorization(
@@ -229,7 +229,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements(),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('does not match')
@@ -242,7 +242,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements(),
       '0xnotASignature',
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toMatch(/recover/i)
@@ -256,7 +256,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements({ maxAmountRequired: '5000000' }),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('insufficient agent budget')
@@ -270,7 +270,7 @@ describe('verifyInternalAuthorization', () => {
       auth,
       freshRequirements(),
       sig,
-      'mythos',
+      'system',
     )
     expect(result.isValid).toBe(false)
     if (!result.isValid) expect(result.invalidReason).toContain('budget lookup failed')

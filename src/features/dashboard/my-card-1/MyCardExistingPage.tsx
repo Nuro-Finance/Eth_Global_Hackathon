@@ -88,7 +88,7 @@ export default function MyCardExistingPage() {
     return true;
   }, []);
 
-  // Dev populated ON → mock card; otherwise fetch from API.
+ // Dev populated ON → mock card; otherwise fetch from API.
   React.useEffect(() => {
     if (applyDevPopulatedCard()) return;
 
@@ -149,7 +149,7 @@ export default function MyCardExistingPage() {
     };
   }, [isFrozen]);
 
-  // Persist freeze toggle to backend
+ // Persist freeze toggle to backend
   const handleToggleFreeze = React.useCallback(() => {
     const next = !isFrozen;
     setIsFrozen(next);

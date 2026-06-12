@@ -5,8 +5,8 @@
  * row shape. No DB calls; call sites handle upsert.
  *
  * Issuer envelope shapes seen in production code:
- *   New: { id, type: 'transaction', action: 'completed', data: { ... }, timestamp }
- *   Old: { resource: 'transaction', action: 'completed', body: { ... } }
+ * New: { id, type: 'transaction', action: 'completed', data: { ... }, timestamp }
+ * Old: { resource: 'transaction', action: 'completed', body: { ... } }
  *
  * We accept both via extractEventData() below.
  */
@@ -22,42 +22,42 @@ const VALID_CATEGORIES = new Set([
  * raw value is preserved in merchant_category_raw for future expansion.
  */
 const MCC_TO_CATEGORY: Record<string, string> = {
-  // Groceries
+ // Groceries
   '5411': 'groceries',
   '5422': 'groceries',
   '5451': 'groceries',
-  // Food / restaurants
+ // Food / restaurants
   '5812': 'food',
   '5813': 'food',
   '5814': 'food',
-  // Transport
+ // Transport
   '4111': 'transport',
   '4121': 'transport',
   '4131': 'transport',
   '5541': 'transport',
   '5542': 'transport',
   '7523': 'transport',
-  // Shopping
+ // Shopping
   '5311': 'shopping',
   '5399': 'shopping',
   '5732': 'shopping',
   '5999': 'shopping',
   '5651': 'shopping',
-  // Utilities
+ // Utilities
   '4899': 'utilities',
   '4900': 'utilities',
-  // Health
+ // Health
   '8011': 'health',
   '8021': 'health',
   '8041': 'health',
   '8099': 'health',
   '5912': 'health',
-  // Travel
+ // Travel
   '3000': 'travel', '3001': 'travel', '3002': 'travel', '3003': 'travel',
   '4511': 'travel',
   '3501': 'travel', '3502': 'travel', '3503': 'travel',
   '7011': 'travel',
-  // Entertainment
+ // Entertainment
   '7832': 'entertainment',
   '7929': 'entertainment',
   '7991': 'entertainment',
@@ -70,16 +70,16 @@ export function mapIssuerMerchantCategory(raw: string | null | undefined): strin
   const s = String(raw).trim()
   if (!s) return 'other'
 
-  // Case 1: Issuer sent a numeric MCC
+ // Case 1: Issuer sent a numeric MCC
   if (/^\d{3,4}$/.test(s)) {
     return MCC_TO_CATEGORY[s] || 'other'
   }
 
-  // Case 2: Issuer sent a human-readable string — normalize and match
+ // Case 2: Issuer sent a human-readable string — normalize and match
   const lower = s.toLowerCase().replace(/[_-]/g, '')
   if (VALID_CATEGORIES.has(lower)) return lower
 
-  // Common synonyms
+ // Common synonyms
   if (lower.includes('grocer') || lower.includes('supermarket')) return 'groceries'
   if (lower.includes('restaurant') || lower.includes('dining') || lower.includes('cafe')) return 'food'
   if (lower.includes('gas') || lower.includes('fuel') || lower.includes('uber') || lower.includes('lyft') || lower.includes('taxi')) return 'transport'
@@ -136,10 +136,10 @@ export interface CardTxInsert {
   transactionType: string    // 'visa_spend' | 'issuer_fee' | 'issuer_payment'
   occurredAt: Date
   sourceVerified: boolean
-  /**
-   * For observability — if amount interpretation is uncertain, includes the
-   * alternative interpretation so reconciliation can flag drift.
-   */
+ /**
+ * For observability — if amount interpretation is uncertain, includes the
+ * alternative interpretation so reconciliation can flag drift.
+ */
   amountInterpretations?: { asCents: number; asMicro: number }
 }
 
@@ -172,22 +172,22 @@ export function mapIssuerSpendToCardTx(
 
   const issuerTransactionId = data.id || inner.id || ''
 
-  // Defensive truncation. Migration 048 widened these columns to varchar(255),
-  // but a single overflow tanks the entire sync batch (Day-4 incident: CAFE
-  // WEST's 65-char merchantCategory blew the 50-char column and stranded 5
-  // rows for ~14h). Cheap insurance against the next time Issuer returns
-  // something longer than we expect.
+ // Defensive truncation. Migration 048 widened these columns to varchar(255),
+ // but a single overflow tanks the entire sync batch (Day-4 incident: CAFE
+ // WEST's 65-char merchantCategory blew the 50-char column and stranded 5
+ // rows for ~14h). Cheap insurance against the next time Issuer returns
+ // something longer than we expect.
   const truncate = (s: string | null | undefined, max: number): string | null => {
     if (s == null) return null
     return s.length > max ? s.slice(0, max) : s
   }
 
-  // Day-4 fix: payment-type events are USDC-bridge top-ups (income — money
-  // INTO the card). Without isIncoming = true, the FE cash flow chart sums
-  // them under "expenses" (or worse, drops them via type-not-purchase
-  // fallback) and the income column reads $0 even when the user has been
-  // funding their card. Source of truth: Issuer type === 'payment' OR amount
-  // direction. We trust issuerTxType — the issuer is authoritative.
+ // Day-4 fix: payment-type events are USDC-bridge top-ups (income — money
+ // INTO the card). Without isIncoming = true, the FE cash flow chart sums
+ // them under "expenses" (or worse, drops them via type-not-purchase
+ // fallback) and the income column reads $0 even when the user has been
+ // funding their card. Source of truth: Issuer type === 'payment' OR amount
+ // direction. We trust issuerTxType — the issuer is authoritative.
   const isIncoming = issuerTxType === 'payment'
 
   return {

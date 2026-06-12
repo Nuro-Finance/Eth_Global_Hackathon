@@ -114,7 +114,7 @@ export function useWithdrawSettings() {
         protocol,
       });
     } catch {
-      // ignore storage errors
+ // ignore storage errors
     }
   }, [signupDefaultProtocol]);
 
@@ -124,7 +124,7 @@ export function useWithdrawSettings() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // ignore storage errors
+ // ignore storage errors
     } finally {
       setIsSaving(false);
     }

@@ -30,7 +30,7 @@ interface AgentLimitWidgetProps {
   suffix?: string;
   isSaving?: boolean;
   onSave: (value: string) => void;
-  /** Opaque gray rows for modals; default glass for settings pages. */
+ /** Opaque gray rows for modals; default glass for settings pages. */
   surface?: "glass" | "solid";
 }
 

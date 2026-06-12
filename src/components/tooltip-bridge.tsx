@@ -21,7 +21,7 @@ export default function Tooltip({
   position = "right",
   show = false,
 }: TooltipProps) {
-  // Convert position to side for shadcn
+ // Convert position to side for shadcn
   const getSide = () => {
     switch (position) {
       case "top":

@@ -6,7 +6,7 @@
 -- without which the upsert in src/issuer-sync.ts (`ON CONFLICT (issuer_transaction_id)
 -- DO NOTHING`) errors with:
 --
---     there is no unique or exclusion constraint matching the ON CONFLICT specification
+-- there is no unique or exclusion constraint matching the ON CONFLICT specification
 --
 -- Symptom on the live VPS: every execution-dispatch sweep logged "Issuer tx
 -- sync failed" repeatedly; the user's card balance synced (different code
@@ -26,7 +26,7 @@
 -- DO NOTHING throws and every sync row fails atomically.
 --
 -- IMPORTANT: NON-PARTIAL. Migration 016 used a partial index
---   (WHERE issuer_transaction_id IS NOT NULL)
+-- (WHERE issuer_transaction_id IS NOT NULL)
 -- which appeared to work but actually doesn't satisfy ON CONFLICT inference
 -- — Postgres requires the ON CONFLICT clause to include a matching WHERE
 -- predicate to use a partial unique index, and our upsert in
@@ -59,11 +59,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_issuer_webhook_delivery_id
 -- After applying this migration, run a full index audit comparing local-dev
 -- pg_indexes vs Supabase pg_indexes to surface any other dropped indexes from
 -- the same migration. A few we already know exist and are presumed OK:
---   - heimdall_events composite indexes (Day-1 manual recreate, verified)
---   - notifications(user_id, is_dismissed, created_at) (Day-1 manual recreate)
+-- - heimdall_events composite indexes (Day-1 manual recreate, verified)
+-- - notifications(user_id, is_dismissed, created_at) (Day-1 manual recreate)
 -- A query like:
---   SELECT tablename, indexname FROM pg_indexes
---   WHERE schemaname = 'public' ORDER BY tablename, indexname;
+-- SELECT tablename, indexname FROM pg_indexes
+-- WHERE schemaname = 'public' ORDER BY tablename, indexname;
 -- compared against a fresh local-dev DB will catch the rest.
 
 SELECT 'Migration 046_restore_lost_indexes complete' AS result;

@@ -19,7 +19,7 @@ export function ActivityHeatmap({
 }: ActivityHeatmapProps) {
   const t = useTranslations("Analytics");
 
-  // Calculate totals
+ // Calculate totals
   const totalTransactions = data.reduce((sum, d) => sum + d.transactions, 0);
   const totalAmount = data.reduce((sum, d) => sum + d.amount, 0);
   const avgDaily = Math.round(totalTransactions / data.length);

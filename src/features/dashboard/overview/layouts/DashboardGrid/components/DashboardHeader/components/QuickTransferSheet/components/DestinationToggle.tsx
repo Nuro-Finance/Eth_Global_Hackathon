@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
  * 3-way destination toggle for P2P transfers. Matches backend enum in
  * POST /transfers: 'wallet' | 'card' | 'agent'.
  *
- *   wallet: sender vault → recipient vault on Base (instant, no fee)
- *   card:   sender vault → recipient's Issuer Base deposit → Visa card credited
- *   agent:  sender vault → recipient's agent wallet (fund their bot)
+ * wallet: sender vault → recipient vault on Base (instant, no fee)
+ * card: sender vault → recipient's Issuer Base deposit → Visa card credited
+ * agent: sender vault → recipient's agent wallet (fund their bot)
  *
  * `canSendToCard=false` disables the Card option (grey + tooltip) when the
  * recipient hasn't completed KYC. Without KYC, Issuer has no deposit address

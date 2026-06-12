@@ -10,22 +10,22 @@ export interface WidgetHeaderAction {
   type: "link" | "dropdown";
   label: ReactNode;
   onClick?: () => void;
-  /** When `type === "link"`, merged classes for the control (e.g. icon hit-area + hover fill). */
+ /** When `type === "link"`, merged classes for the control (e.g. icon hit-area + hover fill). */
   linkClassName?: string;
 }
 
 export interface WidgetHeaderProps {
-  /** Widget title - can be string or JSX element */
+ /** Widget title - can be string or JSX element */
   title: ReactNode;
-  /** Optional subtitle text */
+ /** Optional subtitle text */
   subtitle?: ReactNode;
-  /** Optional status element (e.g. Live / Stale) */
+ /** Optional status element (e.g. Live / Stale) */
   status?: ReactNode;
-  /** Header action configuration */
+ /** Header action configuration */
   action?: WidgetHeaderAction;
-  /** Extra control in the header action column (e.g. search under Export). */
+ /** Extra control in the header action column (e.g. search under Export). */
   headerAside?: ReactNode;
-  /** Apply to the header title column only (e.g. drag activator ref + listeners) */
+ /** Apply to the header title column only (e.g. drag activator ref + listeners) */
   headerTitleRef?: Ref<HTMLDivElement>;
   headerTitleProps?: HTMLAttributes<HTMLDivElement>;
   dragHandleRef?: Ref<HTMLDivElement>;
@@ -35,40 +35,40 @@ export interface WidgetHeaderProps {
 }
 
 export interface WidgetCardProps {
-  /** Widget title */
+ /** Widget title */
   title: ReactNode;
-  /** Optional subtitle text */
+ /** Optional subtitle text */
   subtitle?: ReactNode;
-  /** Optional status element (e.g. Live / Stale) */
+ /** Optional status element (e.g. Live / Stale) */
   status?: ReactNode;
-  /** Header action configuration */
+ /** Header action configuration */
   action?: WidgetHeaderAction;
-  /** Extra control in the header action column (e.g. search under Export). */
+ /** Extra control in the header action column (e.g. search under Export). */
   headerAside?: ReactNode;
-  /** Widget content */
+ /** Widget content */
   children: ReactNode;
-  /** Additional class names */
+ /** Additional class names */
   className?: string;
-  /** Content wrapper class names */
+ /** Content wrapper class names */
   contentClassName?: string;
-  /** Whether to use full height */
+ /** Whether to use full height */
   fullHeight?: boolean;
-  /** When true, content area scrolls with fade at top/bottom (no hard line) */
+ /** When true, content area scrolls with fade at top/bottom (no hard line) */
   scrollFade?: boolean;
-  /** Omit title row + actions; keeps top spacing + optional drag slot via `headerTitleRef` / `headerTitleProps` */
+ /** Omit title row + actions; keeps top spacing + optional drag slot via `headerTitleRef` / `headerTitleProps` */
   hideHeader?: boolean;
-  /** With `hideHeader`: drag handle overlays the top edge instead of reserving vertical space */
+ /** With `hideHeader`: drag handle overlays the top edge instead of reserving vertical space */
   headerDragOverlay?: boolean;
   headerTitleRef?: Ref<HTMLDivElement>;
   headerTitleProps?: HTMLAttributes<HTMLDivElement>;
   dragHandleRef?: Ref<HTMLDivElement>;
   dragHandleProps?: HTMLAttributes<HTMLDivElement>;
   isDraggable?: boolean;
-  /** When true, renders the primary blue burst glow inside this card's clipping boundary */
+ /** When true, renders the primary blue burst glow inside this card's clipping boundary */
   showBurst?: boolean;
-  /** When true, shows a Sample data tag beside the widget title while design sample data is active */
+ /** When true, shows a Sample data tag beside the widget title while design sample data is active */
   sampleDataLabel?: boolean;
-  /** Skip default content padding (`px-4 sm:px-6 py-4 sm:py-5`) */
+ /** Skip default content padding (`px-4 sm:px-6 py-4 sm:py-5`) */
   flushContent?: boolean;
 }
 

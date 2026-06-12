@@ -6,9 +6,9 @@
  * @circle-fin/provider-cctp-v2 (which has broken route table for Solana→Base).
  *
  * Bridge Kit handles CCTP v2 orchestration:
- *   1. depositForBurn on Solana (burn USDC)
- *   2. Fetch attestation from Circle
- *   3. receiveMessage on Base (mint USDC to recipient)
+ * 1. depositForBurn on Solana (burn USDC)
+ * 2. Fetch attestation from Circle
+ * 3. receiveMessage on Base (mint USDC to recipient)
  *
  * Config: transferSpeed 'SLOW' for Solana (cheaper, standard finality)
  */
@@ -38,7 +38,7 @@ function getSolanaWallet(): Keypair {
  */
 export function generateSolanaDepositAddress(userId?: string): string {
     if (!userId) {
-        // Fallback: master wallet address (backwards compatible for existing users)
+ // Fallback: master wallet address (backwards compatible for existing users)
         return getSolanaWallet().publicKey.toBase58()
     }
     const userKeypair = deriveUserSolanaKeypair(userId)
@@ -53,7 +53,7 @@ export function deriveUserSolanaKeypair(userId: string): Keypair {
     const hash = createHash('sha512')
         .update(CONFIG.SOLANA_PRIVATE_KEY + userId)
         .digest()
-    // Solana Keypair.fromSeed takes exactly 32 bytes
+ // Solana Keypair.fromSeed takes exactly 32 bytes
     const seed = new Uint8Array(hash.subarray(0, 32))
     return Keypair.fromSeed(seed)
 }
@@ -90,7 +90,7 @@ export async function solanaBridgeAndForward(
     console.log(`[solana-bridge] Fee:      ${feeAmount / 1e6} USDC -> vault`)
     console.log(`[solana-bridge] Bridge:   ${bridgeAmount / 1e6} USDC -> Base`)
 
-    // If userId provided, sweep from per-user deposit address to master wallet first
+ // If userId provided, sweep from per-user deposit address to master wallet first
     if (userId) {
         try {
             const userKeypair = deriveUserSolanaKeypair(userId)
@@ -109,10 +109,10 @@ export async function solanaBridgeAndForward(
         }
     }
 
-    // From here, bridge from master wallet (which now has the funds)
+ // From here, bridge from master wallet (which now has the funds)
     const wallet = masterWallet
 
-    // Fee transfer on Solana (skip if vault ATA doesn't exist)
+ // Fee transfer on Solana (skip if vault ATA doesn't exist)
     if (CONFIG.SOLANA_FEE_VAULT && feeAmount > 0) {
         try {
             const walletTokenAccount = await getAssociatedTokenAddress(USDC_SOLANA, wallet.publicKey)
@@ -130,25 +130,25 @@ export async function solanaBridgeAndForward(
         }
     }
 
-    // ── Circle Bridge Kit: Solana → Base ─────────────────────────────────
+ // ── Circle Bridge Kit: Solana → Base ─────────────────────────────────
     console.log(`[solana-bridge] Initiating Circle Bridge Kit Solana -> Base...`)
 
-    // Dynamic imports — Bridge Kit + adapters are ESM
+ // Dynamic imports — Bridge Kit + adapters are ESM
     const { BridgeKit } = await import('@circle-fin/bridge-kit' as any)
     const { createSolanaAdapterFromPrivateKey } = await import('@circle-fin/adapter-solana' as any)
 
-    // Solana adapter — signs the burn tx from our deposit wallet
+ // Solana adapter — signs the burn tx from our deposit wallet
     const depositKeyBase58 = toBase58(wallet.secretKey)
     const solanaAdapter = createSolanaAdapterFromPrivateKey({
         privateKey: depositKeyBase58,
         connection,
     })
 
-    // Base adapter — use ethers v6 (aliased as ethers6) for EVM signing
+ // Base adapter — use ethers v6 (aliased as ethers6) for EVM signing
     const ethers6 = await import('ethers6' as any)
     const { createAdapterFromPrivateKey: createEvmAdapter } = await import('@circle-fin/adapter-ethers-v6' as any)
 
-    // Symlink ethers6 for the adapter
+ // Symlink ethers6 for the adapter
     const baseAdapter = createEvmAdapter({
         privateKey: CONFIG.PRIVATE_KEY,
         getProvider: ({ chain }: any) => {
@@ -166,7 +166,7 @@ export async function solanaBridgeAndForward(
     console.log(`[solana-bridge] Source: ${wallet.publicKey.toBase58()}`)
     console.log(`[solana-bridge] Dest: ${recipientBaseAddress}`)
 
-    // Log bridge events
+ // Log bridge events
     kit.on('*', (payload: any) => {
         if (payload?.action) {
             console.log(`[solana-bridge] Event: ${payload.action} — ${payload.state || ''}${payload.txHash ? ' tx:' + payload.txHash.slice(0, 16) + '...' : ''}`)
@@ -187,7 +187,7 @@ export async function solanaBridgeAndForward(
         config: { transferSpeed: 'SLOW' },
     })
 
-    // Extract tx hashes from result
+ // Extract tx hashes from result
     const burnTxHash = result?.burnTxHash || result?.steps?.find((s: any) => s.name === 'burn')?.txHash || 'unknown'
     const receiveTxHash = result?.receiveTxHash || result?.steps?.find((s: any) => s.name === 'receiveMessage')?.txHash || ''
 

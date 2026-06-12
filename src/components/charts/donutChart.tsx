@@ -9,27 +9,27 @@ interface DonutChartData {
 }
 
 interface DonutChartProps {
-  /** Chart data array */
+ /** Chart data array */
   data: DonutChartData[];
-  /** Chart title */
+ /** Chart title */
   title?: string;
-  /** Height of the chart container */
+ /** Height of the chart container */
   height?: number;
-  /** Inner radius of the donut */
+ /** Inner radius of the donut */
   innerRadius?: number;
-  /** Outer radius of the donut */
+ /** Outer radius of the donut */
   outerRadius?: number;
-  /** Padding angle between segments */
+ /** Padding angle between segments */
   paddingAngle?: number;
-  /** Whether to show legend below chart */
+ /** Whether to show legend below chart */
   showLegend?: boolean;
-  /** Translation namespace for data labels */
+ /** Translation namespace for data labels */
   translationNamespace?: string;
-  /** Custom value formatter function */
+ /** Custom value formatter function */
   valueFormatter?: (value: number) => string;
-  /** Total value to display at bottom */
+ /** Total value to display at bottom */
   totalValue?: number;
-  /** Label for total value */
+ /** Label for total value */
   totalLabel?: string;
 }
 
@@ -82,7 +82,7 @@ const DonutChart = forwardRef<HTMLDivElement, DonutChartProps>(
       );
     };
 
-    // Calculate total from data if not provided
+ // Calculate total from data if not provided
     const calculatedTotal =
       totalValue || data.reduce((sum, item) => sum + item.value, 0);
 

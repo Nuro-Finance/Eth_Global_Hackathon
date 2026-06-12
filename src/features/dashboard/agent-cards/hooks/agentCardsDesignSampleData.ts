@@ -52,7 +52,7 @@ export function clearAgentCardsFirstTimeSampleData() {
   try {
     window.localStorage.removeItem(AGENT_CARDS_FIRST_TIME_SAMPLE_STORAGE_KEY);
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(AGENT_CARDS_FIRST_TIME_CLEARED_EVENT));
 }
@@ -62,7 +62,7 @@ export function restoreAgentCardsFirstTimeSampleData() {
   try {
     window.localStorage.setItem(AGENT_CARDS_FIRST_TIME_SAMPLE_STORAGE_KEY, "1");
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(AGENT_CARDS_FIRST_TIME_RESTORED_EVENT));
 }

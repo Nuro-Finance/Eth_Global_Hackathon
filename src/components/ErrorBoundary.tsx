@@ -21,7 +21,7 @@ const GLASS_SHELL_INNER_STYLE = {
 
 /**
  * Global Error Boundary — catches React render crashes and reports to backend.
- * All errors → POST /api/client-error → backend execution_log → admin console
+ * All errors → POST /api/client-error → backend execution_log → ops tools
  */
 
 export const PREVIEW_ERROR_MESSAGE =
@@ -58,7 +58,7 @@ function reportClientError(error: {
       }),
     }).catch(() => {});
   } catch {
-    /* silent */
+ /* silent */
   }
 }
 
@@ -95,7 +95,7 @@ export function ErrorFallbackModal({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      /* clipboard blocked */
+ /* clipboard blocked */
     }
   }, [reportText]);
 

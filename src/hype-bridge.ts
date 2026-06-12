@@ -45,15 +45,15 @@ export async function hypeBridgeAndForward(
 
     const amountHypeWei = ethers.utils.parseEther(amountHype)
 
-    // Step 1: Fee split - 5% in native HYPE to multisig vault
+ // Step 1: Fee split - 5% in native HYPE to multisig vault
     const feeAmount = amountHypeWei.mul(CONFIG.FEE_PERCENT).div(100)
     const swapAmount = amountHypeWei.sub(feeAmount)
 
-    // Helm HELM-105 — value cap on the FULL bridge cycle (amountHype).
-    // We cap the outer move once rather than once-per-internal-tx so the
-    // cap reflects user-perceived value at risk. HYPE → USD via CoinGecko
-    // (5-min cached); on price-feed failure valueUsd is NaN and the gate
-    // skips silently per HELM-105 contract. Observe-only by default.
+ // Helm tx-cap — value cap on the FULL bridge cycle (amountHype).
+ // We cap the outer move once rather than once-per-internal-tx so the
+ // cap reflects user-perceived value at risk. HYPE → USD via CoinGecko
+ // (5-min cached); on price-feed failure valueUsd is NaN and the gate
+ // skips silently per tx-cap contract. Observe-only by default.
     const valueUsd = await nativeValueToUsd(999, amountHypeWei.toString())
     await enforceTxCap({
         source: 'hype-bridge',
@@ -75,18 +75,18 @@ export async function hypeBridgeAndForward(
     await feeTx.wait()
     console.log(`[hype-bridge] Fee tx: ${feeTx.hash}`)
 
-    // Step 2: Wrap HYPE -> WHYPE
+ // Step 2: Wrap HYPE -> WHYPE
     const wrapTx = await whype.deposit({ value: swapAmount })
     await wrapTx.wait()
     console.log(`[hype-bridge] Wrapped ${ethers.utils.formatEther(swapAmount)} HYPE -> WHYPE`)
 
-    // Step 3: Approve HyperSwap V3 router
+ // Step 3: Approve HyperSwap V3 router
     const approveTx = await whype.approve(CONFIG.HYPERSWAP_V3_ROUTER, swapAmount)
     await approveTx.wait()
     console.log(`[hype-bridge] Approved HyperSwap router`)
 
-    // Step 4: Swap WHYPE -> USDC on HyperSwap V3
-    // Use live QuoterV2 to get current WHYPE->USDC price, apply 5% slippage
+ // Step 4: Swap WHYPE -> USDC on HyperSwap V3
+ // Use live QuoterV2 to get current WHYPE->USDC price, apply 5% slippage
     const quoter = new ethers.Contract(CONFIG.HYPERSWAP_V3_QUOTER, QUOTER_V2_ABI, provider)
     const quoteResult = await quoter.callStatic.quoteExactInputSingle({
         tokenIn: CONFIG.WHYPE,
@@ -112,16 +112,16 @@ export async function hypeBridgeAndForward(
     await swapTx.wait()
     console.log(`[hype-bridge] Swap tx: ${swapTx.hash}`)
 
-    // Step 5: Check USDC received
+ // Step 5: Check USDC received
     const usdcBalance: ethers.BigNumber = await usdc.balanceOf(wallet.address)
     console.log(`[hype-bridge] USDC received: ${ethers.utils.formatUnits(usdcBalance, 6)}`)
 
-    // Step 6: Approve Across SpokePool
+ // Step 6: Approve Across SpokePool
     const approveAcross = await usdc.approve(CONFIG.ACROSS_SPOKE_POOL_HYPEREVM, usdcBalance)
     await approveAcross.wait()
     console.log(`[hype-bridge] Approved Across SpokePool`)
 
-    // Step 7: Bridge USDC HyperEVM -> Base via Across directly to recipient
+ // Step 7: Bridge USDC HyperEVM -> Base via Across directly to recipient
     const currentTime: ethers.BigNumber = await spokePool.getCurrentTime()
     const quoteTimestamp = currentTime.toNumber()
     const fillDeadline = quoteTimestamp + FILL_DEADLINE_BUFFER

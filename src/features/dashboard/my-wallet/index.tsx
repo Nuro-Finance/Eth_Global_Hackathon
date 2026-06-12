@@ -692,10 +692,10 @@ function Wallet1ConnectedContent({
   headerRefreshing: boolean;
   showJustNowPill: boolean;
 }) {
-  /**
-   * `true` — dismiss the header tx bar when the send flow reaches success (mined/approved).
-   * `false` (current) — QA: bar stays for the full 10s from `pending` so it’s visible; flip when shipping the “clear on success” behavior.
-   */
+ /**
+ * `true` — dismiss the header tx bar when the send flow reaches success (mined/approved).
+ * `false` (current) — QA: bar stays for the full 10s from `pending` so it’s visible; flip when shipping the “clear on success” behavior.
+ */
   const DISMISS_SEND_TX_PILL_ON_CHAIN_SUCCESS = false;
 
   const [sendTxPill, setSendTxPill] = useState<null | {
@@ -1203,7 +1203,7 @@ function Wallet1FeatureWithPrivy() {
                         <div className="relative mb-4 h-12 w-12">
                           <div
                             className={cn(
-                              // Glow must never clip into a square: avoid filter blur, use a circular shadow.
+ // Glow must never clip into a square: avoid filter blur, use a circular shadow.
                               "pointer-events-none absolute inset-0 rounded-full transition-opacity duration-200 ease-out",
                               checked ? "opacity-50" : "opacity-0 group-hover:opacity-50"
                             )}
@@ -1509,7 +1509,7 @@ function Wallet1FeatureWithPrivy() {
                       setRecoveryRevealed(true);
                       return;
                     }
-                    // Start quiz with 3 random distinct positions (0-11)
+ // Start quiz with 3 random distinct positions (0-11)
                     setQuizPositions(pickDistinctPositions(3, seedWords.length));
                     setQuizStep(0);
                     setQuizAnswer("");
@@ -1635,7 +1635,7 @@ function Wallet1FeatureWithPrivy() {
                         onClick={() => {
                           if (!canContinue) return;
                           if (quizStep >= 2) {
-                            // Completed 3/3
+ // Completed 3/3
                             setCreatedEvmAddress(randomEvmAddress());
                             setCreateFlowStep("success");
                             return;
@@ -1708,7 +1708,7 @@ function Wallet1FeatureWithPrivy() {
                       try {
                         writeDevPopulatedPreview(true);
                       } catch {
-                        // ignore
+ // ignore
                       }
                     }
                     router.replace(`${pathname}#wallet-view`);
@@ -1776,7 +1776,7 @@ function Wallet1FeatureStub() {
     };
   }, []);
 
-  // Fallback / Stub experience for when Privy is not configured (e.g. Design Mode)
+ // Fallback / Stub experience for when Privy is not configured (e.g. Design Mode)
   const stubState: DataState = {
     status: "success",
     meta: { lastUpdatedAt: Date.now(), source: "stub" }
@@ -2062,7 +2062,7 @@ function Wallet1FeatureStub() {
                         <div className="relative mb-4 h-12 w-12">
                           <div
                             className={cn(
-                              // Glow must never clip into a square: avoid filter blur, use a circular shadow.
+ // Glow must never clip into a square: avoid filter blur, use a circular shadow.
                               "pointer-events-none absolute inset-0 rounded-full transition-opacity duration-200 ease-out",
                               checked ? "opacity-50" : "opacity-0 group-hover:opacity-50"
                             )}
@@ -2565,7 +2565,7 @@ function Wallet1FeatureStub() {
                       try {
                         writeDevPopulatedPreview(true);
                       } catch {
-                        // ignore
+ // ignore
                       }
                     }
                     router.replace(`${pathname}#wallet-view`);

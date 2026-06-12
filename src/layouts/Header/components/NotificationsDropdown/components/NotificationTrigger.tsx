@@ -41,7 +41,7 @@ export const NotificationTrigger = forwardRef<
               size="sm"
               className={cn(
                 "absolute top-0 -end-1.5 min-w-4 h-4 px-1 flex items-center justify-center text-[10px] font-medium",
-                /* Match freeze / card coral (var(--color-error)); default error badge uses var(--color-error-light) */
+ /* Match freeze / card coral (var(--color-error)); default error badge uses var(--color-error-light) */
                 "border-[var(--color-error)]/60 bg-[var(--color-error)]/22 text-[var(--color-error)] hover:bg-[var(--color-error)]/30"
               )}
             >

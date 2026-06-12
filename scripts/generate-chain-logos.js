@@ -2,7 +2,7 @@
  * Generates real brand SVG logos for all 23 supported chains.
  *
  * Before this script: each chain .svg was a lazy "colored circle with first
- * letter" placeholder (base.svg → blue circle + "B", etc.). Richard flagged
+ * letter" placeholder (base.svg → blue circle + "B", etc.). Replaces generic
  * this 5× across multiple sessions — the debugging always ended in the React
  * component code, never the asset files themselves. This script replaces the
  * placeholders with compact brand-faithful SVGs.

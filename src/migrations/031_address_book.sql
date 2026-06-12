@@ -2,23 +2,23 @@
 -- Created: 2026-04-25
 --
 -- Why this table exists:
---   SendModal's "Address Book" tab shipped in S30 (38b99b6) with a demo
---   array. Users wanted to actually save recipients. The "recent
---   destinations" tab pulls from withdrawals (S30 batch wiring), but
---   saved favorites needed their own table — they're user-intent
---   (named by the user), not inferred from tx history.
+-- SendModal's "Address Book" tab shipped in S30 (38b99b6) with a demo
+-- array. Users wanted to actually save recipients. The "recent
+-- destinations" tab pulls from withdrawals (S30 batch wiring), but
+-- saved favorites needed their own table — they're user-intent
+-- (named by the user), not inferred from tx history.
 --
 -- Schema design:
---   - Scoped to user_id (one user's contacts are private)
---   - Unique (user_id, address) — one row per destination, label can be
---     edited. Prevents dupes when a user saves the same address with
---     slightly different capitalization (stored lowercased for EVM via
---     insert-time trim)
---   - Label varchar(100) — "Mom's wallet", "Coinbase cold storage", etc.
---   - chain is an optional hint for the UI (0x… = evm, base58 = solana)
---     but not enforced; a user could save an ENS name as text and we
---     resolve at send time
---   - favorite boolean so the UI can surface frequently-used first
+-- - Scoped to user_id (one user's contacts are private)
+-- - Unique (user_id, address) — one row per destination, label can be
+-- edited. Prevents dupes when a user saves the same address with
+-- slightly different capitalization (stored lowercased for EVM via
+-- insert-time trim)
+-- - Label varchar(100) — "Mom's wallet", "Coinbase cold storage", etc.
+-- - chain is an optional hint for the UI (0x… = evm, base58 = solana)
+-- but not enforced; a user could save an ENS name as text and we
+-- resolve at send time
+-- - favorite boolean so the UI can surface frequently-used first
 
 CREATE TABLE IF NOT EXISTS address_book (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

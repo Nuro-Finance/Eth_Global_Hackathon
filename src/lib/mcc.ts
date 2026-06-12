@@ -10,7 +10,7 @@
  */
 
 const MCC_MAP: Record<string, string> = {
-  // Retail — everyday
+ // Retail — everyday
   "5411": "Grocery",
   "5412": "Grocery",
   "5422": "Butcher",
@@ -25,7 +25,7 @@ const MCC_MAP: Record<string, string> = {
   "5812": "Restaurants",
   "5811": "Caterer",
 
-  // Retail — goods
+ // Retail — goods
   "5200": "Home supply",
   "5211": "Lumber",
   "5231": "Glass/paint",
@@ -59,7 +59,7 @@ const MCC_MAP: Record<string, string> = {
   "5992": "Florist",
   "5995": "Pet store",
 
-  // Services
+ // Services
   "4011": "Railway",
   "4111": "Transit",
   "4112": "Passenger rail",
@@ -89,7 +89,7 @@ const MCC_MAP: Record<string, string> = {
   "5817": "Digital apps",
   "5818": "Digital apps — other",
 
-  // Entertainment
+ // Entertainment
   "7829": "Film production",
   "7832": "Cinema",
   "7841": "Video rental",
@@ -109,14 +109,14 @@ const MCC_MAP: Record<string, string> = {
   "7998": "Aquarium/zoo",
   "7999": "Recreation",
 
-  // Subscriptions / digital
+ // Subscriptions / digital
   "5968": "Subscription",
   "5969": "Direct marketing",
   "5964": "Catalog merchant",
   "5967": "Direct marketing — inbound",
   "5965": "Catalog & retail merchant",
 
-  // Health
+ // Health
   "8011": "Doctor",
   "8021": "Dentist",
   "8031": "Osteopath",
@@ -129,7 +129,7 @@ const MCC_MAP: Record<string, string> = {
   "8071": "Medical lab",
   "8099": "Medical services",
 
-  // Financial
+ // Financial
   "6010": "Bank cash",
   "6011": "ATM",
   "6012": "Financial inst",
@@ -139,7 +139,7 @@ const MCC_MAP: Record<string, string> = {
   "6513": "Rent",
   "6540": "POI funding",
 
-  // Transport — auto
+ // Transport — auto
   "5511": "Car dealer",
   "5521": "Used cars",
   "5531": "Auto supply",
@@ -160,10 +160,10 @@ const MCC_MAP: Record<string, string> = {
   "7542": "Car wash",
   "7549": "Towing",
 
-  // Hotels
+ // Hotels
   "7011": "Hotel",
 
-  // Education
+ // Education
   "8211": "Schools",
   "8220": "Colleges",
   "8241": "Correspondence schools",
@@ -171,7 +171,7 @@ const MCC_MAP: Record<string, string> = {
   "8249": "Vocational schools",
   "8299": "Education other",
 
-  // Charity / membership
+ // Charity / membership
   "8398": "Charity",
   "8641": "Civic/social",
   "8651": "Political",
@@ -179,7 +179,7 @@ const MCC_MAP: Record<string, string> = {
   "8675": "Automobile assoc",
   "8699": "Membership other",
 
-  // Professional
+ // Professional
   "8111": "Legal",
   "8351": "Childcare",
   "8911": "Architect/engineer",

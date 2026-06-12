@@ -39,11 +39,11 @@ const avatarVariants = cva(
 export interface AvatarProps
   extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof avatarVariants> {
-  /** Image source URL */
+ /** Image source URL */
   src?: string;
-  /** Alt text for the image */
+ /** Alt text for the image */
   alt?: string;
-  /** Fallback content when no image (initials, icon, etc.) */
+ /** Fallback content when no image (initials, icon, etc.) */
   fallback?: React.ReactNode;
 }
 

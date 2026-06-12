@@ -27,11 +27,11 @@ import { useDevPreviewMode } from "@/providers/DevPreviewModeProvider";
 
 export type HomeResponsiveShellProps = {
   cardLayout: CardSectionLayout;
-  /** md1: shorter widget subtitle */
+ /** md1: shorter widget subtitle */
   transactionsSubtitleCompact?: boolean;
-  /** md1: hide status + category; md2: hide category only */
+ /** md1: hide status + category; md2: hide category only */
   transactionsHiddenColumns?: ("status" | "category")[];
-  /** md2: status column visible, no dot, 10px label */
+ /** md2: status column visible, no dot, 10px label */
   transactionsStatusCompact?: boolean;
 };
 

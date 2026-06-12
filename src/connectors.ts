@@ -5,16 +5,16 @@
 // registers their agent (Claude / OpenAI / LangChain / custom), gets back an
 // API key + webhook secret, and their agent then talks to us via:
 //
-//   POST /api/connectors/event   — audit/observe events from the agent
-//   (future) POST /decide        — sync allow/block requests
+// POST /api/connectors/event — audit/observe events from the agent
+// (future) POST /decide — sync allow/block requests
 //
 // We fan policy-stack outcomes back to their webhook_url with an
 // X-Nuro-Signature: sha256=<hex> header so they can verify origin.
 //
 // Key handling:
-//   - api_key plaintext is shown ONCE at creation time, never stored.
-//   - DB stores sha256(plaintext) + a 12-char prefix for display.
-//   - Lookup is by hash on incoming requests.
+// - api_key plaintext is shown ONCE at creation time, never stored.
+// - DB stores sha256(plaintext) + a 12-char prefix for display.
+// - Lookup is by hash on incoming requests.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createHash, createHmac, randomBytes } from 'crypto'
@@ -57,9 +57,9 @@ export interface CreateConnectedAgentInput {
 
 export interface CreateConnectedAgentResult {
   agent: ConnectedAgentRow
-  /** Plaintext API key — caller MUST surface to user once and never again. */
+ /** Plaintext API key — caller MUST surface to user once and never again. */
   apiKey: string
-  /** Webhook signing secret — used by the agent to verify our callbacks. */
+ /** Webhook signing secret — used by the agent to verify our callbacks. */
   webhookSecret: string
 }
 
@@ -75,9 +75,9 @@ export function generateApiKey(): { plaintext: string; hash: string; prefix: str
   const raw = randomBytes(16).toString('hex')  // 32 hex chars
   const plaintext = `nuro_ak_${raw}`
   const hash = createHash('sha256').update(plaintext).digest('hex')
-  // 12-char display prefix: the literal "nuro_ak_" + 4 chars of entropy.
-  // Enough for users to disambiguate keys at a glance, not enough to
-  // brute-force the rest.
+ // 12-char display prefix: the literal "nuro_ak_" + 4 chars of entropy.
+ // Enough for users to disambiguate keys at a glance, not enough to
+ // brute-force the rest.
   const prefix = plaintext.slice(0, 12)
   return { plaintext, hash, prefix }
 }
@@ -138,8 +138,8 @@ export async function createConnectedAgent(
     ? input.agentType
     : 'unknown'
 
-  // Webhook URL must be https in prod (basic sanity — full URL validation
-  // happens at delivery time).
+ // Webhook URL must be https in prod (basic sanity — full URL validation
+ // happens at delivery time).
   if (input.webhookUrl) {
     if (!/^https?:\/\//i.test(input.webhookUrl)) {
       throw new Error('createConnectedAgent: webhookUrl must start with http(s)://')
@@ -318,13 +318,13 @@ export async function revokeConnectedAgent(
 // ── Event ingestion ─────────────────────────────────────────────────────────
 //
 // External agents POST events here. We do two things:
-//   1. Bump connected_agents.last_event_at + total_events.
-//   2. Append a row to heimdall_events with connected_agent_id set, so the
-//      existing dashboards / Telegram alerts / Mythos digest pick it up.
+// 1. Bump connected_agents.last_event_at + total_events.
+// 2. Append a row to heimdall_events with connected_agent_id set, so the
+// existing dashboards / Telegram alerts / Nuro digest pick it up.
 //
 // We never trust the agent's claimed severity — we accept their event but
 // re-classify if it crosses a Helm rule (e.g. their "info" is actually
-// our HELM-105 cap-violation).
+// our tx-cap cap-violation).
 
 export interface IngestExternalEventInput {
   agent: ConnectedAgentRow
@@ -334,7 +334,7 @@ export interface IngestExternalEventInput {
   subject: string
   description?: string
   payload?: Record<string, unknown>
-  /** Optional dedupe key — duplicate inserts within ~10 min are silent no-ops. */
+ /** Optional dedupe key — duplicate inserts within ~10 min are silent no-ops. */
   dedupeKey?: string
 }
 
@@ -349,9 +349,9 @@ export interface IngestExternalEventResult {
 // back to the agent's webhook_url with an HMAC signature header. The
 // receiving agent can verify origin via:
 //
-//   const expected = crypto.createHmac('sha256', WEBHOOK_SECRET)
-//     .update(rawBody).digest('hex');
-//   if (`sha256=${expected}` !== req.headers['x-nuro-signature']) reject;
+// const expected = crypto.createHmac('sha256', WEBHOOK_SECRET)
+// .update(rawBody).digest('hex');
+// if (`sha256=${expected}` !== req.headers['x-nuro-signature']) reject;
 //
 // Delivery is fire-and-forget from the ingest path — the caller does NOT
 // await it. Failures don't roll back the event insert; we just log to
@@ -362,21 +362,21 @@ export interface IngestExternalEventResult {
 
 export interface WebhookPayload {
   eventType: 'event_ingested' | 'policy_decision' | 'agent_paused' | 'agent_resumed' | 'cap_warning'
-  /** heimdall_events.id when relevant */
+ /** heimdall_events.id when relevant */
   eventId?: string
   agentId: string
   agentName: string
-  /** Policy outcome — only set on policy_decision events. */
+ /** Policy outcome — only set on policy_decision events. */
   decision?: 'allow' | 'block' | 'observe'
-  /** Helm rule id that fired (e.g. HELM-105). */
+ /** Helm rule id that fired (e.g. tx-cap). */
   ruleId?: string
   severity?: 'low' | 'medium' | 'high' | 'critical' | 'info'
   subject: string
   description?: string
-  /** Human-readable explanation when block/cap_warning. */
+ /** Human-readable explanation when block/cap_warning. */
   reason?: string
   occurredAt: string
-  /** Free-form structured context. */
+ /** Free-form structured context. */
   payload?: Record<string, unknown>
 }
 
@@ -441,7 +441,7 @@ export async function deliverWebhook(
       clearTimeout(timer)
       lastStatus = res.status
       if (res.ok) {
-        // Audit success then return
+ // Audit success then return
         await auditWebhookDelivery(db, agent.id, payload, {
           ok: true,
           status: res.status,
@@ -451,7 +451,7 @@ export async function deliverWebhook(
         return { ok: true, status: res.status, attempts: attempt, detail: 'success' }
       }
       lastDetail = `http_${res.status}`
-      // Retry on 5xx + 408 + 429; give up on other 4xx
+ // Retry on 5xx + 408 + 429; give up on other 4xx
       if (res.status < 500 && res.status !== 408 && res.status !== 429) break
     } catch (err: any) {
       lastDetail = err?.name === 'AbortError' ? 'timeout' : (err?.message?.slice(0, 100) || 'fetch_error')
@@ -495,7 +495,7 @@ async function auditWebhookDelivery(
       ],
     )
   } catch {
-    /* audit must never throw */
+ /* audit must never throw */
   }
 }
 
@@ -507,9 +507,9 @@ export async function ingestExternalEvent(
     throw new Error('ingestExternalEvent: subject required')
   }
 
-  // Best-effort dedupe via natural key. We don't error on dup — caller can
-  // safely retry on network blips. Looks at context.dedupeKey since that's
-  // where we write it (heimdall_events.context is the JSONB blob).
+ // Best-effort dedupe via natural key. We don't error on dup — caller can
+ // safely retry on network blips. Looks at context.dedupeKey since that's
+ // where we write it (heimdall_events.context is the JSONB blob).
   if (input.dedupeKey) {
     const dup = await db.query(
       `SELECT id FROM heimdall_events
@@ -524,13 +524,13 @@ export async function ingestExternalEvent(
     }
   }
 
-  // heimdall_events column constraints (from 032_heimdall_events.sql):
-  //   subject VARCHAR(128) — truncate hard.
-  //   context JSONB        — everything else lives in here (description,
-  //                          source, agent metadata, free-form payload).
-  //   action  VARCHAR(16)  — NOT NULL. External events default to 'log-only'
-  //                          since the external agent already executed (or
-  //                          requested) — we're recording, not gating.
+ // heimdall_events column constraints (from 032_heimdall_events.sql):
+ // subject VARCHAR(128) — truncate hard.
+ // context JSONB — everything else lives in here (description,
+ // source, agent metadata, free-form payload).
+ // action VARCHAR(16) — NOT NULL. External events default to 'log-only'
+ // since the external agent already executed (or
+ // requested) — we're recording, not gating.
   const ruleId = input.ruleId ?? 'EXT-000'
   const category = input.category ?? 'external'
   const severity = input.severity ?? 'info'
@@ -557,8 +557,8 @@ export async function ingestExternalEvent(
       severity,
       subject,
       JSON.stringify(context),
-      // agent_id is the in-system agent label (varchar(64)); we leave it
-      // null for external events — dashboards filter on connected_agent_id.
+ // agent_id is the in-system agent label (varchar(64)); we leave it
+ // null for external events — dashboards filter on connected_agent_id.
       null,
       input.agent.id,
     ],
@@ -571,10 +571,10 @@ export async function ingestExternalEvent(
     [input.agent.id],
   )
 
-  // Day-7 — fan back to agent's webhook_url so the agent can verify Nuro
-  // accepted the event + see any policy classification we applied. Fire-
-  // and-forget: callers shouldn't pay 10s of webhook timeout for a 50ms
-  // event ingest. Failures audit to execution_log automatically.
+ // Day-7 — fan back to agent's webhook_url so the agent can verify Nuro
+ // accepted the event + see any policy classification we applied. Fire-
+ // and-forget: callers shouldn't pay 10s of webhook timeout for a 50ms
+ // event ingest. Failures audit to execution_log automatically.
   if (input.agent.webhookUrl) {
     void deliverWebhook(db, input.agent, {
       eventType: 'event_ingested',

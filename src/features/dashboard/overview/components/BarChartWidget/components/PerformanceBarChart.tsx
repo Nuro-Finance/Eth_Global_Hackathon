@@ -21,7 +21,7 @@ export function PerformanceBarChart({
 }: PerformanceBarChartProps) {
   const t = useTranslations();
 
-  // Handle SSR - use default values
+ // Handle SSR - use default values
   const isBrowser = typeof window !== "undefined";
   const isSmallScreen = isBrowser ? window.innerWidth < 640 : false;
   const isMediumScreen = isBrowser ? window.innerWidth < 768 : false;

@@ -6,16 +6,16 @@
  * Multi-token, multi-chain send driven by the real portfolio data.
  *
  * Behaviour:
- *   - Token picker dropdown lists every non-scam token from the portfolio
- *     (native + ERC-20), grouped visually by chain, with balance + USD
- *   - Default selection = highest-USD-value token the user holds
- *   - If the picked token lives on a different chain than the wallet is
- *     currently connected to, we transparently `switchChain` before signing
- *   - Native send: wagmi useSendTransaction (unchanged from Phase 2)
- *   - ERC-20 send: wagmi useWriteContract calling ERC20.transfer(to, amount)
- *   - State machine: idle → switching chain → signing → confirming → confirmed
- *   - Explorer link on success; inline red banner on errors; modal stays
- *     open so user can retry
+ * - Token picker dropdown lists every non-scam token from the portfolio
+ * (native + ERC-20), grouped visually by chain, with balance + USD
+ * - Default selection = highest-USD-value token the user holds
+ * - If the picked token lives on a different chain than the wallet is
+ * currently connected to, we transparently `switchChain` before signing
+ * - Native send: wagmi useSendTransaction (unchanged from Phase 2)
+ * - ERC-20 send: wagmi useWriteContract calling ERC20.transfer(to, amount)
+ * - State machine: idle → switching chain → signing → confirming → confirmed
+ * - Explorer link on success; inline red banner on errors; modal stays
+ * open so user can retry
  */
 
 import { useState, useMemo, useEffect } from "react";
@@ -81,14 +81,14 @@ export function SendModal({
   open: boolean;
   onOpenChange: (next: boolean) => void;
   tokens?: WalletToken[];
-  /** Dev populated preview — UI + demo send without wagmi connect. */
+ /** Dev populated preview — UI + demo send without wagmi connect. */
   previewMode?: boolean;
 }) {
   const { chain, isConnected } = useAccount();
   const effectivelyConnected = isConnected || previewMode;
   const { switchChainAsync, isPending: isSwitching } = useSwitchChain();
 
-  // Pool of sendable tokens — non-scam, non-zero balance. Sorted USD desc.
+ // Pool of sendable tokens — non-scam, non-zero balance. Sorted USD desc.
   const sendable = useMemo<WalletToken[]>(() => {
     if (!tokens || tokens.length === 0) return [];
     return tokens
@@ -111,18 +111,18 @@ export function SendModal({
     if (!open) setPreviewTxHash(null);
   }, [open]);
 
-  // Session 30 — Chris's Send destination picker, now wired to real data.
-  // S30 batch: Last Used tab pulls from GET /api/address-book/recent which
-  // aggregates distinct destination_address from the withdrawals table for
-  // the current user. Address Book (saved favorites) still needs a CRUD
-  // backend + migration — deferred to Session 31.
+ // Session 30 — Chris's Send destination picker, now wired to real data.
+ // S30 batch: Last Used tab pulls from GET /api/address-book/recent which
+ // aggregates distinct destination_address from the withdrawals table for
+ // the current user. Address Book (saved favorites) still needs a CRUD
+ // backend + migration — deferred to Session 31.
   type AddressSource = "lastUsed" | "addressBook";
   type DestinationRow = {
     label: string;
     address: string;
     usedCount?: number;
-    // Optional fields populated only for savedContact rows; let the row
-    // renderer surface inline delete + favorite-toggle actions.
+ // Optional fields populated only for savedContact rows; let the row
+ // renderer surface inline delete + favorite-toggle actions.
     contactId?: string;
     favorite?: boolean;
   };
@@ -131,7 +131,7 @@ export function SendModal({
   const [recentDestinations, setRecentDestinations] = useState<DestinationRow[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
 
-  // Fetch real "last used" destinations when modal opens.
+ // Fetch real "last used" destinations when modal opens.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -162,9 +162,9 @@ export function SendModal({
     return () => { cancelled = true; };
   }, [open]);
 
-  // Saved Address Book — DB-backed via migration 031. CRUD on the
-  // backend at /address-book. Fetched when modal opens + refreshed
-  // after any add/delete for snappy UX.
+ // Saved Address Book — DB-backed via migration 031. CRUD on the
+ // backend at /address-book. Fetched when modal opens + refreshed
+ // after any add/delete for snappy UX.
   type SavedContact = { id: string; address: string; label: string; chain?: string; favorite?: boolean };
   const [savedContacts, setSavedContacts] = useState<SavedContact[]>([]);
   const [savedContactsLoading, setSavedContactsLoading] = useState(false);
@@ -191,10 +191,10 @@ export function SendModal({
     void loadSavedContacts();
   }, [open]);
 
-  // S31 H2 — toggle favorite on a saved contact. Optimistically updates
-  // local state, then PATCHes /api/address-book/:id; reverts on error.
+ // S31 H2 — toggle favorite on a saved contact. Optimistically updates
+ // local state, then PATCHes /api/address-book/:id; reverts on error.
   const toggleFavorite = async (contactId: string, currentFav: boolean) => {
-    // Optimistic update
+ // Optimistic update
     setSavedContacts((prev) =>
       prev.map((c) => (c.id === contactId ? { ...c, favorite: !currentFav } : c)),
     );
@@ -210,11 +210,11 @@ export function SendModal({
         body: JSON.stringify({ favorite: !currentFav }),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      // Authoritative refresh in case ordering shifted (favorites-first).
+ // Authoritative refresh in case ordering shifted (favorites-first).
       await loadSavedContacts();
     } catch (err) {
       console.warn("[SendModal] toggle favorite failed:", err);
-      // Revert optimistic update
+ // Revert optimistic update
       setSavedContacts((prev) =>
         prev.map((c) => (c.id === contactId ? { ...c, favorite: currentFav } : c)),
       );
@@ -229,8 +229,8 @@ export function SendModal({
   }));
   const addressRows = addressSource === "addressBook" ? savedAsRows : recentDestinations;
 
-  // Save current recipient to address book. Prompts for a label; uses
-  // a defaulted "New contact <short>" for quick-saves.
+ // Save current recipient to address book. Prompts for a label; uses
+ // a defaulted "New contact <short>" for quick-saves.
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const canSaveCurrent =
@@ -283,8 +283,8 @@ export function SendModal({
     }
   };
 
-  // ENS resolution for the "Use" button. When the user types foo.eth we
-  // hit /api/ens/resolve (mainnet) and substitute the returned 0x address.
+ // ENS resolution for the "Use" button. When the user types foo.eth we
+ // hit /api/ens/resolve (mainnet) and substitute the returned 0x address.
   const [ensResolving, setEnsResolving] = useState(false);
   const [ensError, setEnsError] = useState<string | null>(null);
   const resolveEns = async (name: string): Promise<string | null> => {
@@ -314,7 +314,7 @@ export function SendModal({
     }
   };
 
-  // Default selection when modal opens: first sendable token, else null.
+ // Default selection when modal opens: first sendable token, else null.
   useEffect(() => {
     if (open && !selectedKey && sendable.length > 0) {
       setSelectedKey(tokenKey(sendable[0]));
@@ -326,7 +326,7 @@ export function SendModal({
     return sendable.find((t) => tokenKey(t) === selectedKey) ?? null;
   }, [selectedKey, sendable]);
 
-  // Wagmi tx hooks — we run both and read the active one based on path.
+ // Wagmi tx hooks — we run both and read the active one based on path.
   const {
     sendTransaction,
     data: nativeHash,
@@ -350,7 +350,7 @@ export function SendModal({
     chainId: selectedToken?.chainId,
   });
 
-  // Reset form on close
+ // Reset form on close
   useEffect(() => {
     if (!open) {
       setRecipient("");
@@ -363,9 +363,9 @@ export function SendModal({
     }
   }, [open, resetNative, resetErc20]);
 
-  // Phase 5 polish — tell the dashboard to refresh portfolio + activity
-  // a few seconds after confirmation so the send shows up without waiting
-  // for the 60s poll cycle.
+ // Phase 5 polish — tell the dashboard to refresh portfolio + activity
+ // a few seconds after confirmation so the send shows up without waiting
+ // for the 60s poll cycle.
   useEffect(() => {
     if (isConfirmed) {
       window.dispatchEvent(new CustomEvent("wallet-activity-bump"));
@@ -650,8 +650,8 @@ export function SendModal({
                     onClick={async () => {
                       const value = recipient.trim();
                       if (value) {
-                        // "Use" path — if ENS name, resolve to 0x. Otherwise
-                        // the address is already committed via onChange.
+ // "Use" path — if ENS name, resolve to 0x. Otherwise
+ // the address is already committed via onChange.
                         if (value.toLowerCase().endsWith(".eth")) {
                           const resolved = await resolveEns(value);
                           if (resolved) setRecipient(resolved);
@@ -662,7 +662,7 @@ export function SendModal({
                         const text = await navigator.clipboard.readText();
                         if (text) setRecipient(text.trim());
                       } catch {
-                        // clipboard denied — ignore
+ // clipboard denied — ignore
                       }
                     }}
                     disabled={isSigning || isConfirming || isSwitching || ensResolving}

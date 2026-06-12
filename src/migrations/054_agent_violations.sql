@@ -1,13 +1,13 @@
 -- Migration 054: Agent Smith truth-audit schema.
 -- Part of Marathon 12 workstream C (2026-05-29 spec). The audit job itself
 -- is built later in the sprint, but the schema lands now so:
---   1. The chat handler can OPTIONALLY pre-emit violations if we detect
---      drift inline (e.g. the model emits text claiming a tool fired but
---      stop_reason was 'end_turn' with no tool_use blocks).
---   2. The agent_audit_runs table tracks Smith's progress so re-runs
---      don't re-scan already-audited messages.
---   3. The /admin/violations panel (workstream C deliverable) has its
---      backing tables ready when the FE work starts.
+-- 1. The chat handler can OPTIONALLY pre-emit violations if we detect
+-- drift inline (e.g. the model emits text claiming a tool fired but
+-- stop_reason was 'end_turn' with no tool_use blocks).
+-- 2. The agent_audit_runs table tracks Smith's progress so re-runs
+-- don't re-scan already-audited messages.
+-- 3. The /admin/violations panel (workstream C deliverable) has its
+-- backing tables ready when the FE work starts.
 --
 -- Spec: Marathon 12 — Trust + Execution Sprint.md, workstream C.
 
@@ -20,30 +20,30 @@ CREATE TABLE IF NOT EXISTS agent_violations (
   card_id             VARCHAR(64) NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
   user_id             VARCHAR(64) NOT NULL,
   message_id          BIGINT REFERENCES card_agent_messages(id) ON DELETE CASCADE,
-  -- What the agent SAID that triggered the violation (excerpt from the
-  -- assistant message content; e.g. "I'll freeze your card now").
+ -- What the agent SAID that triggered the violation (excerpt from the
+ -- assistant message content; e.g. "I'll freeze your card now").
   promise_text        TEXT,
-  -- What tool we expected to be invoked given the promise. Resolved by
-  -- Smith's heuristic OR Claude pass. NULL if Smith couldn't classify.
+ -- What tool we expected to be invoked given the promise. Resolved by
+ -- Smith's heuristic OR Claude pass. NULL if Smith couldn't classify.
   expected_tool       VARCHAR(64),
-  -- Tools actually invoked on that turn (from card_agent_messages.tools_fired).
-  -- Empty array = the agent promised an action but invoked zero tools.
+ -- Tools actually invoked on that turn (from card_agent_messages.tools_fired).
+ -- Empty array = the agent promised an action but invoked zero tools.
   actual_tools        TEXT[] DEFAULT NULL,
-  -- Tier per spec:
-  --   drift       = promise without tool, no user complaint
-  --   detected    = drift PLUS user thumbs-down on the reply
-  --   sustained   = same agent has >3 detected in 24h → auto-kill
-  --   user-abuse  = user's complaint rate exceeds threshold → flag user
+ -- Tier per spec:
+ -- drift = promise without tool, no user complaint
+ -- detected = drift PLUS user thumbs-down on the reply
+ -- sustained = same agent has >3 detected in 24h → auto-kill
+ -- user-abuse = user's complaint rate exceeds threshold → flag user
   severity            VARCHAR(16) NOT NULL
                       CHECK (severity IN ('drift', 'detected', 'sustained', 'user-abuse')),
-  -- Whether the user surfaced this with negative feedback. Drives the
-  -- drift → detected escalation.
+ -- Whether the user surfaced this with negative feedback. Drives the
+ -- drift → detected escalation.
   user_thumbs_down    BOOLEAN NOT NULL DEFAULT FALSE,
-  -- Once a sustained violation triggers agent kill+replace OR ops manually
-  -- reviews + dismisses, resolved is set so the admin panel can filter.
+ -- Once a sustained violation triggers agent kill+replace OR ops manually
+ -- reviews + dismisses, resolved is set so the admin panel can filter.
   resolved            BOOLEAN NOT NULL DEFAULT FALSE,
-  -- Free-form note from ops or Smith ("auto-killed", "false positive",
-  -- "user retracted complaint", etc.).
+ -- Free-form note from ops or Smith ("auto-killed", "false positive",
+ -- "user retracted complaint", etc.).
   resolution_note     TEXT,
   detected_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   resolved_at         TIMESTAMPTZ
@@ -77,8 +77,8 @@ CREATE TABLE IF NOT EXISTS agent_audit_runs (
   status                VARCHAR(32) NOT NULL DEFAULT 'success'
                         CHECK (status IN ('success', 'failed', 'partial')),
   error_message         TEXT,
-  -- The last card_agent_messages.id Smith scanned. Next run starts at
-  -- (cursor_message_id + 1) so we don't re-audit forever.
+ -- The last card_agent_messages.id Smith scanned. Next run starts at
+ -- (cursor_message_id + 1) so we don't re-audit forever.
   cursor_message_id     BIGINT
 );
 

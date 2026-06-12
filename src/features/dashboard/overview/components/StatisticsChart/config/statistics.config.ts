@@ -14,33 +14,33 @@ export const statisticsData: StatisticsDataPoint[] = [
 
 // Chart configuration
 export const statisticsChartConfig = {
-    // Gradient colors - uses primary brand color
+ // Gradient colors - uses primary brand color
     gradient: {
         start: { color: "var(--color-primary)", opacity: 0.4 },
         middle: { color: "var(--color-primary)", opacity: 0.2 },
         end: { color: "var(--color-primary)", opacity: 0.02 },
     },
 
-    // Stroke settings
+ // Stroke settings
     stroke: {
         color: "var(--color-primary)",
         width: 3,
     },
 
-    // Y-axis configuration
+ // Y-axis configuration
     yAxis: {
         domain: [0, 65000] as [number, number],
         ticks: [0, 15000, 25000, 35000, 45000, 55000, 65000],
     },
 
-    // Dot settings
+ // Dot settings
     dot: {
         fill: "var(--color-primary)",
         strokeWidth: 0,
         r: 6,
     },
 
-    // Active dot settings
+ // Active dot settings
     activeDot: {
         r: 8,
         fill: "var(--color-primary)",

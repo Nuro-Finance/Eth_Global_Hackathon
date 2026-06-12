@@ -31,7 +31,7 @@ export function SegmentedBarSparkline({
   activeColor,
   variant = "accent",
   className,
-  /** Default 10px pillars; use 8 for tighter hero tiles. */
+ /** Default 10px pillars; use 8 for tighter hero tiles. */
   pillarHeightPx = 10,
 }: {
   fillRatio: number;

@@ -17,21 +17,21 @@ export function useMapPosition({
     zoomSettings = DEFAULT_ZOOM_CONFIG,
     onPositionChange,
 }: UseMapPositionProps) {
-    // Merge zoom settings with defaults
+ // Merge zoom settings with defaults
     const zoom = { ...DEFAULT_ZOOM_CONFIG, ...zoomSettings };
 
-    // Create default position from config
+ // Create default position from config
     const defaultPosition: MapPosition = {
         coordinates: projectionConfig.center ?? DEFAULT_PROJECTION_CONFIG.center!,
         zoom: zoom.initial ?? DEFAULT_ZOOM_CONFIG.initial!,
     };
 
-    // Use initial position if provided, otherwise use default
+ // Use initial position if provided, otherwise use default
     const [position, setPosition] = useState<MapPosition>(
         initialPosition ?? defaultPosition
     );
 
-    // Update position when initialPosition changes
+ // Update position when initialPosition changes
     useEffect(() => {
         if (initialPosition) {
             setPosition(initialPosition);

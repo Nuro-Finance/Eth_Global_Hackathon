@@ -360,9 +360,9 @@ function NotEnoughBalanceInfoOverlay({
 }: {
   open: boolean;
   onClose: () => void;
-  /** Swap: not-enough sheet with CTA (send keeps existing “max balance” explainer). */
+ /** Swap: not-enough sheet with CTA (send keeps existing “max balance” explainer). */
   variant?: "send" | "swap";
-  /** Sell-side token when `variant="swap"` — drives title, body, and icon. */
+ /** Sell-side token when `variant="swap"` — drives title, body, and icon. */
   swapSellAsset?: { symbol: string; iconSrc?: string; fallbackBg: string };
   onBuyWithCard?: () => void;
 }) {
@@ -504,7 +504,7 @@ const receiveShellIconButtonClass = cn(
 );
 
 const receiveShellBackButtonClass = cn(
-  // Keep an 8×8 tap target, but left-align the glyph and avoid the 1×1 hover chip.
+ // Keep an 8×8 tap target, but left-align the glyph and avoid the 1×1 hover chip.
   "inline-flex h-8 w-8 shrink-0 items-center justify-start rounded-[10px] border border-transparent bg-transparent pl-0 text-white/55 outline-none",
   "transition-colors hover:bg-transparent hover:text-white focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/30"
 );
@@ -661,8 +661,8 @@ function ReceiveCryptoFirstPassBody({
 }
 
 const sendDestinationRowButtonClass = cn(
-  // Fixed height prevents layout shift when a destination is selected (2-line content),
-  // while preserving the original one-line resting layout.
+ // Fixed height prevents layout shift when a destination is selected (2-line content),
+ // while preserving the original one-line resting layout.
   "flex h-[56px] w-full shrink-0 items-center gap-2.5 rounded-[var(--radius-lg)] border border-white/[0.1] bg-transparent px-2.5 py-0 text-left transition-colors",
   "hover:bg-white/2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/25"
 );
@@ -710,23 +710,23 @@ function SendCryptoFirstPassBody({
   overlayMountRef: RefObject<HTMLDivElement | null>;
   onDestOverlayOpenChange?: (open: boolean) => void;
   sendFlowStep: "form" | "review" | "pending" | "success";
-  /** +1 = Continue (in from right), -1 = back (in from left); drives `SEND_STEP_SLIDE_VARIANTS`. */
+ /** +1 = Continue (in from right), -1 = back (in from left); drives `SEND_STEP_SLIDE_VARIANTS`. */
   sendStepTransitionDir: 1 | -1;
   walletLabel: string;
   walletAddressFull: string;
-  /** Truncated wallet address for the review “Funding Wallet” row. */
+ /** Truncated wallet address for the review “Funding Wallet” row. */
   walletAddressShort: string;
   onCopyAddress: () => void;
   onOpenQrModal: () => void;
   onSendDestinationReadyChange?: (ready: boolean) => void;
-  /** Recipient label for the page header transaction pill. */
+ /** Recipient label for the page header transaction pill. */
   onSendDestinationToLabelChange?: (toLabel: string) => void;
   sendAsset: { symbol: string; iconSrc?: string; fallbackBg: string };
   onOpenSendAssetPicker: () => void;
-  /**
-   * Fires when a send sub-step (form/review/pending/success) finishes its exit transition.
-   * Used to clear form state *after* “Sent” / “Sending” have animated out, avoiding a hard unmount.
-   */
+ /**
+ * Fires when a send sub-step (form/review/pending/success) finishes its exit transition.
+ * Used to clear form state *after* “Sent” / “Sending” have animated out, avoiding a hard unmount.
+ */
   onSendStepExitComplete?: () => void;
 }) {
   const [destinationKind, setDestinationKind] = useState<"address" | "card" | null>(null);
@@ -741,10 +741,10 @@ function SendCryptoFirstPassBody({
   const sendAddressScrollerRef = useRef<HTMLDivElement | null>(null);
   const sendCardScrollerRef = useRef<HTMLDivElement | null>(null);
   const [rowCopied, setRowCopied] = useState(false);
-  /** True only for the render when switching Last Used / Address Book — skip per-row entrance stagger (load-in still cascades on open). */
+ /** True only for the render when switching Last Used / Address Book — skip per-row entrance stagger (load-in still cascades on open). */
   const suppressAddressRowCascadeRef = useRef(false);
   const [sendDestAnimNonce, setSendDestAnimNonce] = useState(0);
-  /** Top mask only after scroll; at rest = bottom edge only (same rules for address + card lists). */
+ /** Top mask only after scroll; at rest = bottom edge only (same rules for address + card lists). */
   const [sendAddressFade, setSendAddressFade] = useState<"flat" | "top" | "mid" | "end">("flat");
   const [sendCardFade, setSendCardFade] = useState<"flat" | "top" | "mid" | "end">("flat");
 
@@ -765,7 +765,7 @@ function SendCryptoFirstPassBody({
   };
 
   const availableAmount = useMemo(() => {
-    // Demo-only: show a small balance to enable insufficient-funds UI states (match parent `sendAvailableAmount`).
+ // Demo-only: show a small balance to enable insufficient-funds UI states (match parent `sendAvailableAmount`).
     switch (sendAsset.symbol) {
       case "ETH":
         return 0.0009;
@@ -864,14 +864,14 @@ function SendCryptoFirstPassBody({
   const sendToDisplay = useMemo(() => {
     if (destinationKind === "address" && selectedDestination) {
       if (selectedDestination.label?.includes(".eth")) return selectedDestination.label;
-      // Hex: 0x + 4 … last 4 (headChars=6, tailChars=4)
+ // Hex: 0x + 4 … last 4 (headChars=6, tailChars=4)
       return truncateAddressMiddle(selectedDestination.address);
     }
     if (selectedCard) return selectedCard.label;
     return "—";
   }, [destinationKind, selectedDestination, selectedCard]);
 
-  /** Second line under “To” when the headline is a name/ENS and the wallet address should still show. */
+ /** Second line under “To” when the headline is a name/ENS and the wallet address should still show. */
   const sendToAddressSubline = useMemo(() => {
     if (destinationKind === "address" && selectedDestination?.address) {
       const t = truncateAddressMiddle(selectedDestination.address);
@@ -924,8 +924,8 @@ function SendCryptoFirstPassBody({
   useEffect(() => {
     if (!sendDestOpen) return;
 
-    // Match asset picker: *outside* overlay → do nothing (page/ancestor scrolls). *Inside* → never chain to page.
-    // Must use the raw `target` (often a Text node): `if (!(t instanceof Element)) return` broke scroll blocking.
+ // Match asset picker: *outside* overlay → do nothing (page/ancestor scrolls). *Inside* → never chain to page.
+ // Must use the raw `target` (often a Text node): `if (!(t instanceof Element)) return` broke scroll blocking.
     const inSendDestOverlay = (n: EventTarget | null) => {
       if (!(n instanceof Node)) return false;
       const start = n instanceof Element ? n : n.parentElement;
@@ -983,7 +983,7 @@ function SendCryptoFirstPassBody({
     return () => window.removeEventListener("keydown", onKey);
   }, [sendDestOpen]);
 
-  // Same “click outside to dismiss” behavior as the swap asset picker (see asset picker `pointerdown` handler).
+ // Same “click outside to dismiss” behavior as the swap asset picker (see asset picker `pointerdown` handler).
   useEffect(() => {
     if (!sendDestOpen) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -1009,7 +1009,7 @@ function SendCryptoFirstPassBody({
     sendDestOpen,
     addressPickerOpen,
     cardPickerOpen,
-    // Content height can change (tabs/search/query) without toggling the overlay.
+ // Content height can change (tabs/search/query) without toggling the overlay.
     addressSource,
     addressInput,
     cardQuery,
@@ -1114,9 +1114,9 @@ function SendCryptoFirstPassBody({
                           data-send-dest-list-scroll="address"
                           onScroll={updateSendAddressFade}
                           className={cn(
-                            // No transform on the scrollport: it breaks mask compositing in WebKit.
-                            // Top+feather is relative to the viewport, not the document — fixes hard clip while scrolling.
-                            // 16px switch→search: mt-4 on scroll parent. No top mask until user scrolls (see sendAddressFade).
+ // No transform on the scrollport: it breaks mask compositing in WebKit.
+ // Top+feather is relative to the viewport, not the document — fixes hard clip while scrolling.
+ // 16px switch→search: mt-4 on scroll parent. No top mask until user scrolls (see sendAddressFade).
                             "relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2 pt-0 scrollbar-autohide scroll-gutter-stable",
                             sendAddressFade === "top" &&
                             "[mask-image:linear-gradient(to_bottom,black_0,black_calc(100%-16px),transparent_100%)]",
@@ -1163,7 +1163,7 @@ function SendCryptoFirstPassBody({
                                     const text = await navigator.clipboard.readText();
                                     if (text) setAddressInput(text.trim());
                                   } catch {
-                                    // ignore
+ // ignore
                                   }
                                 }}
                                 className={cn(
@@ -1240,7 +1240,7 @@ function SendCryptoFirstPassBody({
                   );
                 }
 
-                // Cards
+ // Cards
                 return (
                   <div
                     key={`send-dest-card-body-${sendDestAnimNonce}`}

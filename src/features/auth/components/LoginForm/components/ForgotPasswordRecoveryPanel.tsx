@@ -43,10 +43,10 @@ const cascadeVariants = {
 export interface ForgotPasswordRecoveryPanelProps {
   onDismiss: () => void;
   dismissLabel?: string;
-  /** Sent-state CTA label before countdown, e.g. "Back to Sign In" or "Back to settings". */
+ /** Sent-state CTA label before countdown, e.g. "Back to Sign In" or "Back to settings". */
   sentBackLabel?: string;
   defaultEmail?: string;
-  /** When false, renders only the inner auth layers (for LoginForm card shell). */
+ /** When false, renders only the inner auth layers (for LoginForm card shell). */
   includeCardShell?: boolean;
   onSentChange?: (sent: boolean) => void;
 }

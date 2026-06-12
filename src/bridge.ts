@@ -119,9 +119,9 @@ function addressToBytes32(addr: string): string {
 function buildLzOptions(gasLimit: number): string {
     const gasHex = ethers.utils.hexZeroPad(ethers.BigNumber.from(gasLimit).toHexString(), 16)
     const valueHex = ethers.utils.hexZeroPad("0x00", 16)
-    // Options V3: version(2) + workerID(1) + optionLength(2) + type(1) + gas(16) + value(16)
-    // optionLength = 1 + 16 + 16 = 33 = 0x0021
-    // BUG FIX: was 0x0011 (17) — parser overran, read 0x00 as workerID → InvalidWorkerId(0)
+ // Options V3: version(2) + workerID(1) + optionLength(2) + type(1) + gas(16) + value(16)
+ // optionLength = 1 + 16 + 16 = 33 = 0x0021
+ // BUG FIX: was 0x0011 (17) — parser overran, read 0x00 as workerID → InvalidWorkerId(0)
     return "0x0003" + "01" + "0021" + "01" + gasHex.slice(2) + valueHex.slice(2)
 }
 
@@ -132,11 +132,11 @@ async function lzBridgeToArbitrum(
     forwardAmount: ethers.BigNumber,
     decimals: number
 ): Promise<string> {
-    // Session 28 Kelp-hardening — kill-switch. Refuses to send if
-    // LZ_BRIDGE_ENABLED is not explicitly true. Defaults off until the
-    // hardened contract + multi-DVN config + reserve monitor are all live.
-    // Upstream caller should catch this and fall back gracefully OR surface
-    // a clear "bridge temporarily disabled" message to the user.
+ // Session 28 Kelp-hardening — kill-switch. Refuses to send if
+ // LZ_BRIDGE_ENABLED is not explicitly true. Defaults off until the
+ // hardened contract + multi-DVN config + reserve monitor are all live.
+ // Upstream caller should catch this and fall back gracefully OR surface
+ // a clear "bridge temporarily disabled" message to the user.
     if (!CONFIG.LZ_BRIDGE_ENABLED) {
         throw new Error(
             'LZ_BRIDGE_ENABLED=false — LayerZero path disabled post-Kelp hardening. ' +
@@ -158,11 +158,11 @@ async function lzBridgeToArbitrum(
     const usdc = new ethers.Contract(usdcAddress, USDC_ABI, wallet)
     const adapter = new ethers.Contract(adapterAddress, OFT_ADAPTER_ABI, wallet)
 
-    // Helm HELM-105 — outbound value cap. USDC is 1:1 USD so amount in
-    // human units == valueUsd. Observe-only unless HELM_TXCAP_ENFORCE=on.
-    // Throws synchronously in enforce mode so the bridge never broadcasts
-    // an over-cap move. Counterpart to the OFTAdapter on-chain per-message
-    // cap — this is the off-chain twin so the alarm fires before signing.
+ // Helm tx-cap — outbound value cap. USDC is 1:1 USD so amount in
+ // human units == valueUsd. Observe-only unless HELM_TXCAP_ENFORCE=on.
+ // Throws synchronously in enforce mode so the bridge never broadcasts
+ // an over-cap move. Counterpart to the OFTAdapter on-chain per-message
+ // cap — this is the off-chain twin so the alarm fires before signing.
     const forwardAmountUsd = Number(ethers.utils.formatUnits(forwardAmount, decimals))
     await enforceTxCap({
         source: 'bridge-lz',
@@ -332,7 +332,7 @@ export async function cctpBurnAndMint(
     decimals: number,
     destChainId: number = 8453
 ): Promise<string> {
-    // Use public RPC for accurate nonces (Alchemy caches aggressively)
+ // Use public RPC for accurate nonces (Alchemy caches aggressively)
     const publicRpc = getPublicRPC(sourceChainId, rpcUrl)
     const wallet = createFreshWallet(signerPrivKey, sourceChainId)
     const usdc = new ethers.Contract(usdcAddress, USDC_ABI, wallet)
@@ -345,18 +345,18 @@ export async function cctpBurnAndMint(
 
     const mintRecipient = ethers.utils.hexZeroPad(recipientAddress, 32)
 
-    // Acquire chain lock — only one CCTP operation per chain at a time
+ // Acquire chain lock — only one CCTP operation per chain at a time
     await acquireChainLock(sourceChainId, wallet.address)
     console.log(`[cctp] Chain ${sourceChainId} lock acquired`)
 
     let burnTxHash: string
 
     try {
-        // Get fresh nonce from public RPC
+ // Get fresh nonce from public RPC
         const nonce = await getFreshNonce(sourceChainId, wallet.address)
         console.log(`[cctp] Wallet nonce: ${nonce} (from public RPC)`)
 
-        // Check current allowance - skip approve if already sufficient
+ // Check current allowance - skip approve if already sufficient
         const ALLOWANCE_ABI = ["function allowance(address,address) view returns (uint256)"]
         const usdcCheck = new ethers.Contract(usdcAddress, ALLOWANCE_ABI, wallet.provider)
         const allowance = await usdcCheck.allowance(wallet.address, TOKEN_MESSENGER_V2)
@@ -373,7 +373,7 @@ export async function cctpBurnAndMint(
             console.log(`[cctp] Allowance sufficient (${ethers.utils.formatUnits(allowance, decimals)}), skipping approve`)
         }
 
-        // Burn — use incremented nonce (no re-fetch needed, we track it)
+ // Burn — use incremented nonce (no re-fetch needed, we track it)
         console.log(`[cctp] Burning ${ethers.utils.formatUnits(amount, decimals)} USDC on chain ${sourceChainId} → domain ${destDomain} (chain ${destChainId})...`)
         const burnTx = await messenger.depositForBurn(
             amount,
@@ -394,7 +394,7 @@ export async function cctpBurnAndMint(
         console.log(`[cctp] Chain ${sourceChainId} lock released`)
     }
 
-    // Poll Iris for attestation
+ // Poll Iris for attestation
     console.log(`[cctp] Polling Iris for attestation...`)
     const irisUrl = `${IRIS_API}/${sourceDomain}?transactionHash=${burnTxHash}`
     let attestation: string | null = null
@@ -417,7 +417,7 @@ export async function cctpBurnAndMint(
 
     if (!attestation) throw new Error("Timed out waiting for CCTP attestation")
 
-    // Call receiveMessage on destination chain's MessageTransmitter to complete the mint
+ // Call receiveMessage on destination chain's MessageTransmitter to complete the mint
     console.log(`[cctp] Attestation received — submitting receiveMessage on chain ${destChainId} (domain ${destDomain})...`)
     const sourceProvider = new ethers.providers.JsonRpcProvider(publicRpc)
     const burnReceipt = await sourceProvider.getTransactionReceipt(burnTxHash)
@@ -432,7 +432,7 @@ export async function cctpBurnAndMint(
         ["function receiveMessage(bytes calldata message, bytes calldata attestation) returns (bool success)"],
         relayWallet
     )
-    // Use message bytes from Iris (has correct finalityThresholdExecuted set by Circle)
+ // Use message bytes from Iris (has correct finalityThresholdExecuted set by Circle)
     const irisData = JSON.parse(await (await fetch(`https://iris-api.circle.com/v2/messages/${sourceDomain}?transactionHash=${burnTxHash}`)).text())
     const irisMsg = irisData.messages?.[0]
     const irisMessageBytes = irisMsg?.message || messageBytes
@@ -540,19 +540,19 @@ export async function bridgeAndForward(
 
     const depositPrivKey = getDepositPrivateKey(userId)
 
-    // ── FEE ARCHITECTURE ──────────────────────────────────────────────────
-    // Fees are collected on the SOURCE CHAIN to build USDC reserves per chain.
-    //
-    // CRITICAL RULE: Fee is collected AFTER bridge succeeds, not before.
-    // If the bridge fails, the fee is NOT taken. No delivery = no fee.
-    //
-    // For Base direct: fee + forward atomically (same chain, no risk)
-    // For cross-chain: bridge first, then sweep fee AFTER confirmation
-    // ───────────────────────────────────────────────────────────────────────
+ // ── FEE ARCHITECTURE ──────────────────────────────────────────────────
+ // Fees are collected on the SOURCE CHAIN to build USDC reserves per chain.
+ //
+ // CRITICAL RULE: Fee is collected AFTER bridge succeeds, not before.
+ // If the bridge fails, the fee is NOT taken. No delivery = no fee.
+ //
+ // For Base direct: fee + forward atomically (same chain, no risk)
+ // For cross-chain: bridge first, then sweep fee AFTER confirmation
+ // ───────────────────────────────────────────────────────────────────────
 
     const forwardAmount = amountToUse.sub(feeAmount)
 
-    // Base direct — fee + forward atomically (both on same chain, no bridge risk)
+ // Base direct — fee + forward atomically (both on same chain, no bridge risk)
     if (sourceChainId === 8453) {
         await acquireChainLock(8453)
         try {
@@ -576,10 +576,10 @@ export async function bridgeAndForward(
         }
     }
 
-    // Cross-chain: bridge the forward amount FIRST, fee swept AFTER success
-    // Fee stays at deposit address until bridge confirms
+ // Cross-chain: bridge the forward amount FIRST, fee swept AFTER success
+ // Fee stays at deposit address until bridge confirms
 
-    // ── Helper: Sweep fee on source chain AFTER bridge success ────────────
+ // ── Helper: Sweep fee on source chain AFTER bridge success ────────────
     async function sweepFeeAfterBridge() {
         if (feeAmount.isZero()) return
         try {
@@ -596,19 +596,19 @@ export async function bridgeAndForward(
                 releaseChainLock(sourceChainId)
             }
         } catch (feeErr: any) {
-            // Fee sweep failed but bridge succeeded — log for manual collection
+ // Fee sweep failed but bridge succeeded — log for manual collection
             console.warn(`[bridge] Fee sweep failed on chain ${sourceChainId} (bridge succeeded, fee pending): ${feeErr.message?.slice(0, 60)}`)
         }
     }
 
-    // LZ two-hop route
+ // LZ two-hop route
     if (LZ_CHAIN_MAP[sourceChainId]) {
-        // Scale forwardAmount from source decimals to Arbitrum's 6-dec. The OFT
-        // adapter truncates to sharedDecimals (6) when crossing from an 18-dec
-        // chain like BSC, so the amount that lands on Arbitrum is the source
-        // amount / 10^(sourceDecimals - 6). Found 2026-04-17: $0.04 BSC deposit
-        // got stuck because waitForArbUsdc compared 3.8e16 target against a
-        // real 38000 arrival — would never match.
+ // Scale forwardAmount from source decimals to Arbitrum's 6-dec. The OFT
+ // adapter truncates to sharedDecimals (6) when crossing from an 18-dec
+ // chain like BSC, so the amount that lands on Arbitrum is the source
+ // amount / 10^(sourceDecimals - 6). Found 2026-04-17: $0.04 BSC deposit
+ // got stuck because waitForArbUsdc compared 3.8e16 target against a
+ // real 38000 arrival — would never match.
         const ARB_DECIMALS = 6
         const forwardAmountArb = decimals > ARB_DECIMALS
             ? forwardAmount.div(ethers.BigNumber.from(10).pow(decimals - ARB_DECIMALS))
@@ -620,12 +620,12 @@ export async function bridgeAndForward(
         await waitForArbUsdc(forwardAmountArb)
         const finalTxHash = await cctpArbitrumToBase(forwardAmountArb, ARB_DECIMALS, recipientBaseAddress)
         console.log(`[bridge] LZ+CCTP complete. Final tx: ${finalTxHash}`)
-        // Bridge confirmed → NOW collect the fee on source chain
+ // Bridge confirmed → NOW collect the fee on source chain
         await sweepFeeAfterBridge()
         return finalTxHash
     }
 
-    // CCTP direct route
+ // CCTP direct route
     const chainName = CCTP_CHAIN_MAP[sourceChainId]
     if (!chainName) throw new Error(`Chain ${sourceChainId} not supported`)
 
@@ -640,7 +640,7 @@ export async function bridgeAndForward(
         recipientBaseAddress,
         decimals
     )
-    // Bridge confirmed → NOW collect the fee on source chain
+ // Bridge confirmed → NOW collect the fee on source chain
     await sweepFeeAfterBridge()
     return txHash
 }

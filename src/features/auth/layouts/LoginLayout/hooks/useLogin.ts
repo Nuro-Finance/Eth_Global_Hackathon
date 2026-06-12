@@ -19,25 +19,25 @@ function shouldBypassApiLogin(data: LoginFormData): boolean {
  * Uses NextAuth signIn for real backend auth, syncs Redux for UI state.
  *
  * Day-7 demo-critical (T-3 to capital event):
- *   - /api/auth/register now returns 202 { needsVerification, email }.
- *   - /api/auth/login also returns 202 { needsVerification, email } when
- *     the user has a row but hasn't yet entered their OTP.
- *   - Both flows return "NEEDS_VERIFICATION" so the LoginLayout can show
- *     the OTP entry step. The caller is expected to handle that string
- *     return value (LoginLayout pivots its UI step).
+ * - /api/auth/register now returns 202 { needsVerification, email }.
+ * - /api/auth/login also returns 202 { needsVerification, email } when
+ * the user has a row but hasn't yet entered their OTP.
+ * - Both flows return "NEEDS_VERIFICATION" so the LoginLayout can show
+ * the OTP entry step. The caller is expected to handle that string
+ * return value (LoginLayout pivots its UI step).
  */
 export function useLogin() {
     const router = useRouter();
     const dispatch = useDispatch<AppDispatch>();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    /**
-     * Set whenever the BE asks for OTP verification. The LoginLayout reads
-     * this to know what to render and which email to address the code to.
-     */
+ /**
+ * Set whenever the BE asks for OTP verification. The LoginLayout reads
+ * this to know what to render and which email to address the code to.
+ */
     const [pendingVerification, setPendingVerification] = useState<{ email: string; password: string } | null>(null);
 
-    /** Header h2 banner errors decay after 10s so the welcome line returns without a new submit. */
+ /** Header h2 banner errors decay after 10s so the welcome line returns without a new submit. */
     useEffect(() => {
         if (!error) return;
         const timer = window.setTimeout(() => setError(null), 10_000);
@@ -65,8 +65,8 @@ export function useLogin() {
                   setIsLoading(false);
                   return "REGISTRATION_FAILED";
                 }
-                // Defensive: if backend ever returns immediate JWT (legacy),
-                // fall through to auto-login below.
+ // Defensive: if backend ever returns immediate JWT (legacy),
+ // fall through to auto-login below.
                 const loginResult = await signIn("credentials", { redirect: false, email: data.email, password: data.password });
                 if (loginResult?.error) {
                   setError("Registered! Please log in.");
@@ -78,7 +78,7 @@ export function useLogin() {
                 return "SUCCESS";
             }
 
-            // ── Design / dev demo: skip API preflight (demo@nuro.finance on localhost) ──
+ // ── Design / dev demo: skip API preflight (demo@nuro.finance on localhost) ──
             if (shouldBypassApiLogin(data)) {
                 const email = data.email.trim();
                 const result = await signIn("credentials", {
@@ -102,8 +102,8 @@ export function useLogin() {
                 return "SUCCESS";
             }
 
-            // ── Login path: pre-flight against /api/auth/login proxy so we
-            // can see needsVerification before involving NextAuth ────────
+ // ── Login path: pre-flight against /api/auth/login proxy so we
+ // can see needsVerification before involving NextAuth ────────
             const preflight = await fetch("/api/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -129,7 +129,7 @@ export function useLogin() {
                 return "INVALID_CREDENTIALS";
             }
 
-            // Verified — go through NextAuth to mint the session cookie
+ // Verified — go through NextAuth to mint the session cookie
             const result = await signIn("credentials", {
                 redirect: false,
                 email: data.email,
@@ -140,7 +140,7 @@ export function useLogin() {
                 setIsLoading(false);
                 return "INVALID_CREDENTIALS";
             }
-            // Sync Redux state for UI components that read from store.
+ // Sync Redux state for UI components that read from store.
             dispatch(hydrateFromPrivyUser({
                 id: data.email,
                 email: data.email,
@@ -157,7 +157,7 @@ export function useLogin() {
         }
     }, [dispatch, router]);
 
-    // ── OTP entry: verify the code, then mint a NextAuth session ─────
+ // ── OTP entry: verify the code, then mint a NextAuth session ─────
     const verifyOtp = useCallback(async (code: string): Promise<"SUCCESS" | "INVALID" | "EXPIRED" | "ERROR"> => {
         if (!pendingVerification) return "ERROR";
         const cleanCode = code.replace(/\D/g, "");
@@ -179,7 +179,7 @@ export function useLogin() {
                 setIsLoading(false);
                 return res.status === 400 && /expired/i.test(data.error || "") ? "EXPIRED" : "INVALID";
             }
-            // OTP good — finish with NextAuth signIn for the session cookie
+ // OTP good — finish with NextAuth signIn for the session cookie
             const result = await signIn("credentials", {
                 redirect: false,
                 email: pendingVerification.email,
@@ -236,7 +236,7 @@ export function useLogin() {
     }, []);
 
     const handleAppleLogin = useCallback(() => {
-        // This slot is used for Telegram in Chris's UI
+ // This slot is used for Telegram in Chris's UI
         setError("Telegram login coming soon");
     }, []);
 
@@ -246,7 +246,7 @@ export function useLogin() {
         onSubmit,
         handleGoogleLogin,
         handleAppleLogin,
-        // Day-7 OTP state — LoginLayout pivots its render when truthy
+ // Day-7 OTP state — LoginLayout pivots its render when truthy
         pendingVerification,
         verifyOtp,
         resendOtp,

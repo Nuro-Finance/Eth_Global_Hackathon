@@ -32,13 +32,13 @@ interface TransactionFormData {
 }
 
 interface AddTransactionDialogProps {
-  /** Callback when transaction is added */
+ /** Callback when transaction is added */
   onAddTransaction?: (transaction: TransactionFormData) => void;
-  /** Whether the dialog is open */
+ /** Whether the dialog is open */
   open?: boolean;
-  /** Callback when dialog open state changes */
+ /** Callback when dialog open state changes */
   onOpenChange?: (open: boolean) => void;
-  /** Custom trigger element */
+ /** Custom trigger element */
   trigger?: React.ReactNode;
 }
 
@@ -51,7 +51,7 @@ export function AddTransactionDialog({
   const t = useTranslations("Transactions");
   const [isOpen, setIsOpen] = useState(false);
 
-  // Form state
+ // Form state
   const [formData, setFormData] = useState<TransactionFormData>({
     name: "",
     amount: "",

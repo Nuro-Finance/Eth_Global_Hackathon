@@ -3,8 +3,8 @@
  *
  * Cron that pings admin Telegram when transactions get stuck.
  *
- * Rule:  status = 'pending' AND created_at < now() - 30 minutes
- *        AND not already alerted (dedup via execution_log).
+ * Rule: status = 'pending' AND created_at < now() - 30 minutes
+ * AND not already alerted (dedup via execution_log).
  *
  * Runs every 10 minutes. De-dup key = (entity_type='ops_alert',
  * action='stuck_pending', entity_id=<tx_id>). Once a tx is alerted we
@@ -20,7 +20,7 @@
  */
 
 import type { Pool } from 'pg'
-import { sendTelegramMessage } from './growth-agent/skills/telegram'
+import { sendTelegramMessage } from './lib/telegram'
 import { CONFIG } from './config'
 
 const ADMIN_CHAT_ID = process.env.TELEGRAM_ADMIN_CHAT_ID || ''
@@ -57,15 +57,15 @@ export async function checkStuckPendingTxs(db: Pool): Promise<{
   skipped: number
 }> {
   if (!ADMIN_CHAT_ID) {
-    // Env not configured — skip silently. First boot after a key rotation
-    // shouldn't spam the log.
+ // Env not configured — skip silently. First boot after a key rotation
+ // shouldn't spam the log.
     return { scanned: 0, alerted: 0, skipped: 0 }
   }
 
   if (MONITOR_PAUSED) {
-    // Monitor-paused mode: pending rows may sit for hours by design.
-    // Don't fire false-positive stuck alerts. Resume when POLL_INTERVAL_MS
-    // drops back under 1h.
+ // Monitor-paused mode: pending rows may sit for hours by design.
+ // Don't fire false-positive stuck alerts. Resume when POLL_INTERVAL_MS
+ // drops back under 1h.
     return { scanned: 0, alerted: 0, skipped: 0 }
   }
 
@@ -74,9 +74,9 @@ export async function checkStuckPendingTxs(db: Pool): Promise<{
   let skipped = 0
 
   try {
-    // Pull stuck pending txs. LEFT JOIN execution_log on (ops_alert,
-    // stuck_pending, tx_id) so we can filter out already-alerted rows
-    // in one query instead of N+1.
+ // Pull stuck pending txs. LEFT JOIN execution_log on (ops_alert,
+ // stuck_pending, tx_id) so we can filter out already-alerted rows
+ // in one query instead of N+1.
     const result = await db.query(
       `SELECT t.id, t.user_id, t.source_chain, t.dest_chain, t.token,
               t.amount, t.route, t.created_at,
@@ -120,9 +120,9 @@ export async function checkStuckPendingTxs(db: Pool): Promise<{
 
       const sent = await sendTelegramMessage(ADMIN_CHAT_ID, text)
 
-      // Always record the dedup row — even if Telegram send failed,
-      // we don't want to retry-spam. Operator can re-check via admin
-      // console; rate-limiting wins over completeness here.
+ // Always record the dedup row — even if Telegram send failed,
+ // we don't want to retry-spam. Operator can re-check via admin
+ // console; rate-limiting wins over completeness here.
       await db.query(
         `INSERT INTO execution_log
            (id, entity_type, entity_id, action, status, detail, created_at)
@@ -164,13 +164,13 @@ export function startOpsAlerts(db: Pool): void {
 
   if (MONITOR_PAUSED) {
     console.log(`[ops-alerts] Enabled but hushed — monitor is paused (POLL_INTERVAL_MS=${CONFIG.POLL_INTERVAL_MS}ms). Scans will no-op until poll resumes under 1h.`)
-    // Still start the interval so we auto-resume when env changes on
-    // restart — the scan self-checks MONITOR_PAUSED each cycle (caller
-    // would need to re-import CONFIG to pick it up, but at boot time
-    // this is correct).
+ // Still start the interval so we auto-resume when env changes on
+ // restart — the scan self-checks MONITOR_PAUSED each cycle (caller
+ // would need to re-import CONFIG to pick it up, but at boot time
+ // this is correct).
   }
 
-  // First scan 2 min after boot (let the system settle), then every 10 min.
+ // First scan 2 min after boot (let the system settle), then every 10 min.
   setTimeout(() => {
     checkStuckPendingTxs(db).catch(err =>
       console.error('[ops-alerts] First scan error:', err.message?.slice(0, 80))

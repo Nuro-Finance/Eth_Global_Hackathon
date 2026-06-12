@@ -30,7 +30,7 @@ const SettingsIcon = () => <Settings className="w-5 h-5" />;
 const UIComponentIcon = () => <Component className="w-5 h-5" />;
 
 export const NAVIGATION_ROUTES = {
-  DASHBOARD: "/dashboard",
+  DASHBOARD: "/dashboard/home-responsive",
   OVERVIEW_2: "/dashboard/overview-2",
   OVERVIEW_3: "/dashboard",
   MY_CARD: "/dashboard/my-card",
@@ -58,10 +58,10 @@ export const sidebarNavigationConfig = [
     tooltipKey: "Home",
   },
   {
-    id: "my-card-1",
+    id: "my-card-v2",
     icon: <MyCardIcon />,
     labelKey: "My Card",
-    href: NAVIGATION_ROUTES.MY_CARD_1,
+    href: NAVIGATION_ROUTES.MY_CARD_V2,
     tooltipKey: "My Card",
   },
   {
@@ -141,7 +141,7 @@ export const sidebarSectionsConfig: Record<
   },
   cards: {
     label: "CARDS",
-    itemIds: ["my-card-1", "agent-cards", "transactions"],
+    itemIds: ["my-card-v2", "agent-cards", "transactions"],
   },
   wallet: {
     label: "WALLET",

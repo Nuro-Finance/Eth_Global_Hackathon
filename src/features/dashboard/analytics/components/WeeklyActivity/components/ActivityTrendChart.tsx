@@ -22,17 +22,17 @@ export function ActivityTrendChart({
   const t = useTranslations("Analytics");
   const { currentTheme } = useThemeColor();
 
-  // Get primary color from theme
+ // Get primary color from theme
   const primaryColor = currentTheme?.brandPrimary || "#846FFF";
 
-  // Build a smooth WAVY UP trend for chart by linearly interpolating then adding a small sine perturbation
+ // Build a smooth WAVY UP trend for chart by linearly interpolating then adding a small sine perturbation
   const transactions = data.map((d) => d.transactions);
   const totalTransactions = transactions.reduce((s, v) => s + v, 0);
   const minTx = Math.min(...transactions);
   const maxTx = Math.max(...transactions);
   const n = data.length;
 
-  // amplitude is a small portion of the range so waves are subtle
+ // amplitude is a small portion of the range so waves are subtle
   const amplitude = Math.max(1, Math.round((maxTx - minTx) * 0.12));
   const frequency = (Math.PI * 2) / Math.max(1, n - 1);
   const phase = Math.PI / 6;
@@ -46,7 +46,7 @@ export function ActivityTrendChart({
     };
   });
 
-  // Percent change from first to last of the synthetic trend
+ // Percent change from first to last of the synthetic trend
   const start = chartData[0]?.value || minTx || 1;
   const end = chartData[chartData.length - 1]?.value || maxTx || 1;
   const percentChange =

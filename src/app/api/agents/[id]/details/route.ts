@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 // Proxy to Express BE /agents/:id/details — bundled snapshot for the
 // per-agent Detail panel (S34 Marathon 9 / Tier A). Returns budgets +
-// reputation + counsel + ledger + heimdall events + bets + fundings +
+// reputation + counsel + ledger + security events + bets + fundings +
 // settlements in one round-trip.
 const BACKEND_URL =
   process.env.BACKEND_URL ?? process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";

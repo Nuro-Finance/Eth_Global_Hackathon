@@ -1,21 +1,36 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // NATIVE-PRICE — small CoinGecko-backed helper for native-token USD pricing
 //
-// S31 H2. Built specifically for HELM-105 tx-cap coverage on the call sites
+// S31 H2. Built specifically for tx-cap tx-cap coverage on the call sites
 // that move native value (hype-bridge.ts, gas.ts) — those need a USD value
 // per tx to compare against the cap, but they don't carry USD-denominated
 // quotes the way swap.ts does.
 //
 // Constraints:
-//   - Cache aggressively (5-min TTL) so a tx-heavy minute doesn't burn
-//     through the CoinGecko free-tier rate limit
-//   - Fail-soft: if CoinGecko is rate-limited or down, return null so the
-//     caller can pass NaN to enforceTxCap and skip the gate (per HELM-105
-//     contract, NaN value = "skip silently, don't block on bad inputs")
-//   - No new deps — reuses fetchCoinPrice from market-feeds.ts which has
-//     the existing axios + error-reporting plumbing
+// - Cache aggressively (5-min TTL) so a tx-heavy minute doesn't burn
+// through the CoinGecko free-tier rate limit
+// - Fail-soft: if CoinGecko is rate-limited or down, return null so the
+// caller can pass NaN to enforceTxCap and skip the gate (per tx-cap
+// contract, NaN value = "skip silently, don't block on bad inputs")
+// - No new deps — direct CoinGecko simple/price call
 
-import { fetchCoinPrice } from './market-feeds'
+import axios from 'axios'
+import { reportError } from './error-reporter'
+
+const COINGECKO_BASE = 'https://api.coingecko.com/api/v3'
+
+async function fetchCoinPrice(coinId: string): Promise<number | null> {
+  try {
+    const response = await axios.get(`${COINGECKO_BASE}/simple/price`, {
+      params: { ids: coinId, vs_currencies: 'usd' },
+      timeout: 10000,
+    })
+    return response.data[coinId]?.usd ?? null
+  } catch (err: any) {
+    reportError('execution', 'coingecko_price', coinId, 'Failed to fetch coin price', err)
+    return null
+  }
+}
 
 const PRICE_TTL_MS = 5 * 60 * 1000  // 5 minutes
 
@@ -58,13 +73,13 @@ export function nativeCoinIdForChain(chainId: number): string | null {
 /**
  * Get USD price for a native token on `chainId`. 5-min cached.
  * Returns null if:
- *   - chainId isn't in our map
- *   - CoinGecko is rate-limited / down (next call retries naturally)
+ * - chainId isn't in our map
+ * - CoinGecko is rate-limited / down (next call retries naturally)
  *
  * Callers that want graceful degradation should null-coalesce to NaN
- * before passing to HELM-105:
- *   const priceUsd = await nativeUsdPrice(chainId) ?? Number.NaN
- *   const valueUsd = priceUsd * Number(ethers.utils.formatEther(weiAmount))
+ * before passing to tx-cap:
+ * const priceUsd = await nativeUsdPrice(chainId) ?? Number.NaN
+ * const valueUsd = priceUsd * Number(ethers.utils.formatEther(weiAmount))
  */
 export async function nativeUsdPrice(chainId: number): Promise<number | null> {
   const coinId = nativeCoinIdForChain(chainId)
@@ -78,9 +93,9 @@ export async function nativeUsdPrice(chainId: number): Promise<number | null> {
 
   const price = await fetchCoinPrice(coinId).catch(() => null)
   if (price == null || !Number.isFinite(price) || price <= 0) {
-    // Don't cache failures — let the next call try again. If we cached
-    // null, a transient rate-limit would freeze us at "no price" for
-    // 5 minutes.
+ // Don't cache failures — let the next call try again. If we cached
+ // null, a transient rate-limit would freeze us at "no price" for
+ // 5 minutes.
     return cached?.usd ?? null  // soft-fall back to last good
   }
 
@@ -91,7 +106,7 @@ export async function nativeUsdPrice(chainId: number): Promise<number | null> {
 /**
  * Convert a wei BigNumber-ish value into USD using the cached native price.
  * Returns NaN when the price is unavailable — that's the sentinel
- * enforceTxCap recognizes as "skip the cap check" (per HELM-105 contract:
+ * enforceTxCap recognizes as "skip the cap check" (per tx-cap contract:
  * never block on bad inputs).
  *
  * `decimals` defaults to 18 (the standard for ETH/MATIC/BNB/AVAX/HYPE etc.)
@@ -103,12 +118,12 @@ export async function nativeValueToUsd(
 ): Promise<number> {
   const price = await nativeUsdPrice(chainId)
   if (price == null) return Number.NaN
-  // Avoid pulling ethers in here — formatUnits-equivalent done locally so
-  // this module stays a pure function over BigInt-string inputs.
+ // Avoid pulling ethers in here — formatUnits-equivalent done locally so
+ // this module stays a pure function over BigInt-string inputs.
   const raw = BigInt(weiValue.toString())
   const divisor = 10n ** BigInt(decimals)
-  // BigInt division loses fractional part; multiply by 1e6 first to keep
-  // 6 decimal places of precision (more than enough for cap comparisons).
+ // BigInt division loses fractional part; multiply by 1e6 first to keep
+ // 6 decimal places of precision (more than enough for cap comparisons).
   const microUnits = Number((raw * 1_000_000n) / divisor) / 1_000_000
   return microUnits * price
 }

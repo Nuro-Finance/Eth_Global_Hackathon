@@ -24,58 +24,58 @@ export interface GradientConfig {
 }
 
 export interface SimpleAreaChartProps {
-  /** Chart data array */
+ /** Chart data array */
   data: SimpleAreaChartDataItem[];
-  /** Data key for x-axis */
+ /** Data key for x-axis */
   xAxisKey: string;
-  /** Data key for area values */
+ /** Data key for area values */
   dataKey: string;
-  /** Stroke color for the area line */
+ /** Stroke color for the area line */
   strokeColor?: string;
-  /** Stroke width */
+ /** Stroke width */
   strokeWidth?: number;
-  /** Fill color (solid) or gradient ID reference */
+ /** Fill color (solid) or gradient ID reference */
   fillColor?: string;
-  /** Text color for axis labels */
+ /** Text color for axis labels */
   textColor?: string;
-  /** Minimum height for the chart container */
+ /** Minimum height for the chart container */
   minHeight?: number;
-  /** Custom Y-axis tick formatter */
+ /** Custom Y-axis tick formatter */
   yAxisFormatter?: (value: number) => string;
-  /** Y-axis domain [min, max] */
+ /** Y-axis domain [min, max] */
   yAxisDomain?: [number | string, number | string];
-  /** Y-axis tick values */
+ /** Y-axis tick values */
   yAxisTicks?: number[];
-  /** Gradient configuration (optional) */
+ /** Gradient configuration (optional) */
   gradient?: GradientConfig;
-  /** Whether to show dots on data points */
+ /** Whether to show dots on data points */
   showDots?: boolean;
-  /** Dot configuration */
+ /** Dot configuration */
   dotConfig?: {
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
     r?: number;
   };
-  /** Active dot configuration */
+ /** Active dot configuration */
   activeDotConfig?: {
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
     r?: number;
   };
-  /** Whether to show grid lines */
+ /** Whether to show grid lines */
   showGrid?: boolean;
-  /** Grid stroke color */
+ /** Grid stroke color */
   gridColor?: string;
-  /** Chart margins */
+ /** Chart margins */
   margin?: {
     top?: number;
     right?: number;
     bottom?: number;
     left?: number;
   };
-  /** Curve type */
+ /** Curve type */
   curveType?:
     | "basis"
     | "basisClosed"
@@ -89,9 +89,9 @@ export interface SimpleAreaChartProps {
     | "step"
     | "stepBefore"
     | "stepAfter";
-  /** Custom tooltip content renderer */
+ /** Custom tooltip content renderer */
   renderTooltip?: TooltipProps<number, string>["content"];
-  /** Additional className for container */
+ /** Additional className for container */
   className?: string;
 }
 

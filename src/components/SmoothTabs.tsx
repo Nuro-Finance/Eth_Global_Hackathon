@@ -90,11 +90,11 @@ export function SmoothTabs({
   const pathname = usePathname();
   const router = useRouter();
 
-  // Get initial value from URL if syncWithUrl is enabled
+ // Get initial value from URL if syncWithUrl is enabled
   const getInitialValue = () => {
     if (syncWithUrl && searchParams) {
       const urlTab = searchParams.get(urlParamName);
-      // Check if the URL tab exists in items
+ // Check if the URL tab exists in items
       if (urlTab && items.some((item) => item.id === urlTab)) {
         return urlTab;
       }
@@ -102,7 +102,7 @@ export function SmoothTabs({
     return controlledValue || defaultTabId || items[0]?.id || "";
   };
 
-  // Handle both controlled and uncontrolled state
+ // Handle both controlled and uncontrolled state
   const isControlled = controlledValue !== undefined;
   const [internalValue, setInternalValue] = React.useState<string>(
     getInitialValue()
@@ -119,11 +119,11 @@ export function SmoothTabs({
     direction: "ltr" as "ltr" | "rtl",
   });
 
-  // Reference for the selected button
+ // Reference for the selected button
   const buttonRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  // Update dimensions whenever selected tab changes or on mount
+ // Update dimensions whenever selected tab changes or on mount
   React.useLayoutEffect(() => {
     const updateDimensions = () => {
       const selectedButton = buttonRefs.current.get(selected);
@@ -134,8 +134,8 @@ export function SmoothTabs({
         const containerRect = container.getBoundingClientRect();
         const containerStyle = window.getComputedStyle(container);
         const computedDirection = containerStyle.direction as "ltr" | "rtl";
-        // `absolute` positioning is relative to the padding box, but `getBoundingClientRect`
-        // includes border. Subtract border widths to avoid the highlight being pushed down.
+ // `absolute` positioning is relative to the padding box, but `getBoundingClientRect`
+ // includes border. Subtract border widths to avoid the highlight being pushed down.
         const borderTop = parseFloat(containerStyle.borderTopWidth || "0") || 0;
         const borderLeft = parseFloat(containerStyle.borderLeftWidth || "0") || 0;
         const borderRight =
@@ -146,9 +146,9 @@ export function SmoothTabs({
             ? containerRect.right - rect.right - borderRight
             : rect.left - containerRect.left - borderLeft;
 
-        // Vertically center the highlight inside the toolbar.
-        // `clientHeight` excludes the border but includes padding, which matches the
-        // coordinate system for `position: absolute` children.
+ // Vertically center the highlight inside the toolbar.
+ // `clientHeight` excludes the border but includes padding, which matches the
+ // coordinate system for `position: absolute` children.
         const offsetY = (container.clientHeight - rect.height) / 2;
 
         setDimensions({
@@ -159,7 +159,7 @@ export function SmoothTabs({
           direction: computedDirection,
         });
 
-        // Mark as ready after first dimension calculation (with small delay for fade-in)
+ // Mark as ready after first dimension calculation (with small delay for fade-in)
         if (!isReady) {
           requestAnimationFrame(() => {
             setIsReady(true);
@@ -168,15 +168,15 @@ export function SmoothTabs({
       }
     };
 
-    // Initial update
+ // Initial update
     requestAnimationFrame(() => {
       updateDimensions();
     });
 
-    // Update on resize
+ // Update on resize
     window.addEventListener("resize", updateDimensions);
 
-    // Watch for container size changes using ResizeObserver
+ // Watch for container size changes using ResizeObserver
     const container = containerRef.current;
     let resizeObserver: ResizeObserver | null = null;
 
@@ -198,12 +198,12 @@ export function SmoothTabs({
     };
   }, [selected, isReady]);
 
-  // Update URL when tab changes (if syncWithUrl is enabled)
+ // Update URL when tab changes (if syncWithUrl is enabled)
   React.useEffect(() => {
     if (syncWithUrl && pathname && router && searchParams) {
       const currentUrlTab = searchParams.get(urlParamName);
 
-      // Only update URL if the tab is different from what's in the URL
+ // Only update URL if the tab is different from what's in the URL
       if (currentUrlTab !== selected) {
         const params = new URLSearchParams(searchParams.toString());
 
@@ -228,7 +228,7 @@ export function SmoothTabs({
       setInternalValue(tabId);
     }
 
-    // Call both callbacks if provided
+ // Call both callbacks if provided
     onValueChange?.(tabId);
     onChange?.(tabId);
   };
@@ -261,7 +261,7 @@ export function SmoothTabs({
   };
 
   const selectedItem = items.find((item) => item.id === selected);
-  // Tabs toolbar component
+ // Tabs toolbar component
   const TabsToolbar = (
     <div
       ref={containerRef}

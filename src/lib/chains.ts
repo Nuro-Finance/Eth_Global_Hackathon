@@ -1,6 +1,6 @@
 /**
  * Shared chain registry. Canonical source for per-chain facts that monitor,
- * bridge, admin console, and any new deposit flow should agree on.
+ * bridge, ops tools, and any new deposit flow should agree on.
  *
  * Currently scoped to USDC decimals — the one mismatch that cost us 3 hours
  * during Session 22's BSC incident (monitor hardcoded 6-dec, BSC uses 18-dec

@@ -25,21 +25,21 @@ CREATE TABLE IF NOT EXISTS external_doc_snapshots (
     content         TEXT NOT NULL,               -- normalized text (no whitespace noise)
     content_bytes   INTEGER NOT NULL,
     fetched_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    -- Diff from immediately-previous snapshot for this (source_id, url).
-    -- Null on first-ever fetch. Stored unified-diff style for human review.
+ -- Diff from immediately-previous snapshot for this (source_id, url).
+ -- Null on first-ever fetch. Stored unified-diff style for human review.
     diff_from_prev  TEXT,
-    -- Severity is set by the scanner's classify() heuristic. Drives alert
-    -- routing (breaking → admin Telegram immediately, notable → daily digest,
-    -- cosmetic → recorded but no alert).
+ -- Severity is set by the scanner's classify heuristic. Drives alert
+ -- routing (breaking → admin Telegram immediately, notable → daily digest,
+ -- cosmetic → recorded but no alert).
     severity        VARCHAR(16) NOT NULL DEFAULT 'cosmetic',
-    -- True once a Telegram alert was fired for this row. Lets us re-run the
-    -- scanner safely without re-alerting the same change.
+ -- True once a Telegram alert was fired for this row. Lets us re-run the
+ -- scanner safely without re-alerting the same change.
     alerted         BOOLEAN NOT NULL DEFAULT false,
-    -- HTTP fetch metadata (so we can debug a "scanner stopped working" outage)
+ -- HTTP fetch metadata (so we can debug a "scanner stopped working" outage)
     http_status     INTEGER,
     fetch_error     TEXT,
-    -- Notes from the scanner — e.g. "DVN list shrunk from 12 → 11", or the
-    -- pattern that classify() matched.
+ -- Notes from the scanner — e.g. "DVN list shrunk from 12 → 11", or the
+ -- pattern that classify matched.
     notes           TEXT
 );
 

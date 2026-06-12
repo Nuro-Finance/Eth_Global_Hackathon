@@ -18,15 +18,15 @@ import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/label";
 
 interface SimpleDateRangeDialogProps {
-  /** Callback when date range is selected */
+ /** Callback when date range is selected */
   onDateRangeSelect?: (dateRange: DateRange | undefined) => void;
-  /** Whether the dialog is open */
+ /** Whether the dialog is open */
   open?: boolean;
-  /** Callback when dialog open state changes */
+ /** Callback when dialog open state changes */
   onOpenChange?: (open: boolean) => void;
-  /** Custom trigger element */
+ /** Custom trigger element */
   trigger?: React.ReactNode;
-  /** Initial date range */
+ /** Initial date range */
   initialDateRange?: DateRange;
 }
 

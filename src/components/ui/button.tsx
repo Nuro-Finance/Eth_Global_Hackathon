@@ -20,7 +20,7 @@ const buttonVariants = cva(
           "bg-[var(--color-bg-tertiary)] dark:bg-[var(--color-bg-glass)] dark:border-[var(--color-border-glass)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-tertiary)]/80 dark:hover:bg-[var(--color-bg-glass-strong)] border-[0.5px] border-[var(--color-border-input)]",
         ghost:
           "text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]",
-        /** Quiet glass control: subtle base fill, slightly brighter on hover + white label (dashboard / modal toolbars, pagination). */
+ /** Quiet glass control: subtle base fill, slightly brighter on hover + white label (dashboard / modal toolbars, pagination). */
         glassSm:
           "border-transparent bg-white/[0.04] text-white/70 shadow-none hover:bg-white/[0.055] hover:text-white active:bg-white/[0.08] transition-[background-color,color,border-color] duration-200 [&_svg]:transition-none",
         link: "text-[var(--color-primary)] underline-offset-4 hover:underline",

@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const chainId = req.nextUrl.searchParams.get("chainId") || "";
     const sellToken = req.nextUrl.searchParams.get("sellToken") || "";
     const amount = req.nextUrl.searchParams.get("amount") || "";
-    // S31 H1: optional buy-side override. Empty → backend defaults to USDC.
+ // S31 H1: optional buy-side override. Empty → backend defaults to USDC.
     const buyToken = req.nextUrl.searchParams.get("buyToken") || "";
     if (!chainId || !sellToken || !amount) {
         return NextResponse.json(

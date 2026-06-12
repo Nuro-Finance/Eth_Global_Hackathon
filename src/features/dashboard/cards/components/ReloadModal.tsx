@@ -45,7 +45,7 @@ export function ReloadModal({ open, onOpenChange }: ReloadModalProps) {
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
-      // After progress (step 3) or success (step 4), closing the modal fires the header pill for QA / demo.
+ // After progress (step 3) or success (step 4), closing the modal fires the header pill for QA / demo.
       if (!next && flowStep >= 3) {
         emitDashboardInFlightOperation("reload");
       }

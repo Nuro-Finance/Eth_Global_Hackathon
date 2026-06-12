@@ -28,7 +28,7 @@ export function ReloadSwapFunds({ amount, onSuccess }: ReloadSwapFundsProps) {
 
   useEffect(() => {
     swap.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when amount changes
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when amount changes
   }, [amount]);
 
   useEffect(() => {

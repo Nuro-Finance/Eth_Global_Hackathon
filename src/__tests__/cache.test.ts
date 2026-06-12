@@ -2,11 +2,11 @@
 // integration only — unit tests would just be re-verifying our HTTP mock.
 //
 // Coverage:
-//   - get / set / del round-trip
-//   - TTL expiry returns null
-//   - delPrefix removes everything under a prefix, leaves siblings
-//   - LRU-ish eviction under MEM_MAX pressure
-//   - cacheKeys helpers produce expected shapes
+// - get / set / del round-trip
+// - TTL expiry returns null
+// - delPrefix removes everything under a prefix, leaves siblings
+// - LRU-ish eviction under MEM_MAX pressure
+// - cacheKeys helpers produce expected shapes
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
@@ -20,7 +20,7 @@ import { cache, cacheKeys } from "../cache";
 describe("cache (in-memory backend)", () => {
   beforeEach(async () => {
     vi.useRealTimers();
-    // Clear any state left over between tests.
+ // Clear any state left over between tests.
     await cache.delPrefix("nuro:");
   });
 
@@ -46,7 +46,7 @@ describe("cache (in-memory backend)", () => {
     await cache.set("nuro:test:ttl", "alive", 10);
     expect(await cache.get("nuro:test:ttl")).toBe("alive");
 
-    // Advance just past the TTL window.
+ // Advance just past the TTL window.
     vi.setSystemTime(1_700_000_000_000 + 11_000);
     expect(await cache.get("nuro:test:ttl")).toBeNull();
   });
@@ -67,7 +67,7 @@ describe("cache (in-memory backend)", () => {
 
     expect(await cache.get("nuro:agent:abc:1")).toBeNull();
     expect(await cache.get("nuro:agent:abc:2")).toBeNull();
-    // Sibling under a different prefix survives.
+ // Sibling under a different prefix survives.
     expect(await cache.get("nuro:agent:xyz:1")).toBe("c");
   });
 

@@ -15,10 +15,10 @@ interface LoginFormFieldsProps {
   errors: FieldErrors<LoginFormData>;
   showPassword: boolean;
   togglePasswordVisibility: () => void;
-  /** Keeps Safari password/Keychain UI from opening until user focuses these fields */
+ /** Keeps Safari password/Keychain UI from opening until user focuses these fields */
   credentialFieldsActivated: boolean;
   onActivateCredentialFields: () => void;
-  /** Sign-up uses different autocomplete tokens so Safari doesn’t treat it as a saved login */
+ /** Sign-up uses different autocomplete tokens so Safari doesn’t treat it as a saved login */
   isSignUp?: boolean;
 }
 

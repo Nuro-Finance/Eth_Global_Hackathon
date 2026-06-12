@@ -49,10 +49,10 @@ export async function fundDepositAddress(
 
     const feeWallet = new ethers.Wallet(CONFIG.PRIVATE_KEY, provider)
 
-    // Helm HELM-105 — gas top-ups should be small ($1-$10). Anomalously
-    // large top-ups suggest either a config bug or a compromised fee wallet
-    // tipping out funds via a benign-looking call. Native → USD via
-    // CoinGecko (5-min cached). NaN price → gate skips silently.
+ // Helm tx-cap — gas top-ups should be small ($1-$10). Anomalously
+ // large top-ups suggest either a config bug or a compromised fee wallet
+ // tipping out funds via a benign-looking call. Native → USD via
+ // CoinGecko (5-min cached). NaN price → gate skips silently.
     const valueUsd = await nativeValueToUsd(chainId, amountToSend.toString())
     await enforceTxCap({
         source: 'gas-topup',

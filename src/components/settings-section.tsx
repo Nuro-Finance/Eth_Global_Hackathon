@@ -57,7 +57,7 @@ interface SettingsSectionProps {
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
-  /** Stretch body to fill parent (Cards empty state in settings panel). */
+ /** Stretch body to fill parent (Cards empty state in settings panel). */
   fillBody?: boolean;
 }
 

@@ -161,25 +161,25 @@ export function useCardsState() {
         };
     }, [loadCards]);
 
-    // M12 Day 1 UI-state-sync (Richard's lock 2026-05-29): listen for
-    // chat-driven state changes (e.g. agent invokes freeze_card via
-    // tool_use, backend updates DB, chat response carries stateChanges,
-    // InlineCardChat dispatches "nuro:state-changed" CustomEvent). When
-    // we hear one for a card we own, patch the local card object so the
-    // UI reflects the new state in the same animation frame as the
-    // agent's reply. Without this, the agent says "frozen" but the card
-    // visual stays Active = trust failure 2.0.
-    //
-    // Patch shape: { entity: 'card', id: '<cardId>', patch: { is_locked: true } }
-    // Both snake_case (DB) AND camelCase (UI) keys are written so any
-    // consumer reads the correct value regardless of casing convention.
+ // M12 Day 1 UI-state-sync ( lock 2026-05-29): listen for
+ // chat-driven state changes (e.g. agent invokes freeze_card via
+ // tool_use, backend updates DB, chat response carries stateChanges,
+ // InlineCardChat dispatches "nuro:state-changed" CustomEvent). When
+ // we hear one for a card we own, patch the local card object so the
+ // UI reflects the new state in the same animation frame as the
+ // agent's reply. Without this, the agent says "frozen" but the card
+ // visual stays Active = trust failure 2.0.
+ //
+ // Patch shape: { entity: 'card', id: '<cardId>', patch: { is_locked: true } }
+ // Both snake_case (DB) AND camelCase (UI) keys are written so any
+ // consumer reads the correct value regardless of casing convention.
     useEffect(() => {
         const onStateChange = (ev: Event) => {
             const detail = (ev as CustomEvent).detail;
             if (!detail || detail.entity !== "card" || !detail.id) return;
             const patch = detail.patch as Record<string, unknown>;
             if (!patch) return;
-            // Normalize snake_case keys to the camelCase the Card type uses.
+ // Normalize snake_case keys to the camelCase the Card type uses.
             const normalized: Partial<Card> = {};
             if ("is_locked" in patch) normalized.isLocked = Boolean(patch.is_locked);
             if ("isLocked" in patch) normalized.isLocked = Boolean(patch.isLocked);
@@ -201,8 +201,8 @@ export function useCardsState() {
         return () => window.removeEventListener("nuro:state-changed", onStateChange as EventListener);
     }, []);
 
-    // Card creation DISABLED until Issuer card provisioning is working.
-    // Prevents ghost cards from being created in the DB.
+ // Card creation DISABLED until Issuer card provisioning is working.
+ // Prevents ghost cards from being created in the DB.
     const handleAddCard = useCallback(async () => {
         alert("Card creation is temporarily disabled. Complete KYC to enable card provisioning through our banking partner.");
     }, []);
@@ -212,10 +212,10 @@ export function useCardsState() {
             const card = cards.find((c) => c.id === cardId);
             if (!card) return;
             const token = (session as { accessToken?: string } | null)?.accessToken;
-            // Optimistic UI update
+ // Optimistic UI update
             setCards((prev) => prev.map((c) => c.id === cardId ? { ...c, isLocked: !c.isLocked } : c));
             setSelectedCard((prev) => prev && prev.id === cardId ? { ...prev, isLocked: !prev.isLocked } : prev);
-            // Persist to backend
+ // Persist to backend
             fetch(`/api/cards/${cardId}`, {
                 method: "PATCH",
                 headers: {
@@ -249,7 +249,7 @@ export function useCardsState() {
         (cardId: string, color: string) => {
             setCards((prev) => prev.map((c) => c.id === cardId ? { ...c, cardColor: color } : c));
             setSelectedCard((prev) => prev && prev.id === cardId ? { ...prev, cardColor: color } : prev);
-            // Persist gradient to DB
+ // Persist gradient to DB
             const token = (session as { accessToken?: string } | null)?.accessToken;
             fetch(`/api/cards/${cardId}`, {
                 method: "PATCH",
@@ -267,7 +267,7 @@ export function useCardsState() {
         (cardId: string, name: string) => {
             setCards((prev) => prev.map((c) => c.id === cardId ? { ...c, cardName: name } : c));
             setSelectedCard((prev) => prev && prev.id === cardId ? { ...prev, cardName: name } : prev);
-            // Persist
+ // Persist
             const token = (session as { accessToken?: string } | null)?.accessToken;
             fetch(`/api/cards/${cardId}`, {
                 method: "PATCH",

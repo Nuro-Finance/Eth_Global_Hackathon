@@ -9,13 +9,13 @@
  * single edit.
  *
  * Semantics:
- *   'skip'         — there's a matching row; caller should log via
- *                    logMonitorSkip() + bail out (don't touch balance).
- *   'proceed'      — no matching row; caller should continue to INSERT/bridge.
- *   'stale-retry'  — a matching row exists BUT it's old enough (>1h failed,
- *                    >30min pending) that we should retry. For pending rows,
- *                    caller must first UPDATE status='failed' before
- *                    re-inserting — otherwise the old pending row lingers.
+ * 'skip' — there's a matching row; caller should log via
+ * logMonitorSkip() + bail out (don't touch balance).
+ * 'proceed' — no matching row; caller should continue to INSERT/bridge.
+ * 'stale-retry' — a matching row exists BUT it's old enough (>1h failed,
+ * >30min pending) that we should retry. For pending rows,
+ * caller must first UPDATE status='failed' before
+ * re-inserting — otherwise the old pending row lingers.
  *
  * The in-memory inflight lock (nonce-manager's isDepositProcessing) is
  * intentionally NOT checked here — it's a PER-PROCESS race guard that must
@@ -93,22 +93,22 @@ export async function checkDepositDedup(params: DedupParams): Promise<DedupDecis
         return { action: "stale-retry", staleTxId: row.id, staleStatus: "pending" };
     }
 
-    // Session 25 Phase 6 — rows marked failed_restart by the SIGTERM
-    // graceful-shutdown handler are ALWAYS retry-eligible AND should be
-    // resumed IN-PLACE (reuse the same row) rather than spawning a
-    // duplicate. We preserve the staleStatus here so monitor.ts can
-    // distinguish this path from a generic stale-failed retry (which
-    // correctly creates a fresh row). Root cause of the Session 25
-    // 7-duplicate-rows-per-deposit bug: we were remapping failed_restart
-    // to 'failed' here, so each pm2 restart spawned a new duplicate.
+ // Session 25 Phase 6 — rows marked failed_restart by the SIGTERM
+ // graceful-shutdown handler are ALWAYS retry-eligible AND should be
+ // resumed IN-PLACE (reuse the same row) rather than spawning a
+ // duplicate. We preserve the staleStatus here so monitor.ts can
+ // distinguish this path from a generic stale-failed retry (which
+ // correctly creates a fresh row). Root cause of the Session 25
+ // 7-duplicate-rows-per-deposit bug: we were remapping failed_restart
+ // to 'failed' here, so each pm2 restart spawned a new duplicate.
     if (row.status === "failed_restart") {
         return { action: "stale-retry", staleTxId: row.id, staleStatus: "failed_restart" };
     }
 
-    // Session 26 — 'stranded' marks deposits the user cannot bridge
-    // because they have no Issuer Base address. NEVER auto-retry —
-    // funds sit on source chain until admin triages. This breaks the
-    // retry cascade that was generating 20+ failed rows per user.
+ // Session 26 — 'stranded' marks deposits the user cannot bridge
+ // because they have no Issuer Base address. NEVER auto-retry —
+ // funds sit on source chain until admin triages. This breaks the
+ // retry cascade that was generating 20+ failed rows per user.
     if (row.status === "stranded") {
         return {
             action: "skip",
@@ -117,7 +117,7 @@ export async function checkDepositDedup(params: DedupParams): Promise<DedupDecis
         };
     }
 
-    // Unknown status — treat as skip to be safe. Should never happen with current schema.
+ // Unknown status — treat as skip to be safe. Should never happen with current schema.
     return {
         action: "skip",
         reason: `dedup:unknown-status:${row.status}`,

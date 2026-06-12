@@ -2,7 +2,7 @@
 -- Added 2026-04-11 — fixes DB slowdown from growth_agent_memory + execution_log bloat
 -- Run on VPS: psql nuro < src/migrations/008_performance_indexes.sql
 
--- execution_log: queried constantly by admin console (entity_type + created_at + status)
+-- execution_log: queried constantly by ops tools (entity_type + created_at + status)
 CREATE INDEX IF NOT EXISTS idx_execution_log_entity_created
   ON execution_log (entity_type, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_execution_log_status_created
@@ -18,7 +18,7 @@ CREATE INDEX IF NOT EXISTS idx_growth_agent_memory_category
 CREATE INDEX IF NOT EXISTS idx_growth_agent_memory_updated
   ON growth_agent_memory (updated_at DESC);
 
--- growth_agent_posts: queried by posted_at DESC for admin console
+-- growth_agent_posts: queried by posted_at DESC for ops tools
 CREATE INDEX IF NOT EXISTS idx_growth_agent_posts_posted
   ON growth_agent_posts (posted_at DESC);
 CREATE INDEX IF NOT EXISTS idx_growth_agent_posts_platform

@@ -14,13 +14,13 @@
 export type PersonaKey = "banker" | "concierge" | "cfo";
 
 export interface PersonaTemplate {
-  /** Short label for UI display. */
+ /** Short label for UI display. */
   label: string;
-  /** One-liner shown in card settings + creation flow. */
+ /** One-liner shown in card settings + creation flow. */
   tagline: string;
-  /** System prompt building block. Combined with card context at call time. */
+ /** System prompt building block. Combined with card context at call time. */
   system: string;
-  /** Default first-visit hint shown above the input. */
+ /** Default first-visit hint shown above the input. */
   firstHint: string;
 }
 
@@ -94,16 +94,16 @@ export interface CardContext {
 
 /**
  * Marathon 12 Day 1 (2026-05-30): tool-use capability disclosure + no-lying
- * rule. Triggered by Richard's bug 2026-05-29 "I asked my card if it could
+ * rule. Triggered by bug 2026-05-29 "I asked my card if it could
  * freeze itself — it lied and said yes — then it did nothing."
  *
  * The model defaults to helpful-sounding language. When a user asks for an
  * action, it will say "sure, doing that now" even if it has no way to do
  * it. The fix is two-part:
- *   1. Explicitly list the tools the model has access to (so it knows what
- *      it CAN do)
- *   2. Explicitly forbid promise-without-tool-call language (so it doesn't
- *      lie about capabilities it doesn't have)
+ * 1. Explicitly list the tools the model has access to (so it knows what
+ * it CAN do)
+ * 2. Explicitly forbid promise-without-tool-call language (so it doesn't
+ * lie about capabilities it doesn't have)
  *
  * Agent Smith (workstream C) cross-references replies against tool_use
  * traces, but the system prompt is the first line of defense — make the

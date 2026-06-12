@@ -1,6 +1,6 @@
 /**
  * Per-card agent chat — multi-provider BYOK tool loop (OpenAI / Anthropic / Gemini).
- * Extracted from nuro-routes.ts; Richard's tool registry + execution unchanged.
+ * Extracted from nuro-routes.ts; tool registry + execution unchanged.
  */
 
 import Anthropic from "@anthropic-ai/sdk";

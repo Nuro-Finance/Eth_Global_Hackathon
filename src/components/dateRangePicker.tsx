@@ -21,7 +21,7 @@ interface DateRangePickerProps {
   placeholder?: string;
   size?: "small" | "medium" | "default";
   translations?: {
-    // Preset options
+ // Preset options
     custom?: string;
     today?: string;
     yesterday?: string;
@@ -31,7 +31,7 @@ interface DateRangePickerProps {
     thisMonth?: string;
     lastMonth?: string;
 
-    // UI labels
+ // UI labels
     quickSelect?: string;
     from?: string;
     to?: string;
@@ -59,11 +59,11 @@ export function DateRangePicker({
   const [open, setOpen] = React.useState(false);
   const [isMobile, setIsMobile] = React.useState(false);
 
-  // Determine if we should show the simplified interface
+ // Determine if we should show the simplified interface
   const isSmall = size === "small";
   const isMedium = size === "medium";
 
-  // Default translations
+ // Default translations
   const t = {
     custom: translations?.custom ?? "Custom",
     today: translations?.today ?? "Today",
@@ -82,7 +82,7 @@ export function DateRangePicker({
     apply: translations?.apply ?? "Apply",
   };
 
-  // Check if mobile on mount and resize
+ // Check if mobile on mount and resize
   React.useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 768);
@@ -93,7 +93,7 @@ export function DateRangePicker({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  // Default to last 14 days if no date is provided
+ // Default to last 14 days if no date is provided
   const [selectedDate, setSelectedDate] = React.useState<DateRange | undefined>(
     date || {
       from: subDays(new Date(), 13),
@@ -193,9 +193,9 @@ export function DateRangePicker({
   const getDisplayText = () => {
     if (!selectedDate?.from || !selectedDate?.to) return placeholder;
 
-    // Check for preset matches
+ // Check for preset matches
     for (const preset of presetOptions.slice(1)) {
-      // Skip "Custom"
+ // Skip "Custom"
       const presetRange = preset.getValue();
       if (
         presetRange.from &&
@@ -262,7 +262,7 @@ export function DateRangePicker({
           sideOffset={8}
         >
           {isSmall ? (
-            // Small size: Just calendar, no presets or header
+ // Small size: Just calendar, no presets or header
             <div className="p-2">
               <Calendar
                 initialFocus
@@ -321,7 +321,7 @@ export function DateRangePicker({
               />
             </div>
           ) : (
-            // Medium and Default sizes: Full interface with presets
+ // Medium and Default sizes: Full interface with presets
             <div className="flex flex-col lg:flex-row">
               {/* Presets Sidebar - appears on start side */}
               <div

@@ -87,7 +87,7 @@ export default function LoginForm({
     password: watchedPassword,
   });
 
-  /** After a failed sign-in, manual INVALID errors block isValid and disable the CTA — clear when the user edits. */
+ /** After a failed sign-in, manual INVALID errors block isValid and disable the CTA — clear when the user edits. */
   React.useEffect(() => {
     const prev = prevCredentialsRef.current;
     const credentialsChanged =
@@ -122,14 +122,14 @@ export default function LoginForm({
   const [otpCode, setOtpCode] = React.useState("");
   const [otpError, setOtpError] = React.useState(false);
 
-  // Clear error ONLY when input is empty
+ // Clear error ONLY when input is empty
   React.useEffect(() => {
     if (otpCode.length === 0 && otpError) {
       setOtpError(false);
     }
   }, [otpCode, otpError]);
 
-  // Synthetic loading block to simulate network delay on Recovery Link bypass
+ // Synthetic loading block to simulate network delay on Recovery Link bypass
   const [isSimulatingNetwork, setIsSimulatingNetwork] = React.useState(false);
 
   React.useEffect(() => {
@@ -138,13 +138,13 @@ export default function LoginForm({
     }
   }, [startInForgotMode, onForgotPasswordChange]);
 
-  /** Mode switch: wipe browser/previous values & require explicit field taps before autocomplete */
+ /** Mode switch: wipe browser/previous values & require explicit field taps before autocomplete */
   React.useEffect(() => {
     resetCredentialFieldsActivation();
     form.reset(DEFAULT_CREDENTIALS);
   }, [isSignUp, resetCredentialFieldsActivation, form.reset]);
 
-  // Imperative toggle wrapper to prevent infinite re-render loops with parent
+ // Imperative toggle wrapper to prevent infinite re-render loops with parent
   const handleToggleForgot = React.useCallback(() => {
     if (typeof document !== "undefined") {
       (document.activeElement as HTMLElement | null)?.blur?.();
@@ -163,7 +163,7 @@ export default function LoginForm({
   ]);
 
   const handleAfterSuccess = React.useCallback(() => {
-    // Navigate to the /en landing page after successful account completion
+ // Navigate to the /en landing page after successful account completion
     window.location.href = "/en";
   }, []);
 
@@ -182,7 +182,7 @@ export default function LoginForm({
     onForgotPasswordChange?.(false);
   }, [resetCredentialFieldsActivation, resetToAuth, onForgotPasswordChange]);
 
-  // High-fidelity height-locking variants to eliminate jitter and flickering
+ // High-fidelity height-locking variants to eliminate jitter and flickering
   const cardVariants: any = {
     signin: { height: 624, transition: { duration: 0.6, ease: [0.4, 0, 0.2, 1] } },
     forgot: { height: 528, transition: { duration: 0.6, ease: [0.4, 0, 0.2, 1] } },
@@ -202,7 +202,7 @@ export default function LoginForm({
     },
     exit: {
       opacity: 0,
-      /** Instant — Safari Keychain popover otherwise lingers over a fading layer */
+ /** Instant — Safari Keychain popover otherwise lingers over a fading layer */
       transition: { duration: 0 },
     },
   };
@@ -216,12 +216,12 @@ export default function LoginForm({
     }
   };
 
-  // We wrap the submission to inject field-level errors if the server fails
-  // Stabilized to prevent infinite re-render loops with parent
+ // We wrap the submission to inject field-level errors if the server fails
+ // Stabilized to prevent infinite re-render loops with parent
   const handleSubmission = React.useCallback(async (data: LoginFormData) => {
     if (isForgotPassword) {
       setIsSimulatingNetwork(true);
-      // Simulate sending a recovery link
+ // Simulate sending a recovery link
       await new Promise(resolve => setTimeout(resolve, 1500));
       setIsSent(true);
       setIsSimulatingNetwork(false);

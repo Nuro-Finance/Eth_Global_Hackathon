@@ -120,7 +120,7 @@ export function AssistantChatPanel({ onClose }: AssistantChatPanelProps) {
 
   const [model, setModel] = useState<"auto" | "fast" | "thinking">("auto");
 
-  // Backfill timestamps for dummy messages on mount
+ // Backfill timestamps for dummy messages on mount
   useEffect(() => {
     const now = Date.now();
     setMessages((prev) =>
@@ -130,7 +130,7 @@ export function AssistantChatPanel({ onClose }: AssistantChatPanelProps) {
     );
   }, []);
 
-  // Native 1:1 Header Scroll Tracking
+ // Native 1:1 Header Scroll Tracking
   const headerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(0);
   const offsetRef = useRef(0);
@@ -160,8 +160,8 @@ export function AssistantChatPanel({ onClose }: AssistantChatPanelProps) {
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const keepOpenOnSelectRef = useRef(false);
 
-  // Seed enough dummy content so we can test internal scrolling (without scrolling the page underneath).
-  // All statuses are "sent" so no async timers run for these placeholders.
+ // Seed enough dummy content so we can test internal scrolling (without scrolling the page underneath).
+ // All statuses are "sent" so no async timers run for these placeholders.
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "intro-a1",
@@ -257,7 +257,7 @@ export function AssistantChatPanel({ onClose }: AssistantChatPanelProps) {
   const assistantTimeoutsRef = useRef<Record<string, number>>({});
 
   const uid = () => {
-    // Next/modern browsers generally have crypto; fallback for safety
+ // Next/modern browsers generally have crypto; fallback for safety
     return globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2);
   };
 
@@ -289,7 +289,7 @@ export function AssistantChatPanel({ onClose }: AssistantChatPanelProps) {
   };
 
   const resendAssistant = (assistantId: string) => {
-    // Find the original message + attempt so we can re-run
+ // Find the original message + attempt so we can re-run
     let nextAttempt = 2;
     let originalText = "";
 
@@ -311,7 +311,7 @@ export function AssistantChatPanel({ onClose }: AssistantChatPanelProps) {
       );
     });
 
-    // Clear old timeout if present
+ // Clear old timeout if present
     const old = assistantTimeoutsRef.current[assistantId];
     if (old) window.clearTimeout(old);
 
@@ -349,7 +349,7 @@ export function AssistantChatPanel({ onClose }: AssistantChatPanelProps) {
   const isStreaming = messages.some((m) => m.status === "pending");
 
   const handleStop = () => {
-    // Clear all pending timers and mark those messages as stopped
+ // Clear all pending timers and mark those messages as stopped
     setMessages((prev) =>
       prev.map((m) => {
         if (m.status !== "pending") return m;

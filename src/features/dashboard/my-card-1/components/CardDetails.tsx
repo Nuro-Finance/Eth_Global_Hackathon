@@ -136,18 +136,18 @@ export function CardDetails({
   const [tempName, setTempName] = useState(cardName);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Sync tempName when cardName prop changes (e.g., when selecting different card)
+ // Sync tempName when cardName prop changes (e.g., when selecting different card)
   useEffect(() => {
     setTempName(cardName);
   }, [cardName]);
 
   const handleSaveName = useCallback(async () => {
     if (!tempName.trim() || !setCardName) return;
-    // Update local state immediately
+ // Update local state immediately
     setCardName(tempName);
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 1000);
-    // Persist to backend
+ // Persist to backend
     if (cardId) {
       const token = (session as any)?.accessToken;
       try {

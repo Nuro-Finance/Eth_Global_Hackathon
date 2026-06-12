@@ -40,7 +40,7 @@ const cardVariants = cva(
 export interface CardProps
   extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof cardVariants> {
-  /** Whether to use framer-motion animations */
+ /** Whether to use framer-motion animations */
   animated?: boolean;
 }
 

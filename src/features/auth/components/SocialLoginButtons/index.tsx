@@ -18,10 +18,10 @@ import { SOCIAL_PROVIDERS } from "./config";
 
 interface SocialLoginButtonsProps {
   onGoogleLogin: () => void;
-  /**
-   * Historical prop name used elsewhere in the codebase.
-   * Treated as an alias for Telegram in this UI.
-   */
+ /**
+ * Historical prop name used elsewhere in the codebase.
+ * Treated as an alias for Telegram in this UI.
+ */
   onAppleLogin?: () => void;
   onTelegramLogin?: () => void;
   variant?: "stacked" | "inline";

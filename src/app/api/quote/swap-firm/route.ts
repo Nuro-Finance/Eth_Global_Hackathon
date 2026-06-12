@@ -14,8 +14,8 @@ export async function GET(req: NextRequest) {
   const sellToken = req.nextUrl.searchParams.get("sellToken") || "";
   const amount = req.nextUrl.searchParams.get("amount") || "";
   const taker = req.nextUrl.searchParams.get("taker") || "";
-  // S31 H1: optional buy-side override. Empty/missing → backend defaults
-  // to USDC (matches the original card-credit pipeline).
+ // S31 H1: optional buy-side override. Empty/missing → backend defaults
+ // to USDC (matches the original card-credit pipeline).
   const buyToken = req.nextUrl.searchParams.get("buyToken") || "";
 
   if (!chainId || !sellToken || !amount || !taker) {

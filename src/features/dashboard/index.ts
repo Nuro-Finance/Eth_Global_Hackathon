@@ -3,7 +3,6 @@
 // Overview components
 export { default as StatisticsChart } from './overview/components/StatisticsChart';
 export { default as BarChartWidget } from './overview/components/BarChartWidget';
-export { default as SmartInvestPanel } from './overview/components/SmartInvestPanel';
 export { default as TransactionsPanel } from './overview/components/TransactionsPanel';
 export { WorldMapWidget } from './overview/components/WorldMapWidget';
 

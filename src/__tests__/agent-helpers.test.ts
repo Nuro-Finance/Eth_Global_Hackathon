@@ -149,7 +149,7 @@ describe('shouldEnqueueCardSettlement (A5)', () => {
 
 describe('computeExpectedAgentBalance (A6)', () => {
   it('funded - invested + payouts - swept', () => {
-    // Agent funded $10, placed $3 in bets, won $5, swept $2 → expected $10
+ // Agent funded $10, placed $3 in bets, won $5, swept $2 → expected $10
     expect(
       computeExpectedAgentBalance({
         totalFunded: 10,

@@ -10,7 +10,7 @@ export default function TelegramPlaneMark({ className }: { className?: string })
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const gradId = `tg-plane-grad-${rawId}`;
 
-  /* Tight viewBox: plane sat in a corner of the 512² artboard, so it read smaller than Google G. */
+ /* Tight viewBox: plane sat in a corner of the 512² artboard, so it read smaller than Google G. */
   return (
     <svg
       className={className}

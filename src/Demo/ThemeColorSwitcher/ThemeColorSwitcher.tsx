@@ -16,7 +16,7 @@ export function ThemeColorSwitcher() {
   const [isOpen, setIsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Scroll to top after page reload from theme change
+ // Scroll to top after page reload from theme change
   useEffect(() => {
     if (sessionStorage.getItem(SCROLL_TOP_KEY)) {
       sessionStorage.removeItem(SCROLL_TOP_KEY);
@@ -24,19 +24,19 @@ export function ThemeColorSwitcher() {
     }
   }, []);
 
-  // Handle theme change - save to localStorage and reload immediately
+ // Handle theme change - save to localStorage and reload immediately
   const handleThemeChange = (themeId: string) => {
     if (themeId !== currentTheme.id) {
-      // Save to localStorage first (don't apply theme visually)
+ // Save to localStorage first (don't apply theme visually)
       localStorage.setItem(STORAGE_KEY, themeId);
-      // Set flag to scroll to top after reload
+ // Set flag to scroll to top after reload
       sessionStorage.setItem(SCROLL_TOP_KEY, "true");
-      // Reload page immediately - theme will be applied by ThemeScript on load
+ // Reload page immediately - theme will be applied by ThemeScript on load
       window.location.reload();
     }
   };
 
-  // Close panel when clicking outside
+ // Close panel when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -56,7 +56,7 @@ export function ThemeColorSwitcher() {
     };
   }, [isOpen]);
 
-  // Close on escape key
+ // Close on escape key
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {

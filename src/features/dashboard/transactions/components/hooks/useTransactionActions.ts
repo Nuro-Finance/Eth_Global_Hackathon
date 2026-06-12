@@ -88,17 +88,17 @@ export function useTransactionActions({
   };
 
   return {
-    // State
+ // State
     selectedDateRange,
     appliedFilters,
     
-    // Actions
+ // Actions
     handleDateRangeSelect,
     handleFiltersApply,
     handleAddTransaction,
     handleExportComplete,
     
-    // Utilities
+ // Utilities
     clearDateRange,
     clearFilters,
     hasActiveFilters,

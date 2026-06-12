@@ -7,26 +7,26 @@ import { StatData } from "../types";
 import { STORAGE_KEY_PREFIX } from "../config";
 
 interface UseStatsOrderOptions {
-    /** Unique storage key for localStorage */
+ /** Unique storage key for localStorage */
     storageKey: string;
-    /** Initial stats data */
+ /** Initial stats data */
     initialStats: StatData[];
 }
 
 interface UseStatsOrderReturn {
-    /** Current ordered stats */
+ /** Current ordered stats */
     stats: StatData[];
-    /** Currently dragged item ID */
+ /** Currently dragged item ID */
     activeId: string | null;
-    /** Currently active item data */
+ /** Currently active item data */
     activeItem: StatData | null;
-    /** Handle drag start event */
+ /** Handle drag start event */
     handleDragStart: (event: DragStartEvent) => void;
-    /** Handle drag end event */
+ /** Handle drag end event */
     handleDragEnd: (event: DragEndEvent) => void;
-    /** Handle drag cancel event */
+ /** Handle drag cancel event */
     handleDragCancel: () => void;
-    /** Reset stats order to initial */
+ /** Reset stats order to initial */
     resetOrder: () => void;
 }
 
@@ -75,7 +75,7 @@ function reorderStats(stats: StatData[], order: string[]): StatData[] {
     const statsMap = new Map(stats.map((stat) => [stat.id, stat]));
     const ordered: StatData[] = [];
 
-    // Add stats in stored order
+ // Add stats in stored order
     for (const id of order) {
         const stat = statsMap.get(id);
         if (stat) {
@@ -84,7 +84,7 @@ function reorderStats(stats: StatData[], order: string[]): StatData[] {
         }
     }
 
-    // Add any remaining stats (new ones not in storage)
+ // Add any remaining stats (new ones not in storage)
     for (const stat of statsMap.values()) {
         ordered.push(stat);
     }
@@ -100,7 +100,7 @@ export function useStatsOrder({
     storageKey,
     initialStats,
 }: UseStatsOrderOptions): UseStatsOrderReturn {
-    // Store only the order (IDs), not the stats themselves
+ // Store only the order (IDs), not the stats themselves
     const [order, setOrder] = useState<string[]>(() => {
         const storedOrder = loadOrderFromStorage(storageKey);
         return storedOrder || initialStats.map(s => s.id);
@@ -108,17 +108,17 @@ export function useStatsOrder({
 
     const [activeId, setActiveId] = useState<string | null>(null);
 
-    // Compute stats by reordering initialStats based on stored order
-    // This ensures we always use fresh data from initialStats (with current translations)
+ // Compute stats by reordering initialStats based on stored order
+ // This ensures we always use fresh data from initialStats (with current translations)
     const stats = reorderStats(initialStats, order);
 
-    // Update order when initialStats IDs change (new stats added/removed)
+ // Update order when initialStats IDs change (new stats added/removed)
     useEffect(() => {
         const currentIds = new Set(initialStats.map(s => s.id));
         const storedOrder = loadOrderFromStorage(storageKey);
 
         if (storedOrder) {
-            // Filter out IDs that no longer exist and add new ones
+ // Filter out IDs that no longer exist and add new ones
             const validOrder = storedOrder.filter(id => currentIds.has(id));
             const newIds = initialStats
                 .map(s => s.id)
@@ -144,7 +144,7 @@ export function useStatsOrder({
                     const newIndex = currentOrder.findIndex((id) => id === over.id);
                     const newOrder = arrayMove(currentOrder, oldIndex, newIndex);
 
-                    // Save only the order (IDs) to localStorage
+ // Save only the order (IDs) to localStorage
                     saveOrderToStorage(storageKey, newOrder);
 
                     return newOrder;

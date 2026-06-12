@@ -4,24 +4,24 @@
  * InlineCardChat — per-card agent chat (Variant B: Card Flips to Console).
  *
  * 2026-05-25 v2: Rebuilt from design Council output.
- *   - Stitch's Nuro Granite tokens (#0d90ff primary, white/8% glass, white/10% borders)
- *   - V0's spring physics (stiffness 240, damping 28) for flip choreography
- *   - Mobbin refs (Sana persona density, Dialpad lift-to-console, Vapi mic-primary)
+ * - Stitch's Nuro Granite tokens (#0d90ff primary, white/8% glass, white/10% borders)
+ * - V0's spring physics (stiffness 240, damping 28) for flip choreography
+ * - Mobbin refs (Sana persona density, Dialpad lift-to-console, Vapi mic-primary)
  *
  * State machine:
- *   collapsed: composer pill only. Card hero is full.
- *   expanded:  composer + console panel drops DOWN. Card hero compresses
- *              to a strip (handled by parent CardListItem via onExpandedChange).
+ * collapsed: composer pill only. Card hero is full.
+ * expanded: composer + console panel drops DOWN. Card hero compresses
+ * to a strip (handled by parent CardListItem via onExpandedChange).
  *
  * Expansion triggers: focus, keystroke, quick-chip tap, settings tap, voice start.
  * Collapse triggers: chevron, click outside (unless voice active).
  *
  * Spec mapping (Per-Card Agent System Spec, ticket #15):
- *   Q1 Trigger: click. Compact composer always visible, panel drops on focus.
- *   Q2 First-visit hint: welcome message inside the panel + chip suggestions.
- *   Q3 Memory: persistent (DB-backed). User can wipe via settings.
- *   Q4 Pricing: $5/day cap enforcement lives in the backend (out of scope here).
- *   Q5 Persona: Banker / Concierge / CFO, swappable from settings popover.
+ * Q1 Trigger: click. Compact composer always visible, panel drops on focus.
+ * Q2 First-visit hint: welcome message inside the panel + chip suggestions.
+ * Q3 Memory: persistent (DB-backed). User can wipe via settings.
+ * Q4 Pricing: $5/day cap enforcement lives in the backend (out of scope here).
+ * Q5 Persona: Banker / Concierge / CFO, swappable from settings popover.
  */
 
 import {
@@ -49,7 +49,7 @@ import { cn } from "@/lib/utils";
 import { buildCardChatRequestBody } from "@/lib/chatByok";
 
 // ─── V0 Council spring physics ────────────────────────────────────────────────
-// Locked 2026-05-25 by Richard from V0 demo workspace jSVouUBJZcK.
+// Locked 2026-05-25 by from V0 demo workspace jSVouUBJZcK.
 // Stiffness 240 + damping 28 = brisk-but-soft flip that doesn't feel laggy.
 const CONSOLE_SPRING = { type: "spring" as const, stiffness: 260, damping: 30 };
 const FADE_IN = { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const };
@@ -84,8 +84,8 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   created_at?: string;
-  /** M12 trust-signal: tool names this assistant turn invoked. Renders
-   *  as small "✓ Froze the card" pills under the message bubble. */
+ /** M12 trust-signal: tool names this assistant turn invoked. Renders
+ * as small "✓ Froze the card" pills under the message bubble. */
   toolsFired?: string[];
 };
 
@@ -103,18 +103,18 @@ type PersonaInfo = {
 interface InlineCardChatProps {
   cardId: string;
   cardName?: string;
-  /**
-   * 2026-05-25: fires whenever the chat expands or collapses. The parent
-   * CardListItem listens to this and animates its card hero between full
-   * and compressed-strip states (Variant B "Card Flips to Console").
-   */
+ /**
+ * 2026-05-25: fires whenever the chat expands or collapses. The parent
+ * CardListItem listens to this and animates its card hero between full
+ * and compressed-strip states (Variant B "Card Flips to Console").
+ */
   onExpandedChange?: (expanded: boolean) => void;
-  /** Controlled open state (e.g. Agent Cards Chat CTA). */
+ /** Controlled open state (e.g. Agent Cards Chat CTA). */
   expanded?: boolean;
-  /**
-   * When true, hide the collapsed composer until expanded — opened via an
-   * external Chat button on the card row instead.
-   */
+ /**
+ * When true, hide the collapsed composer until expanded — opened via an
+ * external Chat button on the card row instead.
+ */
   externalTrigger?: boolean;
 }
 
@@ -180,10 +180,10 @@ export default function InlineCardChat({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [welcomed, setWelcomed] = useState(false);
 
-  // 2026-05-26 Phase 2 .self_learn: report generation flow.
-  // reportPickerOpen toggles the inline cadence picker UI.
-  // customCadence holds the free-text when user picks "Other".
-  // reportLoading guards against double-submit during Claude round-trip.
+ // 2026-05-26 Phase 2 .self_learn: report generation flow.
+ // reportPickerOpen toggles the inline cadence picker UI.
+ // customCadence holds the free-text when user picks "Other".
+ // reportLoading guards against double-submit during Claude round-trip.
   const [reportPickerOpen, setReportPickerOpen] = useState(false);
   const [customCadence, setCustomCadence] = useState("");
   const [reportLoading, setReportLoading] = useState(false);
@@ -194,8 +194,8 @@ export default function InlineCardChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Click-outside auto-collapse. Voice-active overrides so a mid-speech
-  // off-card click doesn't kill recording.
+ // Click-outside auto-collapse. Voice-active overrides so a mid-speech
+ // off-card click doesn't kill recording.
   useEffect(() => {
     if (!expanded || voiceActive) return;
     const handler = (e: MouseEvent) => {
@@ -209,7 +209,7 @@ export default function InlineCardChat({
     return () => document.removeEventListener("mousedown", handler);
   }, [expanded, voiceActive, setExpanded]);
 
-  // ─── Lazy history + persona load on first expand ─────────────────────────
+ // ─── Lazy history + persona load on first expand ─────────────────────────
   const [loaded, setLoaded] = useState(false);
   const loadAll = useCallback(async () => {
     if (loaded || !cardId || !accessToken) return;
@@ -243,7 +243,7 @@ export default function InlineCardChat({
     if (expanded) void loadAll();
   }, [expanded, loadAll]);
 
-  // Synthetic welcome on first expand IF no real history.
+ // Synthetic welcome on first expand IF no real history.
   useEffect(() => {
     if (!expanded || welcomed) return;
     if (messages.length > 0) {
@@ -261,21 +261,21 @@ export default function InlineCardChat({
     setWelcomed(true);
   }, [expanded, welcomed, persona, cardName, messages.length]);
 
-  // Auto-scroll to bottom on new messages.
+ // Auto-scroll to bottom on new messages.
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, sending]);
 
-  // Focus input on first expand so the user can start typing immediately.
+ // Focus input on first expand so the user can start typing immediately.
   useEffect(() => {
     if (expanded && !sending) {
       inputRef.current?.focus();
     }
   }, [expanded, sending]);
 
-  // ─── Voice (browser SpeechRecognition) ────────────────────────────────────
+ // ─── Voice (browser SpeechRecognition) ────────────────────────────────────
   const toggleVoice = useCallback(() => {
     type SR = typeof window & { SpeechRecognition?: any; webkitSpeechRecognition?: any };
     const SR =
@@ -324,7 +324,7 @@ export default function InlineCardChat({
     rec.start();
   }, [input, voiceActive, loadAll]);
 
-  // ─── Send message ─────────────────────────────────────────────────────────
+ // ─── Send message ─────────────────────────────────────────────────────────
   const sendMessage = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
@@ -368,13 +368,13 @@ export default function InlineCardChat({
           const errMsg = typeof data.error === "string" ? data.error : `HTTP ${res.status}`;
           throw new Error(errMsg);
         }
-        // M12 Day 1 UI-state-sync (Richard's lock 2026-05-29): if the
-        // agent fired any tools that mutated state (e.g. freeze_card),
-        // the response includes `stateChanges` — an array of
-        // { entity, id, patch }. Dispatch each as a window CustomEvent
-        // so any hook holding card/agent/vault state can listen and
-        // patch its local copy IN THE SAME ANIMATION FRAME as the
-        // assistant message lands. See useCardsState for the listener.
+ // M12 Day 1 UI-state-sync ( lock 2026-05-29): if the
+ // agent fired any tools that mutated state (e.g. freeze_card),
+ // the response includes `stateChanges` — an array of
+ // { entity, id, patch }. Dispatch each as a window CustomEvent
+ // so any hook holding card/agent/vault state can listen and
+ // patch its local copy IN THE SAME ANIMATION FRAME as the
+ // assistant message lands. See useCardsState for the listener.
         const stateChanges = (data as any).stateChanges;
         if (Array.isArray(stateChanges) && stateChanges.length > 0) {
           for (const sc of stateChanges) {
@@ -464,10 +464,10 @@ export default function InlineCardChat({
     }
   }, [cardId, accessToken, cardName]);
 
-  // ─── Phase 2 .self_learn: report generation ───────────────────────────────
-  // Calls POST /api/users/me/reports with the chosen cadence + kind. Inserts
-  // the generated report into the chat as an assistant message so the user
-  // reads it inline (no separate panel). Per Richard 2026-05-26.
+ // ─── Phase 2 .self_learn: report generation ───────────────────────────────
+ // Calls POST /api/users/me/reports with the chosen cadence + kind. Inserts
+ // the generated report into the chat as an assistant message so the user
+ // reads it inline (no separate panel). Per 2026-05-26.
   const generateReport = useCallback(
     async (cadence: "weekly" | "quarterly" | "yearly" | "custom", customDescription?: string) => {
       if (!accessToken || reportLoading) return;
@@ -475,10 +475,10 @@ export default function InlineCardChat({
       setReportPickerOpen(false);
       setError(null);
 
-      // Strip the synthetic welcome before adding real content.
-      // Drop a user-side stub describing the request so the conversation reads
-      // naturally ("→ Generate weekly report"), then a loading bubble while
-      // Claude works.
+ // Strip the synthetic welcome before adding real content.
+ // Drop a user-side stub describing the request so the conversation reads
+ // naturally ("→ Generate weekly report"), then a loading bubble while
+ // Claude works.
       const requestSummary =
         cadence === "custom"
           ? `Generate a report (${customDescription})`
@@ -548,9 +548,9 @@ export default function InlineCardChat({
   return (
     <div
       ref={containerRef}
-      // Merges with the parent card surface. No own bg/border — the
-      // CardListItem owns the visual envelope. Thin top divider + tight
-      // top padding so it reads as ONE living div.
+ // Merges with the parent card surface. No own bg/border — the
+ // CardListItem owns the visual envelope. Thin top divider + tight
+ // top padding so it reads as ONE living div.
       className="mt-5 pt-4 border-t border-white/[0.06] w-full"
     >
       {/* ──────── COMPOSER ROW ──────── */}

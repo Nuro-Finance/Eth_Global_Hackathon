@@ -15,12 +15,12 @@ const ProgressLink = forwardRef<
   const { start } = useProgress();
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    // Only start progress for actual navigation (not hash links or external)
+ // Only start progress for actual navigation (not hash links or external)
     if (props.href && !props.href.toString().startsWith('#') && !props.href.toString().startsWith('http')) {
       start();
     }
     
-    // Call original onClick if provided
+ // Call original onClick if provided
     onClick?.(e);
   };
 

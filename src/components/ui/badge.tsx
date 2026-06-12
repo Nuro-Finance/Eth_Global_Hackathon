@@ -42,7 +42,7 @@ const badgeVariants = cva(
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof badgeVariants> {
-  /** Whether to show a dot indicator */
+ /** Whether to show a dot indicator */
   dot?: boolean;
 }
 

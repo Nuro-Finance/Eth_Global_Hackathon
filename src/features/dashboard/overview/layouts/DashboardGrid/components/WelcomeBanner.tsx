@@ -25,7 +25,7 @@ const STORAGE_KEY = "nuro:welcome-banner-dismissed-v1";
 export default function WelcomeBanner() {
   const [visible, setVisible] = useState(false);
 
-  // Read localStorage on mount (avoids SSR hydration mismatch)
+ // Read localStorage on mount (avoids SSR hydration mismatch)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const dismissed = window.localStorage.getItem(STORAGE_KEY);

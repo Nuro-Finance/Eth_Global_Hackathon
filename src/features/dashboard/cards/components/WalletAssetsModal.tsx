@@ -53,7 +53,7 @@ export type WalletAssetModalRow = {
   price: string;
   d24: string;
   cap: string;
-  /** When true, row is treated as a scam token and can be hidden via Hide → Scams. */
+ /** When true, row is treated as a scam token and can be hidden via Hide → Scams. */
   isScam?: boolean;
 };
 
@@ -64,7 +64,7 @@ interface WalletAssetsModalProps {
   rows: readonly WalletAssetModalRow[];
   walletAddress?: string;
   onRefresh?: () => void | Promise<void>;
-  /** Shared with inline `AssetsTable` so pin / “pinned only” stay in sync. */
+ /** Shared with inline `AssetsTable` so pin / “pinned only” stay in sync. */
   pinnedKeys: Set<string>;
   setPinnedKeys: Dispatch<SetStateAction<Set<string>>>;
   pinnedOnly: boolean;

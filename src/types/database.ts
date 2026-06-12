@@ -1,26 +1,26 @@
 /**
  * 📊 Preliminary Database Schema for Nuro Finance
- * This file defines the core data models for Richard's backend integration.
+ * This file defines the core data models for backend integration.
  */
 
 export interface NuroUser {
-  /** Uniquely identifying DID (e.g. did:privy:...) */
+ /** Uniquely identifying DID (e.g. did:privy:...) */
   id: string;
-  /** Branded Member ID (e.g. Nuro User 1234567890) */
+ /** Branded Member ID (e.g. Nuro User 1234567890) */
   memberId: string;
-  /** Primary display name (Social or Generated) */
+ /** Primary display name (Social or Generated) */
   displayName: string;
-  /** Primary contact email */
+ /** Primary contact email */
   email: string;
-  /** Profile avatar URL string */
+ /** Profile avatar URL string */
   avatar?: string;
-  /** User role for permissions (user, admin) */
+ /** User role for permissions (user, admin) */
   role: 'user' | 'admin';
-  /** Account creation timestamp */
+ /** Account creation timestamp */
   createdAt: string;
-  /** List of linked blockchain wallets */
+ /** List of linked blockchain wallets */
   wallets: NuroWallet[];
-  /** Subscription details */
+ /** Subscription details */
   subscription: NuroSubscription;
 }
 

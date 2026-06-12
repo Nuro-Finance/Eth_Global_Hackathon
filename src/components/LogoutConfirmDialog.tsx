@@ -21,13 +21,13 @@ import { usePrivyRuntime } from "@/providers/PrivyRuntimeContext";
  * Shared logout-with-confirmation primitive [NUR-23].
  *
  * Usage in any component:
- *   const { requestLogout, dialog } = useLogoutWithConfirm();
- *   return (
- *     <>
- *       <button onClick={requestLogout}>Sign out</button>
- *       {dialog}
- *     </>
- *   );
+ * const { requestLogout, dialog } = useLogoutWithConfirm();
+ * return (
+ * <>
+ * <button onClick={requestLogout}>Sign out</button>
+ * {dialog}
+ * </>
+ * );
  *
  * The hook owns the open/close state + the actual logout pipeline (Privy +
  * Redux + router push). Consumers just trigger `requestLogout()` and drop
@@ -56,9 +56,9 @@ export function useLogoutWithConfirm(): {
       await dispatch(logoutUser());
       router.push("/login");
     } finally {
-      // Don't reset `pending` -- by the time we get here the route is
-      // changing, and toggling state on an unmounting component yields
-      // the React warning. The dialog will unmount with the page.
+ // Don't reset `pending` -- by the time we get here the route is
+ // changing, and toggling state on an unmounting component yields
+ // the React warning. The dialog will unmount with the page.
       setOpen(false);
     }
   }, [dispatch, router, logoutPrivy]);

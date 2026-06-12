@@ -9,14 +9,14 @@ const BACKEND_URL =
  * Body: { frozen: boolean }
  *
  * Proxies to the Nuro API backend:
- *   PATCH /cards/:id   { is_locked: boolean }
+ * PATCH /cards/:id { is_locked: boolean }
  *
  * The Express backend (nuro-routes.ts) already handles PATCH /cards/:id.
  * It updates cards.is_locked in Postgres and should call Issuer ops API to
  * suspend/activate the card at the payment processor level.
  *
  * Issuer ops suspend: POST /cards/{issuerCardId}/suspend
- * Issuer ops activate: POST /cards/{issuerCardId}/resume  (or PATCH with status)
+ * Issuer ops activate: POST /cards/{issuerCardId}/resume (or PATCH with status)
  */
 export async function PATCH(
   request: NextRequest,
@@ -32,7 +32,7 @@ export async function PATCH(
     );
   }
 
-  // Forward the auth header (JWT from next-auth session) to the backend
+ // Forward the auth header (JWT from next-auth session) to the backend
   const authHeader = request.headers.get("authorization");
 
   try {
@@ -42,7 +42,7 @@ export async function PATCH(
         "Content-Type": "application/json",
         ...(authHeader ? { Authorization: authHeader } : {}),
       },
-      // Backend expects is_locked (DB column name)
+ // Backend expects is_locked (DB column name)
       body: JSON.stringify({ is_locked: body.frozen }),
     });
 

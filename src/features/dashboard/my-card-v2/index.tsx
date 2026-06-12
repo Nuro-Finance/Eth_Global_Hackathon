@@ -295,14 +295,14 @@ export function MyCardDashboard() {
         if (cards.length > 0 && !selectedId) setSelectedId(cards[0].id);
     }, [cards, selectedId]);
     const selectedCard = cards.find((c) => c.id === selectedId) ?? cards[0];
-    // Sync card name from DB when selected card changes
+ // Sync card name from DB when selected card changes
     useEffect(() => {
         if (selectedCard) {
             setCardName(selectedCard.cardName || selectedCard.cardType || "");
             setIsFrozen(selectedCard.isLocked);
         }
     }, [selectedCard]);
-    // Persist card name to backend when saved from CardDetails
+ // Persist card name to backend when saved from CardDetails
     const handleSaveCardName = async (name: string) => {
         setCardName(name);
         if (!selectedCard?.id) return;

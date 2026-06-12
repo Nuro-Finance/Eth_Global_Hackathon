@@ -80,7 +80,7 @@ export function DemoSurfaceRoot({ children }: { children: ReactNode }) {
 type DemoSurfaceRegionProps = {
   children: ReactNode;
   className?: string;
-  /** When true, action buttons render in this region while it is hovered. */
+ /** When true, action buttons render in this region while it is hovered. */
   showActions?: boolean;
 };
 
@@ -94,7 +94,7 @@ export function DemoSurfaceRegion({
     useDemoSurfaceContext();
   const [localHovered, setLocalHovered] = useState(false);
 
-  /** Switch ON: blur + Explore/Clear only while this region is hovered. Switch OFF: no overlay. */
+ /** Switch ON: blur + Explore/Clear only while this region is hovered. Switch OFF: no overlay. */
   const blocked = readDevNewUserPreviewEnabled() && demoActive && !exploring;
   const showDemoOverlay = blocked && localHovered;
 

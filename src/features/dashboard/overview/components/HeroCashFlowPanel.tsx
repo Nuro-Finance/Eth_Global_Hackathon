@@ -54,11 +54,11 @@ const CHART_MAX = 6000;
  *
  * Behavior:
  * - All zeros (new user) → return default $0–$6K so chart shape stays
- * - Up to $100  → step $25  ($25, $50, $75, $100)
- * - Up to $500  → step $100
- * - Up to $1K   → step $250
- * - Up to $5K   → step $1K
- * - Above       → step $2K
+ * - Up to $100 → step $25 ($25, $50, $75, $100)
+ * - Up to $500 → step $100
+ * - Up to $1K → step $250
+ * - Up to $5K → step $1K
+ * - Above → step $2K
  */
 function computeYAxisFromData(allValues: readonly number[]): { max: number; labels: readonly string[] } {
   const dataMax = allValues.reduce((m, v) => (v > m ? v : m), 0);
@@ -129,7 +129,7 @@ const BAR_GRAY_VERTICAL_OPACITY_MASK =
 const BAR_HEEL_MASK_FILL_ONLY = {
   WebkitMaskImage: BAR_GRAY_VERTICAL_OPACITY_MASK,
   maskImage: BAR_GRAY_VERTICAL_OPACITY_MASK,
-  /** Stretch + anchor bottom so α→0 spills past layout box edge (drops hard cut with `boxShadow`). */
+ /** Stretch + anchor bottom so α→0 spills past layout box edge (drops hard cut with `boxShadow`). */
   WebkitMaskSize: "100% 135%",
   maskSize: "100% 135%",
   WebkitMaskPosition: "center bottom",
@@ -333,7 +333,7 @@ function densifyWeeklyCashFlowAnchors(
       );
       const ampE = Math.min(76, Math.max(14, bridgeE * AREA_WOBBLE_OF_BRIDGE));
 
-      /** Income: denser harmonic stack → visible peaks/troughs; expense unchanged vs your palette. */
+ /** Income: denser harmonic stack → visible peaks/troughs; expense unchanged vs your palette. */
       const wI =
         0.38 * Math.sin(weekFloat * twoPi * (3.85 + iw * 0.05)) +
         0.28 * Math.sin(weekFloat * twoPi * (6.15 - iw * 0.035) + 0.52) +
@@ -453,10 +453,10 @@ const CASHFLOW_CHART_BUSY_BAR_HEIGHTS = [38, 52, 44, 61, 48, 55, 42, 58, 50] as 
 export function HeroCashFlowPanel() {
   const sampleActive = useDesignSampleDataActive();
   const dashboardRefresh = useDashboardRefreshOptional();
-  // Phase 3 surgical wire (2026-05-25): real /api/transactions data bucketed
-  // into the same Daily/Weekly/Monthly shape Chris's mock used. When sample
-  // is cleared, charts show the user's actual cash flow (or zeros if they
-  // have no transactions yet) instead of hardcoded mock arrays.
+ // Phase 3 surgical wire (2026-05-25): real /api/transactions data bucketed
+ // into the same Daily/Weekly/Monthly shape Chris's mock used. When sample
+ // is cleared, charts show the user's actual cash flow (or zeros if they
+ // have no transactions yet) instead of hardcoded mock arrays.
   const cashFlowData = useCashFlowData();
   const chartBusy =
     (dashboardRefresh?.isRefreshing ?? false) ||
@@ -466,16 +466,16 @@ export function HeroCashFlowPanel() {
   const [timeRange, setTimeRange] = useState<"Daily" | "Weekly" | "Monthly">("Weekly");
   const [selectedIdx, setSelectedIdx] = useState(DEFAULT_SELECTED_BAR_IDX);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  /** Bumps only when switching area → bar so bars remount and height-stagger in like income/expense. */
+ /** Bumps only when switching area → bar so bars remount and height-stagger in like income/expense. */
   const [barRevealSeq, setBarRevealSeq] = useState(0);
-  /** True briefly after area → bar: bars use a slower height tween than Income/Expenses tab morphs. */
+ /** True briefly after area → bar: bars use a slower height tween than Income/Expenses tab morphs. */
   const [barRevealSlowFromArea, setBarRevealSlowFromArea] = useState(false);
   const reduceMotion = useReducedMotion();
   const gradId = useId().replace(/:/g, "");
 
-  // Effective income/expense arrays for the current timeRange.
-  // - sampleActive  → Chris's prebaked CHART_DATA_INCOME/EXPENSE (demo mode)
-  // - !sampleActive → real bucketed data from useCashFlowData() (real user view)
+ // Effective income/expense arrays for the current timeRange.
+ // - sampleActive → Chris's prebaked CHART_DATA_INCOME/EXPENSE (demo mode)
+ // - !sampleActive → real bucketed data from useCashFlowData() (real user view)
   const effectiveIncomeForRange: readonly number[] = useMemo(() => {
     if (sampleActive) return CHART_DATA_INCOME[timeRange] ?? CHART_DATA_INCOME.Weekly;
     return cashFlowData.income[timeRange] ?? cashFlowData.income.Weekly;
@@ -486,10 +486,10 @@ export function HeroCashFlowPanel() {
     return cashFlowData.expense[timeRange] ?? cashFlowData.expense.Weekly;
   }, [sampleActive, timeRange, cashFlowData]);
 
-  // Phase 3 surgical (2026-05-25): dynamic Y-axis scaling so real data
-  // ($200-$300) doesn't overflow the hardcoded $2K mock scale. Computed
-  // from union of BOTH tabs' data so toggling income/expense doesn't shift
-  // the axis. Falls back to mock-scale ($0-$6K) when sample is active.
+ // Phase 3 surgical (2026-05-25): dynamic Y-axis scaling so real data
+ // ($200-$300) doesn't overflow the hardcoded $2K mock scale. Computed
+ // from union of BOTH tabs' data so toggling income/expense doesn't shift
+ // the axis. Falls back to mock-scale ($0-$6K) when sample is active.
   const dynamicYAxis = useMemo(() => {
     if (sampleActive) return { max: CHART_MAX, labels: Y_AXIS_LABELS };
     return computeYAxisFromData([...effectiveIncomeForRange, ...effectiveExpenseForRange]);
@@ -748,7 +748,7 @@ export function HeroCashFlowPanel() {
                         tab === "income" ? INCOME_BLUE : EXPENSE_SOFT_GRAY_BLUE;
                       const barSeriesLabel =
                         tab === "income" ? "Income" : "Expense";
-                      /** Bars 1–2 sit next to panel edge; trailing-edge anchor pushes tooltip past `overflow-x-clip`. Flip to leading edge at bar center. */
+ /** Bars 1–2 sit next to panel edge; trailing-edge anchor pushes tooltip past `overflow-x-clip`. Flip to leading edge at bar center. */
                       const barTooltipLeadingEdgeAnchored =
                         i <= 2;
                       return (
@@ -756,7 +756,7 @@ export function HeroCashFlowPanel() {
                           key={i}
                           className={cn(
                             "relative flex min-h-0 min-w-0 flex-1 flex-col justify-end",
-                            /* Late flex siblings paint later and cover earlier tooltips unless the active column is raised. */
+ /* Late flex siblings paint later and cover earlier tooltips unless the active column is raised. */
                             lit && "z-[100]",
                           )}
                           onMouseEnter={() => setHoveredIdx(i)}

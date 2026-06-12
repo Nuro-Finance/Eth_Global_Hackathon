@@ -56,7 +56,7 @@ export function clearMyCardFirstTimeSampleData() {
     window.localStorage.removeItem(MY_CARD_FIRST_TIME_SAMPLE_STORAGE_KEY);
     window.localStorage.removeItem(MY_CARD_FIRST_TIME_ACTIVATED_STORAGE_KEY);
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(MY_CARD_FIRST_TIME_CLEARED_EVENT));
 }
@@ -66,7 +66,7 @@ export function restoreMyCardFirstTimeSampleData() {
   try {
     window.localStorage.setItem(MY_CARD_FIRST_TIME_SAMPLE_STORAGE_KEY, "1");
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(MY_CARD_FIRST_TIME_RESTORED_EVENT));
 }
@@ -88,7 +88,7 @@ export function markMyCardFirstTimeCardActivated() {
   try {
     window.localStorage.setItem(MY_CARD_FIRST_TIME_ACTIVATED_STORAGE_KEY, "1");
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(MY_CARD_FIRST_TIME_ACTIVATED_EVENT));
 }

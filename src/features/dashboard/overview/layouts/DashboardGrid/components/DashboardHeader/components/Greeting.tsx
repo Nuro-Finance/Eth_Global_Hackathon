@@ -12,7 +12,7 @@ export default function Greeting() {
   const t = useTranslations();
   const [greeting, setGreeting] = useState("");
 
-  // Get greeting based on time of day (client-side only to avoid hydration issues)
+ // Get greeting based on time of day (client-side only to avoid hydration issues)
   useEffect(() => {
     const getGreeting = () => {
       const hour = new Date().getHours();
@@ -23,7 +23,7 @@ export default function Greeting() {
     setGreeting(getGreeting());
   }, [t]);
 
-  // Prefer NextAuth session name, fall back to Redux — extract first name
+ // Prefer NextAuth session name, fall back to Redux — extract first name
   const fullName = (session?.user as any)?.name
     || (user?.name && !user.name.startsWith("Nuro User") ? user.name : null);
   const displayName =

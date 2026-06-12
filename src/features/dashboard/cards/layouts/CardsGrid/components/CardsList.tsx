@@ -22,7 +22,7 @@ interface CardsListProps {
   onTransactionsClick?: () => void;
   onReorder?: (cards: Card[]) => void;
   isRefreshing?: boolean;
-  /** Agent Cards: Reload + Chat CTAs; Chat opens the sidebar Nuro AI panel. */
+ /** Agent Cards: Reload + Chat CTAs; Chat opens the sidebar Nuro AI panel. */
   perCardChat?: boolean;
 }
 

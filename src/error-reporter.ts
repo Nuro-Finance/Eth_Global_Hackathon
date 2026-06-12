@@ -2,17 +2,17 @@
  * ─── CENTRALIZED ERROR REPORTER ──────────────────────────────────────────────
  *
  * Routes errors from ALL layers into the execution_log table.
- * Provides a single interface for logging errors that the admin console can query.
+ * Provides a single interface for logging errors that the ops tools can query.
  *
  * Layers:
- *   - Intent Layer: DB operations, API validation, auth
- *   - Execution Layer: On-chain transactions, bridge failures, Issuer API
- *   - Frontend Proxy: API proxy errors
- *   - Monitor: Deposit detection, bridge dispatch
+ * - Intent Layer: DB operations, API validation, auth
+ * - Execution Layer: On-chain transactions, bridge failures, Issuer API
+ * - Frontend Proxy: API proxy errors
+ * - Monitor: Deposit detection, bridge dispatch
  *
  * Usage:
- *   import { reportError, reportWarning } from './error-reporter'
- *   reportError('bridge', 'cctp_transfer', userId, 'CCTP transfer failed', err)
+ * import { reportError, reportWarning } from './error-reporter'
+ * reportError('bridge', 'cctp_transfer', userId, 'CCTP transfer failed', err)
  */
 
 import { Pool } from 'pg'
@@ -36,10 +36,10 @@ async function writeToLog(report: ErrorReport, status: 'failed' | 'skipped'): Pr
     ? (report.error instanceof Error ? report.error.message : String(report.error))?.slice(0, 500)
     : null
 
-  // Always log to console
+ // Always log to console
   console.error(`[${report.layer}] ${report.action}: ${report.detail}${errorMessage ? ` | ${errorMessage}` : ''}`)
 
-  // Write to execution_log if DB is available
+ // Write to execution_log if DB is available
   if (dbPool) {
     try {
       await dbPool.query(
@@ -48,7 +48,7 @@ async function writeToLog(report: ErrorReport, status: 'failed' | 'skipped'): Pr
         [`error_${report.layer}`, report.entityId, report.action, status, report.detail, errorMessage]
       )
     } catch (dbErr: any) {
-      // If we can't write to DB, at least console has it
+ // If we can't write to DB, at least console has it
       console.error('[error-reporter] Failed to write to execution_log:', dbErr.message?.slice(0, 80))
     }
   }
@@ -56,7 +56,7 @@ async function writeToLog(report: ErrorReport, status: 'failed' | 'skipped'): Pr
 
 /**
  * Report an error — something went wrong that needs attention.
- * Shows up in admin console with status='failed'.
+ * Shows up in ops tools with status='failed'.
  */
 export async function reportError(
   layer: ErrorReport['layer'],
@@ -70,7 +70,7 @@ export async function reportError(
 
 /**
  * Report a warning — something was skipped or degraded.
- * Shows up in admin console with status='skipped'.
+ * Shows up in ops tools with status='skipped'.
  */
 export async function reportWarning(
   layer: ErrorReport['layer'],

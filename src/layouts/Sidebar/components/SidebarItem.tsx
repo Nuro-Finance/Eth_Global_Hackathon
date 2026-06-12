@@ -25,7 +25,7 @@ const SidebarItem = memo<SidebarItemProps>(function SidebarItem({
     );
   };
 
-  // Expanded: left-aligned row; collapsed: icon centered in square
+ // Expanded: left-aligned row; collapsed: icon centered in square
   const linkClasses = `
     relative flex transition-all duration-200 ease-in-out group
     rounded-[var(--radius-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/25

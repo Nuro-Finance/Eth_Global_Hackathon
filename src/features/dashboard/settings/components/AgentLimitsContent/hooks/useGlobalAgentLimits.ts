@@ -29,7 +29,7 @@ export function useGlobalAgentLimits() {
         setLimits({ ...GLOBAL_AGENT_LIMIT_DEFAULTS, ...JSON.parse(raw) });
       }
     } catch {
-      // ignore storage errors
+ // ignore storage errors
     }
   }, []);
 
@@ -41,7 +41,7 @@ export function useGlobalAgentLimits() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
-        // ignore storage errors
+ // ignore storage errors
       } finally {
         setIsSaving(false);
       }

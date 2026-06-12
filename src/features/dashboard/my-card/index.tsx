@@ -16,7 +16,7 @@ import Image from "next/image";
 import { useRef, useCallback } from "react";
 
 export function MyCardDashboard() {
-    // — 3D tilt state for the hero card —
+ // — 3D tilt state for the hero card —
     const cardRef = useRef<HTMLDivElement>(null);
     const rawX = useMotionValue(0);
     const rawY = useMotionValue(0);

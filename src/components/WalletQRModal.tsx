@@ -51,7 +51,7 @@ interface WalletQRModalProps {
   networkName: string;
   explorerUrl?: string;
   userName?: string;
-  /** Sidebar entry uses extra logo-row rhythm from design spec. */
+ /** Sidebar entry uses extra logo-row rhythm from design spec. */
   contentContext?: "default" | "sidebar";
 }
 
@@ -122,7 +122,7 @@ export function WalletQRModal({
   const qrPayload = includeChainPrefix ? `${chainLabel}:${address}` : address;
   const assetTheme = useMemo(() => getWalletQrAssetTheme(symbol), [symbol]);
 
-  /** Same QR version for prefix on/off so module count (grid) stays fixed at this output width. */
+ /** Same QR version for prefix on/off so module count (grid) stays fixed at this output width. */
   const pinnedQrVersion = useMemo(() => {
     if (!address) return undefined;
     try {
@@ -194,8 +194,8 @@ export function WalletQRModal({
         hideClose
         overlayClassName={FULL_MODAL_OVERLAY_CLASS}
         onCloseAutoFocus={(e) => {
-          // Avoid refocusing the shell "expand" control: Radix restores the last focused
-          // element, which animates border/bg (transition) and shows a focus ring flash.
+ // Avoid refocusing the shell "expand" control: Radix restores the last focused
+ // element, which animates border/bg (transition) and shows a focus ring flash.
           e.preventDefault();
         }}
         className="z-[110] flex min-h-0 max-h-[min(84vh,42rem)] w-[calc(100vw-2rem)] max-w-xl flex-col gap-0 overflow-x-hidden overflow-y-auto p-[12px] !rounded-[56px] backdrop-blur-none shadow-xl"

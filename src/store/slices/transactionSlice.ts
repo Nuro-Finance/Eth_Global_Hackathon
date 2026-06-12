@@ -37,7 +37,7 @@ const demoTransactions: Transaction[] = [];
 export const fetchTransactions = createAsyncThunk(
   'transactions/fetchTransactions',
   async (params: { page?: number; limit?: number } = {}) => {
-    // Simulate API call
+ // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 800));
     
     const { page = 1, limit = 10 } = params;
@@ -56,7 +56,7 @@ export const fetchTransactions = createAsyncThunk(
 export const createTransaction = createAsyncThunk(
   'transactions/createTransaction',
   async (transactionData: Omit<Transaction, 'id' | 'date' | 'status'>) => {
-    // Simulate API call
+ // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1000));
     
     const newTransaction: Transaction = {
@@ -110,7 +110,7 @@ const transactionSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch transactions
+ // Fetch transactions
       .addCase(fetchTransactions.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -128,7 +128,7 @@ const transactionSlice = createSlice({
         state.isLoading = false;
         state.error = action.error.message || 'Failed to fetch transactions';
       })
-      // Create transaction
+ // Create transaction
       .addCase(createTransaction.pending, (state) => {
         state.isLoading = true;
         state.error = null;

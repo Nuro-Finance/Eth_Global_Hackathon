@@ -253,8 +253,8 @@ function formatUsd(value: number) {
 }
 
 /** `public/Gas Icon.svg` (URL-encoded for the space in the filename).
- *  Ported from Chris 4.23 drop — reusable on any panel toolbar where we
- *  want to surface an estimated network fee alongside an action CTA. */
+ * Ported from Chris 4.23 drop — reusable on any panel toolbar where we
+ * want to surface an estimated network fee alongside an action CTA. */
 const WALLET_GAS_ICON_SRC = "/Gas%20Icon.svg";
 
 /**
@@ -337,7 +337,7 @@ function WalletBannerNameEditor({ fullAddress }: { fullAddress: string }) {
   const [name, setName] = useState(DEFAULT_WALLET_DISPLAY_NAME);
   const [draft, setDraft] = useState(DEFAULT_WALLET_DISPLAY_NAME);
   const [editing, setEditing] = useState(false);
-  /** When `editing`, drives opacity crossfade (false until next frame so both layers can transition). */
+ /** When `editing`, drives opacity crossfade (false until next frame so both layers can transition). */
   const [fadedIn, setFadedIn] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -406,7 +406,7 @@ function WalletBannerNameEditor({ fullAddress }: { fullAddress: string }) {
           try {
             localStorage.setItem(walletLabelStorageKey(fullAddress), next);
           } catch {
-            /* ignore quota / private mode */
+ /* ignore quota / private mode */
           }
         } else {
           setDraft(name);
@@ -970,11 +970,11 @@ function WalletBalanceBannerRimDecor() {
 type WalletBalanceBannerProps = {
   address: string;
   portfolio?: WalletPortfolio;
-  /** User reload or first fetch — skeleton on balance amount only. */
+ /** User reload or first fetch — skeleton on balance amount only. */
   showSkeleton?: boolean;
   onSend?: () => void;
   onReceive?: () => void;
-  /** 5.4.26 — opens send/receive inside the swap panel shell. */
+ /** 5.4.26 — opens send/receive inside the swap panel shell. */
   onTransferAction?: (tab: "send" | "receive") => void;
   onRefresh?: () => void;
 };
@@ -1314,7 +1314,7 @@ function TopAssetCard({
   fill: number;
   color: string;
   showSkeleton?: boolean;
-  /** When set, shows a grip handle (same interaction model as dashboard stat cards). */
+ /** When set, shows a grip handle (same interaction model as dashboard stat cards). */
   dragListeners?: DraggableSyntheticListeners;
   className?: string;
 }) {
@@ -1398,7 +1398,7 @@ function SortableTopAssetCard({
   const shellClass = "min-w-0 w-full self-stretch";
 
   if (isDragging) {
-    // Invisible footprint identical to the real card — avoids stretched dashed slots blowing row height.
+ // Invisible footprint identical to the real card — avoids stretched dashed slots blowing row height.
     return (
       <div ref={setNodeRef} style={style} {...attributes} className={shellClass} aria-hidden>
         <div className="pointer-events-none select-none opacity-0">
@@ -1439,13 +1439,13 @@ function TopAssetCardsStrip(props: {
 }) {
   const { cards, orderStorageKey, portfolio } = props;
   const stripShowSkeleton = props.showSkeleton === true;
-  // When the portfolio fetch has resolved (success), we trust the live data
-  // unconditionally — even if it's empty. Falling back to the demo cards on
-  // an empty live wallet was producing the cardinal sin of this dashboard:
-  // showing $128K of fake "ETH/SOL/BTC" holdings under a "$0.00" banner for
-  // every freshly-connected user, who would (correctly) call it bullshit.
-  // Demo cards are only used while the fetch is still in flight (idle /
-  // loading) so the UI doesn't pop blank → cards.
+ // When the portfolio fetch has resolved (success), we trust the live data
+ // unconditionally — even if it's empty. Falling back to the demo cards on
+ // an empty live wallet was producing the cardinal sin of this dashboard:
+ // showing $128K of fake "ETH/SOL/BTC" holdings under a "$0.00" banner for
+ // every freshly-connected user, who would (correctly) call it bullshit.
+ // Demo cards are only used while the fetch is still in flight (idle /
+ // loading) so the UI doesn't pop blank → cards.
   const lastLiveCardsRef = useRef<TopAssetCardModel[]>([]);
   const livecards = useMemo<TopAssetCardModel[]>(() => {
     if (!portfolio || portfolio.status !== "success") return [];
@@ -1478,7 +1478,7 @@ function TopAssetCardsStrip(props: {
     lastLiveCardsRef.current = [];
   }, [orderStorageKey]);
 
-  // Keep last successful cards mounted during reload (avoid demo-card swap + layout jump).
+ // Keep last successful cards mounted during reload (avoid demo-card swap + layout jump).
   const effectiveCards =
     livecards.length > 0
       ? livecards
@@ -1630,9 +1630,9 @@ const SPAM_REGEXES: RegExp[] = [
 
 function looksLikeScam(token: WalletToken, whitelist?: TokenWhitelist): boolean {
   if (token.isNative) return false;
-  // Session 26 — positive whitelist override. A token on our erc20_allowlist
-  // is DEFINITIVELY legit (we audited it for the swap pipeline) and MUST
-  // never be flagged as scam, even if CoinGecko hasn't priced it yet.
+ // Session 26 — positive whitelist override. A token on our erc20_allowlist
+ // is DEFINITIVELY legit (we audited it for the swap pipeline) and MUST
+ // never be flagged as scam, even if CoinGecko hasn't priced it yet.
   if (
     whitelist &&
     isWhitelistedToken(whitelist, {
@@ -1645,10 +1645,10 @@ function looksLikeScam(token: WalletToken, whitelist?: TokenWhitelist): boolean 
   }
   const haystack = `${token.name} ${token.symbol}`.trim();
   if (SPAM_REGEXES.some((r) => r.test(haystack))) return true;
-  // Obvious zero-price + long unicode garble case
+ // Obvious zero-price + long unicode garble case
   if (token.usdPrice === 0 && haystack.length > 40) return true;
-  // Zero price alone is suggestive but not conclusive — keep the existing
-  // soft flag so "Hide Scams" hides the noise by default
+ // Zero price alone is suggestive but not conclusive — keep the existing
+ // soft flag so "Hide Scams" hides the noise by default
   if (token.usdPrice === 0) return true;
   return false;
 }
@@ -1659,7 +1659,7 @@ function AssetsTable(props: {
 }) {
   const { tokens } = props;
   const tableShowSkeleton = props.showSkeleton === true;
-  // Session 26 — positive allowlist override for the scam filter
+ // Session 26 — positive allowlist override for the scam filter
   const whitelist = useTokenWhitelist();
   const [query, setQuery] = useState("");
   const [hideDust, setHideDust] = useState(false);
@@ -1671,10 +1671,10 @@ function AssetsTable(props: {
 
   const DUST_THRESHOLD_USD = 10;
 
-  // Session 25 Phase 3 + polish — convert real portfolio tokens into the
-  // row shape the existing filter/sort/table logic already understands.
-  // Extended to carry logo + explorer URL so the polish pass can render
-  // them without re-walking the tokens array.
+ // Session 25 Phase 3 + polish — convert real portfolio tokens into the
+ // row shape the existing filter/sort/table logic already understands.
+ // Extended to carry logo + explorer URL so the polish pass can render
+ // them without re-walking the tokens array.
   const liveRows = useMemo(() => {
     if (!tokens || tokens.length === 0) return null;
     return tokens
@@ -2091,10 +2091,10 @@ function AssetsTable(props: {
                                 : isLast
                                   ? "mt-0.5 mb-1"
                                   : "my-0.5";
-                              // Polish pass — wire the menu actions. Scanner
-                              // always opens a new tab to the block explorer;
-                              // Send/Receive/Swap scroll to the relevant panel
-                              // (full wiring into those panels is Phase 6).
+ // Polish pass — wire the menu actions. Scanner
+ // always opens a new tab to the block explorer;
+ // Send/Receive/Swap scroll to the relevant panel
+ // (full wiring into those panels is Phase 6).
                               const rowChainId = "chainId" in row ? (row as { chainId?: number }).chainId : undefined;
                               const rowContract = "contract" in row ? (row as { contract?: string | null }).contract ?? null : null;
                               const explorerUrl = rowChainId ? explorerUrlForAsset(rowChainId, rowContract) : null;
@@ -2217,12 +2217,12 @@ function SwapWidgetPanel({
   panelWalletAddress,
   onSendTransactionToolbarChange,
 }: {
-  /** `"swap"` when the user has a linked wallet (or mock connected dashboard); `"connect"` when they need to connect first. */
+ /** `"swap"` when the user has a linked wallet (or mock connected dashboard); `"connect"` when they need to connect first. */
   swapCtaMode?: "swap" | "connect";
   onConnectWallet?: () => void;
   activeTab?: TradeTab;
   onTabChange?: (tab: TradeTab) => void;
-  /** Phase 5 — real portfolio tokens for the sell-side dropdown. */
+ /** Phase 5 — real portfolio tokens for the sell-side dropdown. */
   portfolioTokens?: WalletToken[];
   shell?: WalletRightShell;
   onShellChange?: (next: WalletRightShell) => void;
@@ -2242,7 +2242,7 @@ function SwapWidgetPanel({
   const [selectedSellKey, setSelectedSellKey] = useState<string | null>(null);
   const [assetPickerPanelOpen, setAssetPickerPanelOpen] = useState<SwapPickerKind | null>(null);
   const [assetPickerQuery, setAssetPickerQuery] = useState("");
-  /** Icons chosen in the 5.4.26-style in-panel picker (overrides portfolio logos on the sell pill). */
+ /** Icons chosen in the 5.4.26-style in-panel picker (overrides portfolio logos on the sell pill). */
   const [sellPickerIcon, setSellPickerIcon] = useState<Pick<SwapPickerAsset, "iconSrc" | "fallbackBg"> | null>(
     null
   );
@@ -2250,32 +2250,32 @@ function SwapWidgetPanel({
 
   type SwapBuyAssetSel = { symbol: string; iconSrc?: string; fallbackBg: string };
   const [swapToAsset, setSwapToAsset] = useState<SwapBuyAssetSel | null>(null);
-  // Real assets that exist in /public. Missing symbols fall through to the
-  // colored-bg fallback below. Previous version referenced /assets/images/
-  // icons/ether.svg and similar paths that don't exist — browsers then show
-  // the broken-image placeholder inside the token picker rows.
+ // Real assets that exist in /public. Missing symbols fall through to the
+ // colored-bg fallback below. Previous version referenced /assets/images/
+ // icons/ether.svg and similar paths that don't exist — browsers then show
+ // the broken-image placeholder inside the token picker rows.
   const iconSrcForSymbol = useCallback(
     (sym: string, logo?: string | null) => resolveSwapTokenIconSrc(sym, logo),
     []
   );
 
-  // --- Session 25 Phase 2 + 5: live swap-quote preview ---
-  // Fetches a real 0x quote via the backend /quote/swap endpoint as the user
-  // types. Phase 5 extended this to support any sellable token from the
-  // portfolio — native uses 'native' sentinel, ERC-20 passes the symbol.
+ // --- Session 25 Phase 2 + 5: live swap-quote preview ---
+ // Fetches a real 0x quote via the backend /quote/swap endpoint as the user
+ // types. Phase 5 extended this to support any sellable token from the
+ // portfolio — native uses 'native' sentinel, ERC-20 passes the symbol.
   const { chain: connectedChain } = useAccount();
   const [quoteBuyUsd, setQuoteBuyUsd] = useState<number | null>(null);
   const [quoteMinUsd, setQuoteMinUsd] = useState<number | null>(null);
   const [quoteStatus, setQuoteStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
 
-  // Phase 5 sell-token selection (declared early so the quote effect can
-  // read the selected token for the API call).
-  //
-  // Session 26 — multi-chain sell: dropped the "connected chain only"
-  // filter. Users can now pick any non-scam, non-zero balance token from
-  // their portfolio regardless of current chain. If the picked token is
-  // on a different chain than the wallet, the execution flow calls
-  // switchChainAsync BEFORE fetching the firm quote.
+ // Phase 5 sell-token selection (declared early so the quote effect can
+ // read the selected token for the API call).
+ //
+ // Session 26 — multi-chain sell: dropped the "connected chain only"
+ // filter. Users can now pick any non-scam, non-zero balance token from
+ // their portfolio regardless of current chain. If the picked token is
+ // on a different chain than the wallet, the execution flow calls
+ // switchChainAsync BEFORE fetching the firm quote.
   const sellableTokens = useMemo<WalletToken[]>(() => {
     if (!portfolioTokens) return [];
     return portfolioTokens
@@ -2322,15 +2322,15 @@ function SwapWidgetPanel({
       setQuoteMinUsd(null);
       return;
     }
-    // Session 26 — multi-chain sell: quote uses the SELECTED TOKEN's
-    // chain, not the connected wallet's chain. Lets the user preview a
-    // swap before committing to the chain switch at execution time.
-    //
-    // S31 H1: pass the buy-side asset symbol (default USDC) so the backend
-    // can quote arbitrary destination tokens, not just the card-credit
-    // USDC pipeline. When the user picks a memecoin / bluechip / native
-    // destination, buyAmountUsd may be NaN; we fall back to displaying
-    // "—" until the FE price-feed integration lands.
+ // Session 26 — multi-chain sell: quote uses the SELECTED TOKEN's
+ // chain, not the connected wallet's chain. Lets the user preview a
+ // swap before committing to the chain switch at execution time.
+ //
+ // S31 H1: pass the buy-side asset symbol (default USDC) so the backend
+ // can quote arbitrary destination tokens, not just the card-credit
+ // USDC pipeline. When the user picks a memecoin / bluechip / native
+ // destination, buyAmountUsd may be NaN; we fall back to displaying
+ // "—" until the FE price-feed integration lands.
     const chainId = selectedSellToken.chainId;
     const sellTokenParam = isNativeSell ? "native" : selectedSellToken.symbol;
     const buyTokenParam = swapToAsset?.symbol || "USDC";
@@ -2357,9 +2357,9 @@ function SwapWidgetPanel({
             setQuoteMinUsd(null);
             return;
           }
-          // For non-USDC buys without a backend price hint, buyAmountUsd
-          // arrives as null/NaN; treat as quote-success with no USD value
-          // so the CTA stays enabled (the FE can still execute the swap).
+ // For non-USDC buys without a backend price hint, buyAmountUsd
+ // arrives as null/NaN; treat as quote-success with no USD value
+ // so the CTA stays enabled (the FE can still execute the swap).
           const buyUsd = typeof data.buyAmountUsd === "number" && Number.isFinite(data.buyAmountUsd)
             ? data.buyAmountUsd
             : null;
@@ -2417,19 +2417,19 @@ function SwapWidgetPanel({
     }
   }, [sellSymbol]);
 
-  // --- Session 25 Phase 4 + 5 — Firm swap execution with ERC-20 approval ---
-  // Handles two paths from the sell-token dropdown:
-  //   - Native token (ETH/MATIC): single tx via useSendTransaction
-  //   - Allowlisted ERC-20: check allowance → ERC20.approve if short →
-  //     wait → fetch firm quote → swap tx
+ // --- Session 25 Phase 4 + 5 — Firm swap execution with ERC-20 approval ---
+ // Handles two paths from the sell-token dropdown:
+ // - Native token (ETH/MATIC): single tx via useSendTransaction
+ // - Allowlisted ERC-20: check allowance → ERC20.approve if short →
+ // wait → fetch firm quote → swap tx
   const { address: takerAddress } = useAccount();
   const { data: nativeBalance } = useBalance({ address: takerAddress });
-  // Session 26 — multi-chain sell support: wallet-initiated switch before
-  // firm quote + tx signing when picked token lives on a different chain.
+ // Session 26 — multi-chain sell support: wallet-initiated switch before
+ // firm quote + tx signing when picked token lives on a different chain.
   const { switchChainAsync } = useSwitchChain();
 
-  // Reserve native gas buffer only when selling native. ERC-20 sells use
-  // native for gas but can spend 100% of the token.
+ // Reserve native gas buffer only when selling native. ERC-20 sells use
+ // native for gas but can spend 100% of the token.
   const GAS_BUFFER_NATIVE = 0.0005;
   const sellAmountNum = parsePositiveDecimalInput(sellAmount);
   const maxSpendable = isNativeSell
@@ -2450,15 +2450,15 @@ function SwapWidgetPanel({
   const [swapError, setSwapError] = useState<string | null>(null);
   const [isFetchingFirm, setIsFetchingFirm] = useState(false);
 
-  // Phase 5 polish — dispatch activity-bump when a swap confirms so the
-  // dashboard re-fetches portfolio + activity after ~5s.
+ // Phase 5 polish — dispatch activity-bump when a swap confirms so the
+ // dashboard re-fetches portfolio + activity after ~5s.
   useEffect(() => {
     if (isSwapConfirmed) {
       window.dispatchEvent(new CustomEvent("wallet-activity-bump"));
     }
   }, [isSwapConfirmed]);
 
-  // Phase 5 — ERC-20 approval state
+ // Phase 5 — ERC-20 approval state
   const { writeContractAsync: writeApproval } = useWriteContract();
   const [approvalHash, setApprovalHash] = useState<`0x${string}` | undefined>(undefined);
   const [isApproving, setIsApproving] = useState(false);
@@ -2512,8 +2512,8 @@ function SwapWidgetPanel({
       amount,
       taker,
     });
-    // S31 H1 — multi-token execution. When buyToken is omitted backend
-    // defaults to USDC (card-credit pipeline unchanged).
+ // S31 H1 — multi-token execution. When buyToken is omitted backend
+ // defaults to USDC (card-credit pipeline unchanged).
     if (buyToken && buyToken.toUpperCase() !== "USDC") params.set("buyToken", buyToken);
     const url = `/api/quote/swap-firm?${params.toString()}`;
     const res = await fetch(url, { cache: "no-store" });
@@ -2529,11 +2529,11 @@ function SwapWidgetPanel({
     setSwapError(null);
     setIsFetchingFirm(true);
     try {
-      // Session 26 — multi-chain sell: if the selected token's chain
-      // differs from the wallet's connected chain, request the wallet
-      // to switch first. Must happen BEFORE fetching the firm quote so
-      // taker + chainId match up, and BEFORE submitting the tx so the
-      // wallet signs on the right network.
+ // Session 26 — multi-chain sell: if the selected token's chain
+ // differs from the wallet's connected chain, request the wallet
+ // to switch first. Must happen BEFORE fetching the firm quote so
+ // taker + chainId match up, and BEFORE submitting the tx so the
+ // wallet signs on the right network.
       const chainId = selectedSellToken.chainId;
       if (connectedChain.id !== chainId) {
         try {
@@ -2549,15 +2549,15 @@ function SwapWidgetPanel({
         }
       }
       const sellTokenParam = isNativeSell ? "native" : selectedSellToken.symbol;
-      // S31 H1 — pass through the user's selected buy-side asset so the
-      // backend produces an executable quote for any allowlisted target,
-      // not just USDC. Defaults to USDC when no asset is selected.
+ // S31 H1 — pass through the user's selected buy-side asset so the
+ // backend produces an executable quote for any allowlisted target,
+ // not just USDC. Defaults to USDC when no asset is selected.
       const buyTokenParam = swapToAsset?.symbol || "USDC";
       const firm = await fetchFirmQuote(chainId, sellTokenParam, sellAmount, takerAddress, buyTokenParam);
 
-      // Phase 5: ERC-20 path needs an allowance check + approve tx before
-      // submitting the swap. AllowanceHolder is the spender (it's at
-      // firm.allowanceTarget or the quote's `to` address for ERC-20 sells).
+ // Phase 5: ERC-20 path needs an allowance check + approve tx before
+ // submitting the swap. AllowanceHolder is the spender (it's at
+ // firm.allowanceTarget or the quote's `to` address for ERC-20 sells).
       if (!firm.sellIsNative) {
         const spender = firm.allowanceTarget ?? firm.to;
         const sellRaw = parseUnits(sellAmount, firm.sellDecimals);
@@ -2573,10 +2573,10 @@ function SwapWidgetPanel({
             chainId,
           });
           setApprovalHash(hash as `0x${string}`);
-          // Wait for approval to confirm (via useWaitForTransactionReceipt) —
-          // we then re-fetch the firm quote since gas prices + 0x routes
-          // may have moved, and submit the swap in a follow-up effect.
-          // See: "approval confirmation effect" below.
+ // Wait for approval to confirm (via useWaitForTransactionReceipt) —
+ // we then re-fetch the firm quote since gas prices + 0x routes
+ // may have moved, and submit the swap in a follow-up effect.
+ // See: "approval confirmation effect" below.
           setPendingSwapContext({ chainId, sellTokenParam, sellAmount, takerAddress });
         } catch (err) {
           setIsApproving(false);
@@ -2585,7 +2585,7 @@ function SwapWidgetPanel({
         return;
       }
 
-      // Native path — single tx, no approval needed
+ // Native path — single tx, no approval needed
       sendSwapTx({
         to: firm.to,
         data: firm.data,
@@ -2600,9 +2600,9 @@ function SwapWidgetPanel({
     }
   };
 
-  // --- Approval confirmation → auto-submit swap ---
-  // When an ERC-20 approval lands on-chain, we re-fetch a fresh firm quote
-  // (market may have moved while approval was mining) and submit the swap.
+ // --- Approval confirmation → auto-submit swap ---
+ // When an ERC-20 approval lands on-chain, we re-fetch a fresh firm quote
+ // (market may have moved while approval was mining) and submit the swap.
   const [pendingSwapContext, setPendingSwapContext] = useState<
     { chainId: number; sellTokenParam: string; sellAmount: string; takerAddress: string } | null
   >(null);
@@ -2629,9 +2629,9 @@ function SwapWidgetPanel({
     })();
   }, [isApprovalConfirmed, pendingSwapContext, sendSwapTx]);
 
-  // Button disabled when: no wallet, no amount, no live quote yet, a tx is
-  // in flight, approval in flight, or the user is trying to spend more
-  // than they have.
+ // Button disabled when: no wallet, no amount, no live quote yet, a tx is
+ // in flight, approval in flight, or the user is trying to spend more
+ // than they have.
   const swapPanelDemoMode = shouldUseDevPopulatedData();
 
   useEffect(() => {
@@ -3146,8 +3146,8 @@ function SwapWidgetPanel({
  * SIDE BY SIDE, not sequentially. This component renders both CTAs
  * behind feature flags:
  *
- *   BUY_1_ENABLED  — gates the card-balance path (blocked on Issuer card-debit API)
- *   BUY_2_ENABLED  — gates the bank-direct path (blocked on Plaid + Dwolla)
+ * BUY_1_ENABLED — gates the card-balance path (blocked on Issuer card-debit API)
+ * BUY_2_ENABLED — gates the bank-direct path (blocked on Plaid + Dwolla)
  *
  * When both flags are false (today), we show the dual layout with
  * disabled CTAs + "Coming soon — <reason>" hints so the UX intent is
@@ -3201,12 +3201,12 @@ function BuyPanel({
   chainId?: number;
   onConnectWallet?: () => void;
 }) {
-  // Feature flags retained for the post-pitch ramp launch, but the
-  // "Coming soon · Phase 8a/8b" cards are hidden until the underlying
-  // Issuer card-debit + Plaid/Dwolla flows ship. Showing them on the demo
-  // confused investors — they looked like dead CTAs. The third-party
-  // onramp list below (Moonpay live, Robinhood + Coinbase queued) is
-  // the only Buy surface investors see today.
+ // Feature flags retained for the post-pitch ramp launch, but the
+ // "Coming soon · Phase 8a/8b" cards are hidden until the underlying
+ // Issuer card-debit + Plaid/Dwolla flows ship. Showing them on the demo
+ // confused investors — they looked like dead CTAs. The third-party
+ // onramp list below (Moonpay live, Robinhood + Coinbase queued) is
+ // the only Buy surface investors see today.
   const buy1Enabled = process.env.NEXT_PUBLIC_BUY_1_ENABLED === "true";
   const buy2Enabled = process.env.NEXT_PUBLIC_BUY_2_ENABLED === "true";
 
@@ -3260,7 +3260,7 @@ function BuyPanel({
       {/* Third-party onramps — Moonpay live, Robinhood + Coinbase queued.
           MoonPay is live (opens hosted URL). Robinhood + Coinbase are visual-only
           placeholders until we wire their respective onramp flows in the
-          batch wiring phase. Richard's UX from the screenshot shows all three
+          batch wiring phase. The target UX shows all three
           as equal-weight options — we follow that, but label coming-soon ones
           distinctly to avoid false promises. */}
       <div className="rounded-[var(--radius-lg)] bg-black/20 p-4">
@@ -3372,19 +3372,19 @@ function BuyPanel({
  * SellPanel — the in-house Sell flow.
  *
  * Session 25 Phase 7a (per "In-House Buy Sell Ramp Design.md"):
- *   Our existing crypto→card flow (Reload Card) IS a sell — user gives us
- *   crypto, gets spendable USD balance. Exposing it on the /my-wallet
- *   Sell tab as the PRIMARY action lets us drop the Moonpay Sell
- *   dependency entirely for this path. Moonpay stays as a fallback for
- *   users who want actual fiat-to-bank settlement (Sell 2 / Sell 3
- *   deferred per design doc).
+ * Our existing crypto→card flow (Reload Card) IS a sell — user gives us
+ * crypto, gets spendable USD balance. Exposing it on the /my-wallet
+ * Sell tab as the PRIMARY action lets us drop the Moonpay Sell
+ * dependency entirely for this path. Moonpay stays as a fallback for
+ * users who want actual fiat-to-bank settlement (Sell 2 / Sell 3
+ * deferred per design doc).
  */
 function SellPanel({ walletAddress, chainId }: { walletAddress?: string; chainId?: number }) {
   const [reloadOpen, setReloadOpen] = useState(false);
   const Reload = useMemo(() => {
-    // Dynamic so the Swap panel doesn't pay the import cost unless the
-    // user actually lands on the Sell tab. Also lets the Reload modal
-    // defer loading heavy wagmi/ethers code paths.
+ // Dynamic so the Swap panel doesn't pay the import cost unless the
+ // user actually lands on the Sell tab. Also lets the Reload modal
+ // defer loading heavy wagmi/ethers code paths.
     return require("@/features/dashboard/my-card-v2/ReloadModal").default as React.ComponentType<{
       open: boolean;
       onClose: () => void;
@@ -3472,7 +3472,7 @@ function BuySellPanel({
   const info = chainId ? CHAIN_TO_CURRENCY[chainId] : null;
   const currency = info ? (mode === "buy" ? info.buy : info.sell) : "eth";
   const base = mode === "buy" ? "https://buy.moonpay.com" : "https://sell.moonpay.com";
-  // walletAddress pre-fills the destination on buy / source on sell
+ // walletAddress pre-fills the destination on buy / source on sell
   const url = walletAddress
     ? `${base}/?walletAddress=${encodeURIComponent(walletAddress)}&defaultCurrencyCode=${currency}`
     : base;
@@ -3566,9 +3566,9 @@ function LimitOrderPanel({
   const [submitted, setSubmitted] = useState(false);
   const [pendingOrders, setPendingOrders] = useState<LimitOrderRecord[]>([]);
 
-  // Custom token dropdown — replaces the ugly native <select>. Shows the
-  // selected symbol + chevron, opens a styled popover on click, closes on
-  // outside-click or Escape.
+ // Custom token dropdown — replaces the ugly native <select>. Shows the
+ // selected symbol + chevron, opens a styled popover on click, closes on
+ // outside-click or Escape.
   const [sellPickerOpen, setSellPickerOpen] = useState(false);
   const sellPickerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -3589,27 +3589,27 @@ function LimitOrderPanel({
     };
   }, [sellPickerOpen]);
 
-  // Default sell to first sellable token on mount
+ // Default sell to first sellable token on mount
   useEffect(() => {
     if (sellableTokens.length > 0 && sellSymbol === "ETH") {
       setSellSymbol(sellableTokens[0].symbol);
     }
   }, [sellableTokens, sellSymbol]);
 
-  // Current market price (USDC per 1 sellSymbol) — fetched from the
-  // /quote/best aggregator with amount=1. Powers the "Current:
-  // $2,318.44" hint under the target input + a "Use market" button
-  // that pre-fills the target. Before this fix (S30 overtime), users
-  // had to know the current market price themselves before setting a
-  // limit order — the target input was a raw field with no context.
+ // Current market price (USDC per 1 sellSymbol) — fetched from the
+ // /quote/best aggregator with amount=1. Powers the "Current:
+ // $2,318.44" hint under the target input + a "Use market" button
+ // that pre-fills the target. Before this fix (S30 overtime), users
+ // had to know the current market price themselves before setting a
+ // limit order — the target input was a raw field with no context.
   const [marketPrice, setMarketPrice] = useState<number | null>(null);
   const [marketPriceLoading, setMarketPriceLoading] = useState(false);
   useEffect(() => {
     if (!chainId || !sellSymbol) { setMarketPrice(null); return; }
     const ctrl = new AbortController();
     setMarketPriceLoading(true);
-    // EVM natives pass as "native" sentinel; Solana symbols + ERC-20
-    // symbols go as-is. Matches the same routing used by useLiveSwapQuote.
+ // EVM natives pass as "native" sentinel; Solana symbols + ERC-20
+ // symbols go as-is. Matches the same routing used by useLiveSwapQuote.
     const isEvmNative =
       ["ETH", "MATIC", "BNB", "AVAX", "S", "HYPE"].includes(sellSymbol) && chainId !== -1;
     const sellTokenParam = isEvmNative ? "native" : sellSymbol;
@@ -3631,7 +3631,7 @@ function LimitOrderPanel({
     return () => ctrl.abort();
   }, [chainId, sellSymbol]);
 
-  // Load + save pending orders in localStorage, scoped per wallet
+ // Load + save pending orders in localStorage, scoped per wallet
   const storageKey = walletAddress ? `nuro:limit-orders:${walletAddress.toLowerCase()}` : null;
   useEffect(() => {
     if (!storageKey) return;
@@ -3639,7 +3639,7 @@ function LimitOrderPanel({
       const raw = localStorage.getItem(storageKey);
       if (raw) setPendingOrders(JSON.parse(raw) as LimitOrderRecord[]);
     } catch {
-      /* ignore */
+ /* ignore */
     }
   }, [storageKey]);
 
@@ -3649,7 +3649,7 @@ function LimitOrderPanel({
       try {
         localStorage.setItem(storageKey, JSON.stringify(orders));
       } catch {
-        /* ignore quota */
+ /* ignore quota */
       }
     }
   };
@@ -3678,9 +3678,9 @@ function LimitOrderPanel({
     persistOrders(pendingOrders.filter((o) => o.id !== id));
   };
 
-  // Resolve the current token (for balance check). sellableTokens is sorted
-  // USD-desc, so the first symbol-match is the one with most balance if the
-  // user holds the same asset on multiple chains.
+ // Resolve the current token (for balance check). sellableTokens is sorted
+ // USD-desc, so the first symbol-match is the one with most balance if the
+ // user holds the same asset on multiple chains.
   const activeToken = sellableTokens.find((t) => t.symbol === sellSymbol) ?? null;
   const activeBalanceNum = activeToken ? Number(activeToken.balance) : 0;
   const sellAmountNum = Number(sellAmount) || 0;
@@ -3940,7 +3940,7 @@ function formatActivityAmount(amount: number): string {
   if (abs >= 0.01) return amount.toFixed(4);
   if (abs >= 0.0001) return amount.toFixed(6);
   if (abs >= 0.00000001) return amount.toFixed(8);
-  // Genuinely tiny — avoid useless precision noise
+ // Genuinely tiny — avoid useless precision noise
   return amount > 0 ? "<0.00000001" : ">-0.00000001";
 }
 
@@ -3959,8 +3959,8 @@ function activityToRows(
         : `${sign}${t.asset}`;
     return {
       key: `act-${t.txHash}-${i}`,
-      // Phase 6 polish — drop the "· chainName" suffix; chain now rendered
-      // as a branded icon leading the row (matches Transactions page UX).
+ // Phase 6 polish — drop the "· chainName" suffix; chain now rendered
+ // as a branded icon leading the row (matches Transactions page UX).
       title: `${dirLabel} ${t.asset}`,
       meta: formatActivityMeta(t.timestamp),
       txid: t.txHash,
@@ -3992,17 +3992,17 @@ function transferLooksLikeSpam(
   whitelist?: TokenWhitelist
 ): boolean {
   const asset = t.asset ?? "";
-  // Session 26 — whitelist override wins over every other heuristic.
-  // If the asset matches an allowlist symbol, it's legit. Period.
+ // Session 26 — whitelist override wins over every other heuristic.
+ // If the asset matches an allowlist symbol, it's legit. Period.
   if (whitelist && asset && isWhitelistedToken(whitelist, { symbol: asset })) {
     return false;
   }
   if (asset.length > 24) return true; // obvious phishing name stuffing
   if (ACTIVITY_SPAM_REGEXES.some((r) => r.test(asset))) return true;
-  // Cross-reference: if the asset symbol matches a known-scam token in the
-  // user's portfolio (zero USD price, non-native), the transfer is spam
-  // regardless of whether the NAME itself passes the regex. Catches clean
-  // short-name airdrops (OCT / ASTEROID / MOGU pattern).
+ // Cross-reference: if the asset symbol matches a known-scam token in the
+ // user's portfolio (zero USD price, non-native), the transfer is spam
+ // regardless of whether the NAME itself passes the regex. Catches clean
+ // short-name airdrops (OCT / ASTEROID / MOGU pattern).
   if (scamSymbols && scamSymbols.has(asset.toLowerCase())) return true;
   return false;
 }
@@ -4017,22 +4017,22 @@ function RecentActivityPanel(props: {
   const activityShowSkeleton = props.showSkeleton === true;
   const MAX_VISIBLE = 5;
   const [showSpam, setShowSpam] = useState(false);
-  // Session 26 — positive allowlist override
+ // Session 26 — positive allowlist override
   const whitelist = useTokenWhitelist();
 
-  // Build a set of "known scam" asset symbols from the portfolio —
-  // tokens that are zero-priced or hit our looksLikeScam heuristic.
-  // This catches clean short-name scams (OCT / ASTEROID / MOGU pattern)
-  // that the regex heuristic alone would miss.
-  //
-  // Whitelist is passed to looksLikeScam so legit allowlisted tokens
-  // (LINK / UNI / SHIB / PEPE / etc.) never land in the scam set.
+ // Build a set of "known scam" asset symbols from the portfolio —
+ // tokens that are zero-priced or hit our looksLikeScam heuristic.
+ // This catches clean short-name scams (OCT / ASTEROID / MOGU pattern)
+ // that the regex heuristic alone would miss.
+ //
+ // Whitelist is passed to looksLikeScam so legit allowlisted tokens
+ // (LINK / UNI / SHIB / PEPE / etc.) never land in the scam set.
   const scamSymbols = useMemo<Set<string>>(() => {
     const out = new Set<string>();
     if (!portfolioTokens) return out;
     for (const t of portfolioTokens) {
       if (t.isNative) continue;
-      // Don't classify whitelisted tokens as scam no matter the price
+ // Don't classify whitelisted tokens as scam no matter the price
       if (isWhitelistedToken(whitelist, { chainId: t.chainId, contract: t.contract, symbol: t.symbol })) continue;
       if (t.usdPrice === 0 || looksLikeScam(t, whitelist)) {
         out.add(t.symbol.toLowerCase());
@@ -4041,7 +4041,7 @@ function RecentActivityPanel(props: {
     return out;
   }, [portfolioTokens, whitelist]);
 
-  // Partition transfers into {legit, spam} so we can count them both
+ // Partition transfers into {legit, spam} so we can count them both
   const partitioned = useMemo(() => {
     if (!activity) return { legit: [] as WalletActivityEntry[], spam: [] as WalletActivityEntry[] };
     const legit: WalletActivityEntry[] = [];
@@ -4061,9 +4061,9 @@ function RecentActivityPanel(props: {
     () => (effectiveTransfers.length > 0 ? activityToRows(effectiveTransfers, walletAddress) : null),
     [effectiveTransfers, walletAddress]
   );
-  // Empty-state decision: if `activity` prop was provided (wallet connected)
-  // but the array is empty, show a real empty state rather than bouncing back
-  // to the mock rows.
+ // Empty-state decision: if `activity` prop was provided (wallet connected)
+ // but the array is empty, show a real empty state rather than bouncing back
+ // to the mock rows.
   const walletIsConnectedWithNoActivity = activity != null && effectiveTransfers.length === 0;
   const rowSource =
     liveRows ??
@@ -4216,18 +4216,18 @@ function RecentActivityPanel(props: {
  * card grows to the row-1 track height — only `gap-4` (16px) between swap and Recent activity, no dead band.
  */
 export type ConnectedWalletDashboardProps = {
-  /** Optional `0x…` for the pill; falls back to demo when omitted. */
+ /** Optional `0x…` for the pill; falls back to demo when omitted. */
   walletAddress?: string;
-  /**
-   * When provided, top asset cards are the highest-`balanceUsdNumber` holdings (up to 3).
-   * Omit to use demo holdings (also supports 1–N assets: only that many cards render).
-   */
+ /**
+ * When provided, top asset cards are the highest-`balanceUsdNumber` holdings (up to 3).
+ * Omit to use demo holdings (also supports 1–N assets: only that many cards render).
+ */
   walletHoldings?: WalletHolding[];
-  /** Swap card primary CTA: `"swap"` when linked / mock-connected; `"connect"` when the user must connect a wallet first. */
+ /** Swap card primary CTA: `"swap"` when linked / mock-connected; `"connect"` when the user must connect a wallet first. */
   swapCtaMode?: "swap" | "connect";
-  /** Invoked when `swapCtaMode` is `"connect"` and the user taps the blue button. */
+ /** Invoked when `swapCtaMode` is `"connect"` and the user taps the blue button. */
   onSwapPanelConnectWallet?: () => void;
-  /** Send flow toolbar pill (5.4.26). */
+ /** Send flow toolbar pill (5.4.26). */
   onSendTransactionToolbarChange?: (event: SendTransactionToolbarEvent) => void;
 };
 
@@ -4243,15 +4243,15 @@ export function ConnectedWalletDashboard({
   const holdingsSource = walletHoldings ?? DEMO_WALLET_HOLDINGS;
   const topAssetCards = useMemo(() => pickTopAssetCards(holdingsSource, 3), [holdingsSource]);
 
-  // --- Session 25 Phase 2 + 3 wiring ---
-  // Portfolio (balances + prices) + activity (recent transfers) — both via
-  // the backend /wallet-portfolio + /wallet-activity Alchemy proxies.
-  // Falls back to mock values when status is idle/error so the UI never
-  // shows a blank page.
+ // --- Session 25 Phase 2 + 3 wiring ---
+ // Portfolio (balances + prices) + activity (recent transfers) — both via
+ // the backend /wallet-portfolio + /wallet-activity Alchemy proxies.
+ // Falls back to mock values when status is idle/error so the UI never
+ // shows a blank page.
   const [fetchRefreshKey, setFetchRefreshKey] = useState(0);
   const [userRefreshKey, setUserRefreshKey] = useState(0);
   const [isUserRefreshing, setIsUserRefreshing] = useState(false);
-  /** Tracks user reload until hooks enter loading, then settle (avoids 1-frame clear while SWR still shows success). */
+ /** Tracks user reload until hooks enter loading, then settle (avoids 1-frame clear while SWR still shows success). */
   const userRefreshGuard = useRef({ active: false, sawLoading: false });
 
   const portfolio = useWalletPortfolio(fetchRefreshKey, resolvedAddress, userRefreshKey);
@@ -4313,7 +4313,7 @@ export function ConnectedWalletDashboard({
       return;
     }
 
-    // Hooks never reached loading (idle address / instant cache) — still show skeleton briefly.
+ // Hooks never reached loading (idle address / instant cache) — still show skeleton briefly.
     const t = window.setTimeout(() => {
       if (!userRefreshGuard.current.active) return;
       userRefreshGuard.current = { active: false, sawLoading: false };
@@ -4348,12 +4348,12 @@ export function ConnectedWalletDashboard({
 
   const handleRefreshPortfolio = requestUserRefresh;
 
-  // Phase 5 polish — re-fire the refresh key as soon as a local swap/send
-  // tx confirms, so the user sees their own action land in Recent Activity
-  // without waiting for the 60s poll. We piggyback on the events
-  // bubbled via a custom DOM event (wallet-activity-bump) that the modals +
-  // swap panel dispatch when their useWaitForTransactionReceipt flips to
-  // isSuccess. 5s delay lets the indexer catch up before we re-query.
+ // Phase 5 polish — re-fire the refresh key as soon as a local swap/send
+ // tx confirms, so the user sees their own action land in Recent Activity
+ // without waiting for the 60s poll. We piggyback on the events
+ // bubbled via a custom DOM event (wallet-activity-bump) that the modals +
+ // swap panel dispatch when their useWaitForTransactionReceipt flips to
+ // isSuccess. 5s delay lets the indexer catch up before we re-query.
   useEffect(() => {
     const onBump = () => {
       window.setTimeout(() => bumpFetchOnly(), 5_000);
@@ -4362,10 +4362,10 @@ export function ConnectedWalletDashboard({
     return () => window.removeEventListener("wallet-activity-bump", onBump);
   }, [bumpFetchOnly]);
 
-  // Phase 5 polish — live-refresh every 60s while the page is visible.
-  // Pauses when the tab is hidden (document.hidden) to conserve Alchemy CU
-  // and CoinGecko rate budget. Also re-fires immediately on becoming
-  // visible again so data is fresh when the user returns.
+ // Phase 5 polish — live-refresh every 60s while the page is visible.
+ // Pauses when the tab is hidden (document.hidden) to conserve Alchemy CU
+ // and CoinGecko rate budget. Also re-fires immediately on becoming
+ // visible again so data is fresh when the user returns.
   useEffect(() => {
     let intervalId: number | null = null;
     const kick = () => bumpFetchOnly();

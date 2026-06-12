@@ -35,7 +35,7 @@ import {
 interface UseTableColumnsProps {
   onTransactionSelect?: (transaction: Transaction) => void;
   variant?: "default" | "modal";
-  /** md2 slot: smaller status label, no colored dot */
+ /** md2 slot: smaller status label, no colored dot */
   statusCompact?: boolean;
 }
 

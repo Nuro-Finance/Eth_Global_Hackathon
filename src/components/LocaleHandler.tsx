@@ -12,7 +12,7 @@ interface LocaleHandlerProps {
  */
 export default function LocaleHandler({ locale }: LocaleHandlerProps) {
   useEffect(() => {
-    // Set language and direction attributes
+ // Set language and direction attributes
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
   }, [locale]);

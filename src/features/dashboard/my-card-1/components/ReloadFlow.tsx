@@ -226,7 +226,7 @@ const SendFunds = ({
   selectedChain: string
   amount: string
   userDepositAddress?: string
-  /** True after /api/deposit-addresses fetch settles (so we can show empty vs loading). */
+ /** True after /api/deposit-addresses fetch settles (so we can show empty vs loading). */
   depositAddressesReady: boolean
 }) => {
   const [copied, setCopied] = useState(false);
@@ -435,9 +435,9 @@ export const reloadFlowHeroStyles = `
 
 function tokenAccentForSelected(selectedToken: string) {
   if (selectedToken === "USDC") return { glow: "#2775CA", ring: "rgba(39, 117, 202, 0.65)" };
-  /* Tether logo fill #24A17B — rings/glow match USDT green */
+ /* Tether logo fill #24A17B — rings/glow match USDT green */
   if (selectedToken === TETHER_TOKEN) return { glow: "#24A17B", ring: "rgba(36, 161, 123, 0.82)" };
-  /* Dai logo fill #F5AC37 — warm gold rings */
+ /* Dai logo fill #F5AC37 — warm gold rings */
   if (selectedToken === DAI_TOKEN) return { glow: "#F5AC37", ring: "rgba(245, 172, 55, 0.88)" };
   return { glow: "#52525b", ring: "rgba(161, 161, 170, 0.5)" };
 }
@@ -667,12 +667,12 @@ export interface ReloadFlowProps {
   onNext?: () => void;
   onBack: () => void;
   onClose: () => void;
-  /** `modal`: shell provides title + close (official dashboard modal); no duplicate header on step 1. */
+ /** `modal`: shell provides title + close (official dashboard modal); no duplicate header on step 1. */
   variant?: "default" | "modal";
   onStepChange?: (step: number) => void;
-  /** When true with `variant="modal"`, progress dots are omitted (shell renders its own). */
+ /** When true with `variant="modal"`, progress dots are omitted (shell renders its own). */
   hideProgressDots?: boolean;
-  /** Shell pagination row (modal). Picker `bottom` is set from layout so the sheet ends at this strip. */
+ /** Shell pagination row (modal). Picker `bottom` is set from layout so the sheet ends at this strip. */
   paginationStripRef?: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -716,7 +716,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
   const [selectedChain, setSelectedChain] = useState("Base");
   const [amount, setAmount] = useState("");
   const [isError, setIsError] = useState(false);
-  /** Edge fades apply only after user scrolls (`scrollTop > 0`); avoids dimming first row at rest. */
+ /** Edge fades apply only after user scrolls (`scrollTop > 0`); avoids dimming first row at rest. */
   const [chainScrollEdgeMask, setChainScrollEdgeMask] = useState({ active: false, top: false, bottom: false });
   const [chainSearch, setChainSearch] = useState("");
   const reloadFlowRootRef = useRef<HTMLDivElement>(null);
@@ -724,14 +724,14 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
   const pickerScrollBodyRef = useRef<HTMLDivElement>(null);
   const pickerPanelRef = useRef<HTMLDivElement>(null);
   const pickerTriggersRef = useRef<HTMLDivElement>(null);
-  /** `+1` forward (next), `-1` back — modal step transitions read this in variant callbacks. */
+ /** `+1` forward (next), `-1` back — modal step transitions read this in variant callbacks. */
   const stepSlideDirRef = useRef(1);
-  /** Step 3 entered at this time; used to match new `deposit` rows from `/api/card-transactions`. */
+ /** Step 3 entered at this time; used to match new `deposit` rows from `/api/card-transactions`. */
   const reloadDepositNotifyBaselineMsRef = useRef<number | null>(null);
   const reloadDepositNotifySentRef = useRef(false);
-  /** Pixels from ReloadFlow root top to Amount row top; drives token/chain overlay `top` (replaces fixed 212). */
+ /** Pixels from ReloadFlow root top to Amount row top; drives token/chain overlay `top` (replaces fixed 212). */
   const [pickerOverlayTopPx, setPickerOverlayTopPx] = useState(212);
-  /** Modal: distance from flow root bottom to shell pagination strip bottom (measured). */
+ /** Modal: distance from flow root bottom to shell pagination strip bottom (measured). */
   const [modalPickerBottomExtendPx, setModalPickerBottomExtendPx] = useState(0);
 
   const syncPickerOverlayTop = useCallback(() => {
@@ -833,7 +833,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
     return () => ro.disconnect();
   }, [pickerView, chainSearch, updateChainScrollEdgeMask]);
 
-  // Fetch real deposit address from API
+ // Fetch real deposit address from API
   useEffect(() => {
     const token = (session as any)?.accessToken;
     if (!token) {
@@ -856,7 +856,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
       .finally(() => setDepositAddressesReady(true));
   }, [session]);
 
-  // After the user is on reload verification (step 3), notify once the ledger shows a new deposit (not on "I've sent" alone).
+ // After the user is on reload verification (step 3), notify once the ledger shows a new deposit (not on "I've sent" alone).
   useEffect(() => {
     if (step !== 3 || isError) {
       if (step !== 3) {
@@ -901,7 +901,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
           }
         }
       } catch {
-        /* ignore */
+ /* ignore */
       }
     };
     void tick();
@@ -912,7 +912,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
     };
   }, [step, isError, session]);
 
-  // Chain icons from public CDNs
+ // Chain icons from public CDNs
   const chainIcon = (slug: string) => `https://icons.llamao.fi/icons/chains/rsz_${slug}.jpg`;
   const networks = React.useMemo(() => [
     { id: "chain-base", name: "Base", logo: "", icon: CHAIN_CIRCLE_MARK_SRC },
@@ -964,7 +964,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
 
   const isPanePicker = variant === "default";
   const isHomeReloadModalChainPicker = variant === "modal" && hideProgressDots;
-  /** My Card sidebar widget + home reload modal — not legacy full-grid modal pickers. */
+ /** My Card sidebar widget + home reload modal — not legacy full-grid modal pickers. */
   const isSplitChainPicker = isHomeReloadModalChainPicker || (isPanePicker && isChainOpen);
   const splitChainPickerGap = isPanePicker && !isHomeReloadModalChainPicker ? "gap-3" : "gap-[16px]";
   const splitChainTileSize: "pane" | "homeModal" = isPanePicker ? "pane" : "homeModal";
@@ -1116,7 +1116,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
   const stepHeading =
     step === 4 ? "Success" : step === 3 ? (isError ? "Failed" : "Progress") : "Reload Card";
 
-  /** Non-modal: horizontal slide. Modal: horizontal slide with direction from `stepSlideDirRef`. */
+ /** Non-modal: horizontal slide. Modal: horizontal slide with direction from `stepSlideDirRef`. */
   const stepPresenceMotion = useMemo(
     () => ({
       initial: { opacity: 0, x: 20 } as const,
@@ -1140,8 +1140,8 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
       },
       exit: () => ({
         opacity: 0,
-        // Fade in place only: horizontal exit slide + box-shadow QR halo under a parent
-        // `overflow-hidden` (modal shell) leaves a clipped strip / “QR on blank frame” for one frame.
+ // Fade in place only: horizontal exit slide + box-shadow QR halo under a parent
+ // `overflow-hidden` (modal shell) leaves a clipped strip / “QR on blank frame” for one frame.
         x: 0,
         transition: { duration: 0.24, ease: [0.33, 1, 0.68, 1] as const },
       }),

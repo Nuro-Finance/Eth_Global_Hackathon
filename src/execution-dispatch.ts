@@ -8,19 +8,18 @@
  * for real or leaves the intent in pending state with a clear reason.
  *
  * Architecture:
- *   Intent recorded (DB) → Execution Dispatch picks up → On-chain tx → Status updated
+ * Intent recorded (DB) → Execution Dispatch picks up → On-chain tx → Status updated
  *
- * Three sweep types:
- *   1. Card Transactions:  pending deposits → verify Issuer received bridged USDC → mark completed
- *   2. Market Positions:   pending bets → vault→escrow USDC transfer on Base → mark executed
- *   3. Market Payouts:     won positions → escrow→vault USDC transfer on Base → mark paid
+ * Sweep types (public build):
+ * 1. Card transactions — pending deposits → verify issuer credit → complete
+ * 2. Card settlements — vault → issuer
+ * 3. Transfers + scheduled intents + issuer sync
  *
- * All errors are logged to execution_log table for the admin console.
+ * Errors are logged to execution_log.
  *
  * Golden Rule: Card balance comes from Issuer ONLY. We never write to cards.balance.
  */
 
-import axios from 'axios'
 import { Pool } from 'pg'
 import { ethers } from 'ethers'
 import { enforceTxCap } from './helm'
@@ -29,19 +28,6 @@ import { syncIssuerBalance, getIssuerTransactions, getUserBaseDepositAddress } f
 import { syncIssuerTransactions } from './issuer-sync'
 import { acquireChainLock, releaseChainLock, getFreshNonce, recordNonceUsed, createFreshWallet } from './nonce-manager'
 import { syncCardBalanceFromIssuer } from './card-balance-sync'
-import { getAgentPrivateKey, getAgentWalletAddress, getAgentBalance } from './polymarket'
-import { runAlphaBotCycle } from './alpha-bot'
-import { cctpBurnAndMint } from './bridge'
-import {
-  calculatePnL,
-  calculateReservedForOpenBets,
-  calculateFreeBalance,
-  computeExpectedAgentBalance,
-  shouldAlertDrift,
-  shouldSweepProfits,
-  shouldEnqueueCardSettlement,
-} from './agent-helpers'
-
 // Sprint B: card settlement tunables
 const MIN_CARD_SETTLEMENT_USD = 1.0
 const MAX_SETTLEMENT_ATTEMPTS = 10
@@ -83,9 +69,6 @@ function deriveVaultWallet(userId: string): ethers.utils.HDNode {
   return deriveWallet('vault_' + userId)
 }
 
-function deriveEscrowWallet(marketId: string): ethers.utils.HDNode {
-  return deriveWallet('market_' + marketId)
-}
 
 // ─── EXECUTION LOG ───────────────────────────────────────────────────────────
 
@@ -229,11 +212,11 @@ async function sweepPendingCardTransactions(db: Pool): Promise<number> {
       }
 
       try {
-        // Check if Issuer has received the deposit by querying their transactions API
+ // Check if Issuer has received the deposit by querying their transactions API
         const issuerTxns = await getIssuerTransactions(issuerUserId)
         const depositAmount = Math.abs(parseFloat(tx.amount))
 
-        // Look for a matching Issuer transaction within a reasonable time window (30 min)
+ // Look for a matching Issuer transaction within a reasonable time window (30 min)
         const txCreatedAt = new Date(tx.created_at).getTime()
         const matchingIssuerTx = issuerTxns.find((ot: any) => {
           const otAmount = Math.abs(parseFloat(ot.amount || ot.value || '0')) / 100 // Issuer stores in cents
@@ -243,7 +226,7 @@ async function sweepPendingCardTransactions(db: Pool): Promise<number> {
         })
 
         if (matchingIssuerTx) {
-          // Issuer confirmed the deposit — mark as completed
+ // Issuer confirmed the deposit — mark as completed
           await db.query(
             `UPDATE card_transactions SET status = 'completed', updated_at = now() WHERE id = $1`,
             [tx.id]
@@ -259,7 +242,7 @@ async function sweepPendingCardTransactions(db: Pool): Promise<number> {
           })
           processed++
         } else {
-          // Check age — if pending > 2 hours, flag as potentially failed
+ // Check age — if pending > 2 hours, flag as potentially failed
           const ageMs = Date.now() - txCreatedAt
           if (ageMs > 2 * 60 * 60 * 1000) {
             await logExecution(db, {
@@ -272,7 +255,7 @@ async function sweepPendingCardTransactions(db: Pool): Promise<number> {
               error_message: 'Timeout: Issuer has not confirmed deposit after 2 hours',
             })
           }
-          // Don't mark as failed yet — Issuer may still be processing
+ // Don't mark as failed yet — Issuer may still be processing
         }
       } catch (err: any) {
         await logExecution(db, {
@@ -294,445 +277,6 @@ async function sweepPendingCardTransactions(db: Pool): Promise<number> {
       status: 'failed',
       tx_hash: null,
       detail: 'Card transaction sweep failed',
-      error_message: err.message?.slice(0, 200) || 'Unknown error',
-    })
-  }
-  return processed
-}
-
-// ─── SWEEP 2: PENDING MARKET POSITIONS (bets awaiting execution) ─────────────
-//
-// When a bet is placed and vault→escrow on-chain transfer fails (no funds, gas, etc.),
-// the position is recorded with status='pending'. This sweep retries execution.
-
-async function sweepPendingMarketPositions(db: Pool): Promise<number> {
-  let processed = 0
-  try {
-    const pending = await db.query(
-      `SELECT mp.id, mp.market_id, mp.user_id, mp.side, mp.shares, mp.cost_basis,
-              mp.source_chain, mp.created_at
-       FROM market_positions mp
-       JOIN markets m ON m.id = mp.market_id
-       WHERE mp.status = 'pending' AND m.status = 'open'
-       ORDER BY mp.created_at ASC
-       LIMIT 10`
-    )
-
-    for (const pos of pending.rows) {
-      try {
-        const betAmount = parseFloat(pos.cost_basis)
-
-        // Derive vault and escrow wallets on Base
-        const vaultHd = deriveVaultWallet(pos.user_id)
-        const escrowHd = deriveEscrowWallet(pos.market_id)
-
-        // Check vault balance on Base
-        const vaultBalance = await getBaseUsdcBalance(vaultHd.address)
-
-        if (vaultBalance < betAmount) {
-          // Still no funds — leave as pending, log it
-          await logExecution(db, {
-            entity_type: 'market_position',
-            entity_id: pos.id,
-            action: 'execute_bet',
-            status: 'skipped',
-            tx_hash: null,
-            detail: `Vault ${vaultHd.address} has $${vaultBalance.toFixed(2)}, needs $${betAmount.toFixed(2)}`,
-            error_message: 'Insufficient vault balance',
-          })
-          continue
-        }
-
-        // Helm HELM-105 — value cap on the bet move (vault→escrow).
-        // USDC == USD 1:1. Observe-only by default.
-        await enforceTxCap({
-          source: 'execution-bet',
-          txKind: 'transfer',
-          valueUsd: betAmount,
-          chainId: 8453,
-          fromAddress: vaultHd.address,
-          toAddress: escrowHd.address,
-          agentId: pos.user_id,
-        })
-
-        // Sprint A hardening: per-address chain lock + fresh nonce.
-        // Different users' vaults execute concurrently; same vault serializes.
-        await acquireChainLock(8453, vaultHd.address)
-        let tx: ethers.ContractTransaction | null = null
-        let receipt: ethers.ContractReceipt | null = null
-        try {
-          const vaultSigner = createFreshWallet(vaultHd.privateKey, 8453)
-          const usdc = getBaseUsdcContract(vaultSigner)
-          const amountWei = ethers.utils.parseUnits(betAmount.toFixed(6), 6)
-          const nonce = await getFreshNonce(8453, vaultHd.address)
-          const estGas = await usdc.estimateGas.transfer(escrowHd.address, amountWei).catch(() => ethers.BigNumber.from(100000))
-          const gasLimit = estGas.mul(130).div(100)
-          tx = await usdc.transfer(escrowHd.address, amountWei, { gasLimit, nonce })
-          receipt = await tx!.wait()
-          recordNonceUsed(8453, nonce, vaultHd.address)
-        } finally {
-          releaseChainLock(8453, vaultHd.address)
-        }
-
-        if (receipt && receipt.status === 1 && tx) {
-          // Execution succeeded — update position and AMM pools
-          await db.query(
-            `UPDATE market_positions SET status = 'executed', execution_tx_hash = $1, executed_at = now() WHERE id = $2`,
-            [tx.hash, pos.id]
-          )
-
-          // Update AMM pools now that real money moved
-          const poolCol = pos.side === 'yes' ? 'yes_pool' : 'no_pool'
-          await db.query(
-            `UPDATE markets SET ${poolCol} = ${poolCol} + $1, total_volume = total_volume + $1 WHERE id = $2`,
-            [betAmount, pos.market_id]
-          )
-
-          await logExecution(db, {
-            entity_type: 'market_position',
-            entity_id: pos.id,
-            action: 'execute_bet',
-            status: 'success',
-            tx_hash: tx.hash,
-            detail: `$${betAmount.toFixed(2)} transferred vault→escrow on Base. Market ${pos.market_id}, side=${pos.side}`,
-            error_message: null,
-          })
-          processed++
-        } else if (tx) {
-          // Transaction reverted
-          await db.query(
-            `UPDATE market_positions SET status = 'failed', execution_tx_hash = $1 WHERE id = $2`,
-            [tx.hash, pos.id]
-          )
-          await logExecution(db, {
-            entity_type: 'market_position',
-            entity_id: pos.id,
-            action: 'execute_bet',
-            status: 'failed',
-            tx_hash: tx.hash,
-            detail: `On-chain transfer reverted`,
-            error_message: 'Transaction reverted on Base',
-          })
-        }
-      } catch (err: any) {
-        await logExecution(db, {
-          entity_type: 'market_position',
-          entity_id: pos.id,
-          action: 'execute_bet',
-          status: 'failed',
-          tx_hash: null,
-          detail: `Execution attempt failed for position ${pos.id}`,
-          error_message: err.message?.slice(0, 200) || 'Unknown error',
-        })
-      }
-    }
-  } catch (err: any) {
-    await logExecution(db, {
-      entity_type: 'error',
-      entity_id: 'sweep_market_positions',
-      action: 'sweep',
-      status: 'failed',
-      tx_hash: null,
-      detail: 'Market position sweep failed',
-      error_message: err.message?.slice(0, 200) || 'Unknown error',
-    })
-  }
-  return processed
-}
-
-// ─── SWEEP 3: MARKET PAYOUTS (won positions awaiting payout) ─────────────────
-//
-// When a market resolves, winning positions are marked 'won' with a payout amount.
-// This sweep executes the on-chain transfer: escrow → winner's vault on Base.
-
-async function sweepMarketPayouts(db: Pool): Promise<number> {
-  let processed = 0
-  try {
-    const wonPositions = await db.query(
-      `SELECT mp.id, mp.market_id, mp.user_id, mp.payout, mp.payout_tx_hash
-       FROM market_positions mp
-       WHERE mp.status = 'won' AND mp.payout > 0 AND mp.payout_tx_hash IS NULL
-       ORDER BY mp.created_at ASC
-       LIMIT 10`
-    )
-
-    for (const pos of wonPositions.rows) {
-      try {
-        const payoutAmount = parseFloat(pos.payout)
-        const escrowHd = deriveEscrowWallet(pos.market_id)
-        const vaultHd = deriveVaultWallet(pos.user_id)
-
-        // Check escrow balance
-        const escrowBalance = await getBaseUsdcBalance(escrowHd.address)
-
-        if (escrowBalance < payoutAmount) {
-          await logExecution(db, {
-            entity_type: 'market_payout',
-            entity_id: pos.id,
-            action: 'execute_payout',
-            status: 'skipped',
-            tx_hash: null,
-            detail: `Escrow ${escrowHd.address} has $${escrowBalance.toFixed(2)}, needs $${payoutAmount.toFixed(2)} for payout`,
-            error_message: 'Insufficient escrow balance',
-          })
-          continue
-        }
-
-        // Helm HELM-105 — value cap on payout (escrow→vault).
-        await enforceTxCap({
-          source: 'execution-payout',
-          txKind: 'transfer',
-          valueUsd: payoutAmount,
-          chainId: 8453,
-          fromAddress: escrowHd.address,
-          toAddress: vaultHd.address,
-          agentId: pos.user_id,
-        })
-
-        // Sprint A hardening: chain lock on escrow address (signer).
-        // Different markets' escrows pay out concurrently; same escrow serializes.
-        await acquireChainLock(8453, escrowHd.address)
-        let tx: ethers.ContractTransaction | null = null
-        let receipt: ethers.ContractReceipt | null = null
-        try {
-          const escrowSigner = createFreshWallet(escrowHd.privateKey, 8453)
-          const usdc = getBaseUsdcContract(escrowSigner)
-          const amountWei = ethers.utils.parseUnits(payoutAmount.toFixed(6), 6)
-          const nonce = await getFreshNonce(8453, escrowHd.address)
-          const estGas = await usdc.estimateGas.transfer(vaultHd.address, amountWei).catch(() => ethers.BigNumber.from(100000))
-          const gasLimit = estGas.mul(130).div(100)
-          tx = await usdc.transfer(vaultHd.address, amountWei, { gasLimit, nonce })
-          receipt = await tx!.wait()
-          recordNonceUsed(8453, nonce, escrowHd.address)
-        } finally {
-          releaseChainLock(8453, escrowHd.address)
-        }
-
-        if (receipt && receipt.status === 1 && tx) {
-          await db.query(
-            `UPDATE market_positions SET payout_tx_hash = $1, paid_at = now() WHERE id = $2`,
-            [tx.hash, pos.id]
-          )
-          await logExecution(db, {
-            entity_type: 'market_payout',
-            entity_id: pos.id,
-            action: 'execute_payout',
-            status: 'success',
-            tx_hash: tx.hash,
-            detail: `$${payoutAmount.toFixed(2)} paid out escrow→vault on Base for user ${pos.user_id}`,
-            error_message: null,
-          })
-
-          // Sprint B: enqueue card settlement if user opted in
-          await enqueueCardSettlement(db, pos.user_id, pos.id, payoutAmount).catch(async (e: any) => {
-            console.error('[card-settlement] enqueue error:', e.message?.slice(0, 80))
-            await logExecution(db, {
-              entity_type: 'card_settlement',
-              entity_id: pos.id,
-              action: 'enqueue',
-              status: 'failed',
-              tx_hash: null,
-              detail: `Failed to enqueue card settlement for position ${pos.id} (user ${pos.user_id}, $${payoutAmount.toFixed(2)})`,
-              error_message: e.message?.slice(0, 200) || 'enqueue failed',
-            }).catch(() => {})
-          })
-
-          processed++
-        } else if (tx) {
-          await logExecution(db, {
-            entity_type: 'market_payout',
-            entity_id: pos.id,
-            action: 'execute_payout',
-            status: 'failed',
-            tx_hash: tx.hash,
-            detail: `Payout transfer reverted on Base`,
-            error_message: 'Transaction reverted',
-          })
-        }
-      } catch (err: any) {
-        await logExecution(db, {
-          entity_type: 'market_payout',
-          entity_id: pos.id,
-          action: 'execute_payout',
-          status: 'failed',
-          tx_hash: null,
-          detail: `Payout execution failed for position ${pos.id}`,
-          error_message: err.message?.slice(0, 200) || 'Unknown error',
-        })
-      }
-    }
-  } catch (err: any) {
-    await logExecution(db, {
-      entity_type: 'error',
-      entity_id: 'sweep_market_payouts',
-      action: 'sweep',
-      status: 'failed',
-      tx_hash: null,
-      detail: 'Market payout sweep failed',
-      error_message: err.message?.slice(0, 200) || 'Unknown error',
-    })
-  }
-  return processed
-}
-
-// ─── SWEEP 3.4: CREATOR PAYOUTS (Sprint C — stake refund + reward) ───────────
-//
-// Resolved markets pay the creator: (a) refund the $5 stake from escrow → vault,
-// (b) pay 0.5% of total_volume as creator reward from escrow → vault.
-// Both txs in a single chain-lock on the escrow address (sequential nonces).
-// If creator opted into 'card' payout_destination, reuse Sprint B's enqueue to
-// auto-settle the reward to their Visa.
-
-async function sweepCreatorPayouts(db: Pool): Promise<number> {
-  let processed = 0
-  try {
-    const pending = await db.query(
-      `SELECT m.id, m.creator_id, m.total_volume, m.creator_stake, m.creator_reward_amount,
-              m.creator_stake_refund_tx_hash, m.creator_reward_tx_hash, m.escrow_address,
-              u.payout_destination
-       FROM markets m
-       JOIN users u ON u.id = m.creator_id
-       WHERE m.status = 'resolved'
-         AND m.creator_paid_at IS NULL
-         AND (m.creator_stake > 0 OR m.creator_reward_amount > 0)
-       ORDER BY m.resolved_at ASC
-       LIMIT 10`
-    )
-
-    for (const row of pending.rows) {
-      try {
-        const escrowHd = deriveEscrowWallet(row.id)
-        const creatorVault = deriveVaultWallet(row.creator_id)
-        const stake = parseFloat(row.creator_stake || '0')
-        const reward = parseFloat(row.creator_reward_amount || '0')
-        const needRefund = stake > 0 && !row.creator_stake_refund_tx_hash
-        const needReward = reward > 0 && !row.creator_reward_tx_hash
-        const totalNeeded = (needRefund ? stake : 0) + (needReward ? reward : 0)
-
-        if (totalNeeded <= 0) {
-          // Already paid out on a prior attempt — just stamp completion
-          await db.query(
-            `UPDATE markets SET creator_paid_at = now() WHERE id = $1`, [row.id]
-          )
-          continue
-        }
-
-        const escrowBalance = await getBaseUsdcBalance(escrowHd.address)
-        if (escrowBalance < totalNeeded) {
-          await logExecution(db, {
-            entity_type: 'creator_payout',
-            entity_id: row.id,
-            action: 'execute_creator_payout',
-            status: 'skipped',
-            tx_hash: null,
-            detail: `Escrow has $${escrowBalance.toFixed(2)}, needs $${totalNeeded.toFixed(2)} (stake=${stake}, reward=${reward})`,
-            error_message: 'Insufficient escrow balance',
-          })
-          continue
-        }
-
-        let refundTxHash: string | null = row.creator_stake_refund_tx_hash || null
-        let rewardTxHash: string | null = row.creator_reward_tx_hash || null
-
-        await acquireChainLock(8453, escrowHd.address)
-        try {
-          const escrowSigner = createFreshWallet(escrowHd.privateKey, 8453)
-          const usdc = getBaseUsdcContract(escrowSigner)
-          let nonce = await getFreshNonce(8453, escrowHd.address)
-
-          if (needRefund) {
-            // Helm HELM-105 — creator stake refund cap.
-            await enforceTxCap({
-              source: 'execution-creator-refund',
-              txKind: 'transfer',
-              valueUsd: stake,
-              chainId: 8453,
-              fromAddress: escrowHd.address,
-              toAddress: creatorVault.address,
-              agentId: row.creator_id,
-            })
-            const wei = ethers.utils.parseUnits(stake.toFixed(6), 6)
-            const gas = await usdc.estimateGas.transfer(creatorVault.address, wei).catch(() => ethers.BigNumber.from(100000))
-            const gasLimit = gas.mul(130).div(100)
-            const tx = await usdc.transfer(creatorVault.address, wei, { gasLimit, nonce })
-            await tx.wait()
-            recordNonceUsed(8453, nonce, escrowHd.address)
-            refundTxHash = tx.hash
-            nonce++
-            await db.query(`UPDATE markets SET creator_stake_refund_tx_hash = $1 WHERE id = $2`, [refundTxHash, row.id])
-          }
-
-          if (needReward) {
-            // Helm HELM-105 — creator reward cap.
-            await enforceTxCap({
-              source: 'execution-creator-reward',
-              txKind: 'transfer',
-              valueUsd: reward,
-              chainId: 8453,
-              fromAddress: escrowHd.address,
-              toAddress: creatorVault.address,
-              agentId: row.creator_id,
-            })
-            const wei = ethers.utils.parseUnits(reward.toFixed(6), 6)
-            const gas = await usdc.estimateGas.transfer(creatorVault.address, wei).catch(() => ethers.BigNumber.from(100000))
-            const gasLimit = gas.mul(130).div(100)
-            const tx = await usdc.transfer(creatorVault.address, wei, { gasLimit, nonce })
-            await tx.wait()
-            recordNonceUsed(8453, nonce, escrowHd.address)
-            rewardTxHash = tx.hash
-            await db.query(`UPDATE markets SET creator_reward_tx_hash = $1 WHERE id = $2`, [rewardTxHash, row.id])
-          }
-        } finally {
-          releaseChainLock(8453, escrowHd.address)
-        }
-
-        await db.query(`UPDATE markets SET creator_paid_at = now() WHERE id = $1`, [row.id])
-
-        // Sprint B re-use: if creator chose 'card' payout, auto-settle the reward
-        if (needReward && reward > 0 && row.payout_destination && row.payout_destination.startsWith('card')) {
-          await enqueueCardSettlement(db, row.creator_id, null, reward).catch(async (e: any) => {
-            await logExecution(db, {
-              entity_type: 'creator_payout',
-              entity_id: row.id,
-              action: 'enqueue_card_settlement',
-              status: 'failed',
-              tx_hash: null,
-              detail: `Failed to enqueue creator reward card settlement`,
-              error_message: e.message?.slice(0, 200) || 'enqueue failed',
-            }).catch(() => {})
-          })
-        }
-
-        await logExecution(db, {
-          entity_type: 'creator_payout',
-          entity_id: row.id,
-          action: 'execute_creator_payout',
-          status: 'success',
-          tx_hash: rewardTxHash || refundTxHash,
-          detail: `Stake refund $${stake.toFixed(2)} + reward $${reward.toFixed(2)} → creator ${row.creator_id}`,
-          error_message: null,
-        })
-        processed++
-      } catch (err: any) {
-        await logExecution(db, {
-          entity_type: 'creator_payout',
-          entity_id: row.id,
-          action: 'execute_creator_payout',
-          status: 'failed',
-          tx_hash: null,
-          detail: `Creator payout attempt failed for market ${row.id}`,
-          error_message: err.message?.slice(0, 200) || 'Unknown error',
-        })
-      }
-    }
-  } catch (err: any) {
-    await logExecution(db, {
-      entity_type: 'error',
-      entity_id: 'sweep_creator_payouts',
-      action: 'sweep',
-      status: 'failed',
-      tx_hash: null,
-      detail: 'Creator payout sweep failed',
       error_message: err.message?.slice(0, 200) || 'Unknown error',
     })
   }
@@ -763,7 +307,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
 
     for (const row of pending.rows) {
       try {
-        // Skip unsupported destinations (placeholders for future sprints)
+ // Skip unsupported destinations (placeholders for future sprints)
         if (!row.destination.startsWith('card')) {
           await db.query(
             `UPDATE card_settlements SET status = 'skipped_unsupported_destination',
@@ -773,7 +317,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
           continue
         }
 
-        // Skip below-threshold (fee would eat the payout)
+ // Skip below-threshold (fee would eat the payout)
         const amount = parseFloat(row.amount)
         if (amount < MIN_CARD_SETTLEMENT_USD) {
           await db.query(
@@ -784,7 +328,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
           continue
         }
 
-        // Max attempts exhausted — fail + surface to admin
+ // Max attempts exhausted — fail + surface to admin
         if (row.attempt_count >= MAX_SETTLEMENT_ATTEMPTS) {
           const finalStatus = row.fee_tx_hash ? 'failed_post_fee' : 'failed'
           await db.query(
@@ -804,13 +348,13 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
           continue
         }
 
-        // Bump attempt count before each try
+ // Bump attempt count before each try
         await db.query(
           `UPDATE card_settlements SET attempt_count = attempt_count + 1, last_attempted_at = now() WHERE id = $1`,
           [row.id]
         )
 
-        // Resolve Issuer Base address (cache then fetch)
+ // Resolve Issuer Base address (cache then fetch)
         let issuerAddress: string | null = row.issuer_address
         if (!issuerAddress) {
           const issuerUserId = row.issuer_user_id
@@ -842,11 +386,11 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
         }
 
         const vaultHd = deriveVaultWallet(row.user_id)
-        // S33 Tier 1 #5b: compute fee/forward amounts on-the-fly when the
-        // row was inserted without them (e.g. /agents/:id/settle creates a
-        // bare row with just `amount`). Persist back so retries are
-        // deterministic. Standard market-payout enqueues already populate
-        // these via enqueueCardSettlement().
+ // S33 Tier 1 #5b: compute fee/forward amounts on-the-fly when the
+ // row was inserted without them (e.g. /agents/:id/settle creates a
+ // bare row with just `amount`). Persist back so retries are
+ // deterministic. Standard market-payout enqueues already populate
+ // these via enqueueCardSettlement().
         let feeAmount = parseFloat(row.fee_amount)
         let forwardAmount = parseFloat(row.forward_amount)
         if (!Number.isFinite(feeAmount) || !Number.isFinite(forwardAmount)) {
@@ -859,7 +403,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
           )
         }
 
-        // Vault balance check
+ // Vault balance check
         const vaultBalance = await getBaseUsdcBalance(vaultHd.address)
         if (vaultBalance < amount) {
           await logExecution(db, {
@@ -874,7 +418,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
           continue
         }
 
-        // Execute two sequential txs inside a single chain lock — mirrors bridge.ts:447-469
+ // Execute two sequential txs inside a single chain lock — mirrors bridge.ts:447-469
         let feeTx: ethers.ContractTransaction | null = null
         let feeTxHash: string | null = row.fee_tx_hash  // may already exist from prior partial attempt
         let fwdTx: ethers.ContractTransaction | null = null
@@ -885,7 +429,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
           const usdc = getBaseUsdcContract(vaultSigner)
           let nonce = await getFreshNonce(8453, vaultHd.address)
 
-          // Fee tx (skip if already sent from prior attempt)
+ // Fee tx (skip if already sent from prior attempt)
           if (feeAmount > 0 && !feeTxHash) {
             const feeWei = ethers.utils.parseUnits(feeAmount.toFixed(6), 6)
             const feeGas = await usdc.estimateGas.transfer(CONFIG.FEE_VAULT_ADDRESS, feeWei).catch(() => ethers.BigNumber.from(100000))
@@ -902,7 +446,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
             )
           }
 
-          // Forward tx: vault → Issuer Base deposit address
+ // Forward tx: vault → Issuer Base deposit address
           const fwdWei = ethers.utils.parseUnits(forwardAmount.toFixed(6), 6)
           const fwdGas = await usdc.estimateGas.transfer(issuerAddress, fwdWei).catch(() => ethers.BigNumber.from(100000))
           const fwdGasLimit = fwdGas.mul(130).div(100)
@@ -921,14 +465,14 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
             [fwdTx.hash, row.id]
           )
 
-          // S33 Tier 1 #5b: agent settle rows decrement agents.total_profit
-          // on completion. metadata.agent_id is the marker /agents/:id/settle
-          // stashes when it enqueues. Use GREATEST(... , 0) so concurrent
-          // races (e.g. multiple settle paths landing close together) can't
-          // produce a negative total_profit. The decrement is an "after
-          // money moved" event — same semantic as crediting card
-          // transactions for market winnings; never decrement before
-          // forward_tx_hash is set.
+ // S33 Tier 1 #5b: agent settle rows decrement agents.total_profit
+ // on completion. metadata.agent_id is the marker /agents/:id/settle
+ // stashes when it enqueues. Use GREATEST(... , 0) so concurrent
+ // races (e.g. multiple settle paths landing close together) can't
+ // produce a negative total_profit. The decrement is an "after
+ // money moved" event — same semantic as crediting card
+ // transactions for market winnings; never decrement before
+ // forward_tx_hash is set.
           const settlementMetadata = (row.metadata && typeof row.metadata === 'object')
             ? row.metadata
             : (typeof row.metadata === 'string' ? (JSON.parse(row.metadata || '{}') || {}) : {})
@@ -951,9 +495,9 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
             txType = 'agent_settlement'
           }
 
-          // Insert card_transactions row so existing sweepPendingCardTransactions
-          // reconciles with Issuer's confirmation. User sees "Market winnings → Card"
-          // (or "Agent profit settlement") in activity feed once Issuer credits it.
+ // Insert card_transactions row so existing sweepPendingCardTransactions
+ // reconciles with Issuer's confirmation. User sees "Market winnings → Card"
+ // (or "Agent profit settlement") in activity feed once Issuer credits it.
           const cardRow = await db.query(
             `SELECT id FROM cards WHERE user_id = $1 AND is_active = true LIMIT 1`,
             [row.user_id]
@@ -1024,10 +568,10 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
 async function sweepIssuerBalanceSync(db: Pool): Promise<number> {
   let synced = 0
   try {
-    // Day-4 fix: only sweep cards linked to an actual Issuer issuer card. Phantom
-    // deck-stack rows (issuer_card_id IS NULL) used to get the user-level
-    // Issuer balance stamped on top of their seeded values, breaking the
-    // demo accounts. Skip them at the query level.
+ // Day-4 fix: only sweep cards linked to an actual Issuer issuer card. Phantom
+ // deck-stack rows (issuer_card_id IS NULL) used to get the user-level
+ // Issuer balance stamped on top of their seeded values, breaking the
+ // demo accounts. Skip them at the query level.
     const users = await db.query(
       `SELECT DISTINCT u.id, u.issuer_user_id, c.id as card_id, c.balance as db_balance
        FROM users u
@@ -1040,12 +584,12 @@ async function sweepIssuerBalanceSync(db: Pool): Promise<number> {
     for (const user of users.rows) {
       const issuerUserId = user.issuer_user_id
       try {
-        // Sprint D: shared helper handles Issuer fetch, drift gate, alert, log
+ // Sprint D: shared helper handles Issuer fetch, drift gate, alert, log
         const oldBalance = parseFloat(user.db_balance || '0')
         const outcome = await syncCardBalanceFromIssuer(db, user.card_id, issuerUserId, oldBalance, 'sweep')
         if (outcome.updated) synced++
       } catch (err: any) {
-        // Don't log every sync failure as an error — Issuer may rate limit us
+ // Don't log every sync failure as an error — Issuer may rate limit us
         if (!err.message?.includes('404') && !err.message?.includes('rate')) {
           await logExecution(db, {
             entity_type: 'issuer_sync',
@@ -1156,10 +700,10 @@ async function sweepPendingTransfers(db: Pool): Promise<number> {
       try {
         const transferAmount = parseFloat(tx.amount)
 
-        // Derive sender vault
+ // Derive sender vault
         const senderHd = deriveVaultWallet(tx.sender_user_id)
 
-        // Resolve recipient address
+ // Resolve recipient address
         let recipientAddress: string | null = null
         if (tx.recipient_user_id) {
           recipientAddress = deriveVaultWallet(tx.recipient_user_id).address
@@ -1180,7 +724,7 @@ async function sweepPendingTransfers(db: Pool): Promise<number> {
           continue
         }
 
-        // Check sender vault balance on Base
+ // Check sender vault balance on Base
         const senderBalance = await getBaseUsdcBalance(senderHd.address)
         if (senderBalance < transferAmount) {
           await logExecution(db, {
@@ -1195,8 +739,8 @@ async function sweepPendingTransfers(db: Pool): Promise<number> {
           continue
         }
 
-        // Sprint A hardening: chain lock on sender vault address.
-        // Different senders transfer concurrently; same sender serializes.
+ // Sprint A hardening: chain lock on sender vault address.
+ // Different senders transfer concurrently; same sender serializes.
         await acquireChainLock(8453, senderHd.address)
         let onChainTx: ethers.ContractTransaction | null = null
         let receipt: ethers.ContractReceipt | null = null
@@ -1228,19 +772,19 @@ async function sweepPendingTransfers(db: Pool): Promise<number> {
             detail: `$${transferAmount.toFixed(2)} transferred vault→vault on Base`,
             error_message: null,
           })
-          // Session 27 — Sprint 2.6 finisher. Scheduled transfers already
-          // get a "processing" notification at the promote step in
-          // sweepScheduledIntents. Fire a second "confirmed" notification
-          // when the on-chain transfer actually lands so users know the
-          // money moved. Only for originally-scheduled transfers; immediate
-          // transfers already notify via their own POST /transfers path.
+ // Session 27 — Sprint 2.6 finisher. Scheduled transfers already
+ // get a "processing" notification at the promote step in
+ // sweepScheduledIntents. Fire a second "confirmed" notification
+ // when the on-chain transfer actually lands so users know the
+ // money moved. Only for originally-scheduled transfers; immediate
+ // transfers already notify via their own POST /transfers path.
           if (tx.scheduled_at) {
             await db.query(
               `INSERT INTO notifications (user_id, type, title, message)
                VALUES ($1, 'transaction', 'Scheduled Transfer Confirmed', $2)`,
               [tx.sender_user_id, `Your scheduled transfer of $${transferAmount.toFixed(2)} just confirmed on Base. Tx: ${onChainTx.hash.slice(0, 10)}…`]
             ).catch(() => {})
-            // Also notify recipient if they're a Nuro user (recipient_user_id populated)
+ // Also notify recipient if they're a Nuro user (recipient_user_id populated)
             if (tx.recipient_user_id) {
               await db.query(
                 `INSERT INTO notifications (user_id, type, title, message)
@@ -1300,7 +844,7 @@ async function sweepPendingTransfers(db: Pool): Promise<number> {
 async function sweepScheduledIntents(db: Pool): Promise<number> {
   let processed = 0
   try {
-    // ── Scheduled transfers: promote to 'pending' so sweepPendingTransfers picks them up
+ // ── Scheduled transfers: promote to 'pending' so sweepPendingTransfers picks them up
     const dueTransfers = await db.query(
       `SELECT id, sender_user_id, amount, scheduled_at FROM transfers
        WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= now()
@@ -1318,7 +862,7 @@ async function sweepScheduledIntents(db: Pool): Promise<number> {
         detail: `Scheduled transfer $${parseFloat(t.amount).toFixed(2)} promoted to pending (was scheduled for ${t.scheduled_at})`,
         error_message: null,
       })
-      // Notification to user
+ // Notification to user
       await db.query(
         `INSERT INTO notifications (user_id, type, title, message)
          VALUES ($1, 'transaction', 'Scheduled Transfer Executing', $2)`,
@@ -1327,7 +871,7 @@ async function sweepScheduledIntents(db: Pool): Promise<number> {
       processed++
     }
 
-    // ── Scheduled withdrawals: execute directly (deployer wallet → destination)
+ // ── Scheduled withdrawals: execute directly (deployer wallet → destination)
     const dueWithdrawals = await db.query(
       `SELECT id, user_id, destination_address, amount, token, scheduled_at FROM withdrawals
        WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= now()
@@ -1403,514 +947,6 @@ async function sweepScheduledIntents(db: Pool): Promise<number> {
   return processed
 }
 
-// ─── SPRINT 2.3: AGENT EXECUTION SWEEPS ──────────────────────────────────────
-//
-// Five sweeps that move the bot lifecycle:
-//   (1) sweepAgentFundings       — user vault (Base) → agent wallet (Polygon) via CCTP
-//   (2) sweepAlphaBotCycle       — scans markets, places real CLOB trades via alpha-bot
-//   (3) sweepAgentBetSettlements — Gamma API poll, transitions agent_bets.status
-//   (4) sweepAgentProfits        — threshold-triggered Polygon → Base CCTP sweep
-//   (5) reconcileAgentPnL        — drift alert (Sprint D pattern) on every cycle
-//
-// Locking model (matches Sprint 2.1 Slice-1a + system-design doc):
-//   • Advisory lock keyed `hashtext('agent_' || agentId)` around every agent-scoped op
-//   • Chain lock on agent wallet address (137 for Polygon) for actual USDC moves
-//   • Reconcile is read-only — no lock
-
-const GAMMA_API = 'https://gamma-api.polymarket.com/markets'
-const AGENT_BET_SETTLEMENT_BATCH = 25
-
-/**
- * Acquire a PostgreSQL advisory lock keyed off an agent_id. Matches the pattern
- * used in nuro-routes.ts:2760 for user-scoped serialization. Returns the client
- * holding the lock — caller MUST release it by calling .release() on the client
- * after the transaction completes.
- *
- * Uses session lock (not xact_lock) so it can wrap multiple queries.
- * Caller must ALWAYS release — wrap in try/finally.
- */
-async function acquireAgentLock(db: Pool, agentId: string): Promise<{ client: any; release: () => Promise<void> }> {
-  const client = await db.connect()
-  try {
-    const res = await client.query(
-      `SELECT pg_try_advisory_lock(hashtext($1)::bigint) as acquired`,
-      ['agent_' + agentId]
-    )
-    const acquired = res.rows[0]?.acquired
-    if (!acquired) {
-      client.release()
-      throw new Error(`Agent ${agentId} is locked by another sweep cycle`)
-    }
-    return {
-      client,
-      release: async () => {
-        try {
-          await client.query(`SELECT pg_advisory_unlock(hashtext($1)::bigint)`, ['agent_' + agentId])
-        } finally {
-          client.release()
-        }
-      },
-    }
-  } catch (err) {
-    client.release()
-    throw err
-  }
-}
-
-// ─── SWEEP: AGENT FUNDINGS (Base → Polygon CCTP) ─────────────────────────────
-//
-// Reads pending agent_fundings rows (created by POST /agents/:id/fund) and moves
-// USDC from the user's Base vault into the agent's Polygon wallet via CCTP.
-//
-// **Observe-only mode** (CONFIG.AGENT_FUNDING_OBSERVE_ONLY = true until Monday):
-// The sweep records the intent in execution_log and marks the row
-// 'skipped_observe_only' — NO on-chain tx. Flip the flag to activate live.
-//
-// Base → Polygon reverse CCTP requires a companion function (mirror of
-// cctpBurnAndMint with parameterized destination domain). Tracked in tech-debt;
-// ships as a slice-2 follow-up when live funding begins.
-
-async function sweepAgentFundings(db: Pool): Promise<number> {
-  let processed = 0
-  try {
-    const pending = await db.query(
-      `SELECT af.id, af.agent_id, af.user_id, af.amount, af.attempt_count,
-              a.wallet_address as agent_wallet
-       FROM agent_fundings af
-       JOIN agents a ON a.id = af.agent_id
-       WHERE af.status = 'pending'
-       ORDER BY af.created_at ASC
-       LIMIT 10`
-    )
-
-    for (const row of pending.rows) {
-      const amount = parseFloat(row.amount)
-      const agentId: string = row.agent_id
-
-      if (CONFIG.AGENT_FUNDING_OBSERVE_ONLY) {
-        await db.query(
-          `UPDATE agent_fundings SET status = 'skipped_observe_only',
-             error_message = 'Observe-only mode; flip AGENT_FUNDING_OBSERVE_ONLY=false to activate',
-             completed_at = now() WHERE id = $1`,
-          [row.id]
-        )
-        await logExecution(db, {
-          entity_type: 'agent_funding',
-          entity_id: row.id,
-          action: 'observe_only',
-          status: 'skipped',
-          tx_hash: null,
-          detail: `Would fund agent ${agentId} with $${amount.toFixed(2)} Base→Polygon (observe-only)`,
-          error_message: null,
-        })
-        processed++
-        continue
-      }
-
-      // Live mode — not shipped in slice-1. Reverse CCTP Base→Polygon goes here.
-      await db.query(
-        `UPDATE agent_fundings SET status = 'failed',
-           error_message = 'Live Base→Polygon CCTP not yet implemented (slice-2)',
-           attempt_count = attempt_count + 1, last_attempted_at = now() WHERE id = $1`,
-        [row.id]
-      )
-      await logExecution(db, {
-        entity_type: 'agent_funding',
-        entity_id: row.id,
-        action: 'execute_funding',
-        status: 'failed',
-        tx_hash: null,
-        detail: `Base→Polygon CCTP pending slice-2`,
-        error_message: 'not_implemented',
-      })
-    }
-  } catch (err: any) {
-    await logExecution(db, {
-      entity_type: 'error',
-      entity_id: 'sweep_agent_fundings',
-      action: 'sweep',
-      status: 'failed',
-      tx_hash: null,
-      detail: 'Agent funding sweep failed',
-      error_message: err.message?.slice(0, 200) || 'Unknown error',
-    })
-  }
-  return processed
-}
-
-// ─── SWEEP: ALPHA BOT CYCLE (wraps alpha-bot.runAlphaBotCycle) ──────────────
-//
-// Existing alpha-bot.ts implements the strategy logic (opportunity scan, CLOB
-// post, DB record). This wrapper adds the CONFIG.AGENT_CLOB_TRADES_ENABLED
-// feature flag for live-vs-observe, and handles cycle-level error logging so
-// a single bad opportunity doesn't kill the whole cycle.
-//
-// Advisory lock is NOT held here — runAlphaBotCycle already dedupes at the
-// per-market level (alpha-bot.ts:161 `betMarkets.has(opp.marketId)`).
-
-async function sweepAlphaBotCycle(db: Pool): Promise<number> {
-  if (!CONFIG.AGENT_CLOB_TRADES_ENABLED) {
-    // Observe-only until live trading is authorized. Bets still queue via the
-    // POST /agents/:id/bets endpoint's queued-fallback path.
-    return 0
-  }
-
-  try {
-    await runAlphaBotCycle(db)
-    return 1
-  } catch (err: any) {
-    await logExecution(db, {
-      entity_type: 'agent_cycle',
-      entity_id: 'alpha_bot',
-      action: 'run_cycle',
-      status: 'failed',
-      tx_hash: null,
-      detail: 'Alpha bot cycle threw',
-      error_message: err.message?.slice(0, 200) || 'Unknown error',
-    })
-    return 0
-  }
-}
-
-// ─── SWEEP: AGENT BET SETTLEMENTS (Gamma API poll) ──────────────────────────
-//
-// Transitions agent_bets.status=open → won/lost using Polymarket Gamma API
-// market resolution. PnL computed via pure helper calculatePnL (tested A1).
-// Updates rolling agents.win_count/loss_count/total_profit.
-//
-// No on-chain calls here — this is DB-only intent-layer reconciliation. The
-// actual USDC lands in the agent wallet via Polymarket's own redemption path;
-// sweepAgentProfits picks it up once balance crosses threshold.
-
-async function sweepAgentBetSettlements(db: Pool): Promise<number> {
-  let processed = 0
-  try {
-    const openBets = await db.query(
-      `SELECT ab.id, ab.agent_id, ab.user_id, ab.market_id, ab.market_question,
-              ab.outcome, ab.amount, ab.entry_price
-       FROM agent_bets ab
-       WHERE ab.status = 'open'
-       ORDER BY ab.created_at ASC
-       LIMIT $1`,
-      [AGENT_BET_SETTLEMENT_BATCH]
-    )
-
-    if (!openBets.rows.length) return 0
-
-    // Collect unique market_ids and batch-fetch Gamma status (one API call per market).
-    const marketIds = [...new Set(openBets.rows.map((b: any) => b.market_id))]
-    const marketData: Record<string, any> = {}
-
-    for (const marketId of marketIds) {
-      try {
-        const resp = await axios.get(`${GAMMA_API}/${marketId}`, { timeout: 10000 })
-        marketData[marketId as string] = resp.data
-      } catch (err: any) {
-        // Skip this market this cycle; try again next cycle
-        if (err.response?.status !== 404) {
-          console.error('[agent-bet-settlement] Gamma fetch failed for', marketId, ':', err.message?.slice(0, 80))
-        }
-      }
-    }
-
-    for (const bet of openBets.rows) {
-      const market = marketData[bet.market_id]
-      if (!market || !market.closed) continue // still open; skip
-
-      const betOutcome = String(bet.outcome).toLowerCase()
-      const winningOutcome = market.outcome ? String(market.outcome).toLowerCase() : null
-
-      if (!winningOutcome) {
-        // Market is closed but outcome not published yet — skip for now, retry next cycle
-        continue
-      }
-
-      const amount = parseFloat(bet.amount)
-      const entryPrice = parseFloat(bet.entry_price)
-      const won = betOutcome === winningOutcome
-
-      let pnl: number
-      try {
-        pnl = calculatePnL(amount, entryPrice, won)
-      } catch (e: any) {
-        await logExecution(db, {
-          entity_type: 'agent_bet_settlement',
-          entity_id: bet.id,
-          action: 'calculate_pnl',
-          status: 'failed',
-          tx_hash: null,
-          detail: `PnL calc threw for bet ${bet.id}`,
-          error_message: e.message?.slice(0, 200) || 'Unknown error',
-        })
-        continue
-      }
-
-      const { client, release } = await acquireAgentLock(db, bet.agent_id).catch(() => ({ client: null, release: async () => {} } as any))
-      if (!client) continue  // another cycle has the lock; skip
-
-      try {
-        await client.query(
-          `UPDATE agent_bets SET status = $1, exit_price = $2, pnl = $3, settled_at = now()
-           WHERE id = $4 AND status = 'open'`,
-          [won ? 'won' : 'lost', winningOutcome === betOutcome ? 1.0 : 0.0, pnl, bet.id]
-        )
-
-        await client.query(
-          `UPDATE agents SET
-             win_count  = win_count + ${won ? 1 : 0},
-             loss_count = loss_count + ${won ? 0 : 1},
-             total_profit = total_profit + $1,
-             updated_at = now()
-           WHERE id = $2`,
-          [pnl, bet.agent_id]
-        )
-
-        await logExecution(db, {
-          entity_type: 'agent_bet_settlement',
-          entity_id: bet.id,
-          action: 'settle',
-          status: 'success',
-          tx_hash: null,
-          detail: `Agent ${bet.agent_id} bet ${won ? 'WON' : 'lost'} $${amount.toFixed(2)} @ ${entryPrice} on "${bet.market_question?.slice(0, 60)}" → pnl=$${pnl.toFixed(2)}`,
-          error_message: null,
-        })
-        processed++
-      } finally {
-        await release()
-      }
-    }
-  } catch (err: any) {
-    await logExecution(db, {
-      entity_type: 'error',
-      entity_id: 'sweep_agent_bet_settlements',
-      action: 'sweep',
-      status: 'failed',
-      tx_hash: null,
-      detail: 'Agent bet settlement sweep failed',
-      error_message: err.message?.slice(0, 200) || 'Unknown error',
-    })
-  }
-  return processed
-}
-
-// ─── SWEEP: AGENT PROFITS (Polygon → Base via CCTP, then card-settle if opted) ─
-//
-// Per active agent:
-//   1. Read on-chain USDC balance on Polygon (agent wallet)
-//   2. Subtract reserved_for_open_bets (open + queued bets)
-//   3. If free >= AGENT_MIN_SWEEP_USD: insert agent_profit_sweeps row, then
-//      cctpBurnAndMint from Polygon → user's Base vault
-//   4. On completion: increment agents.total_swept, log execution
-//   5. If user's payout_destination starts with 'card': enqueueCardSettlement
-//      on the user's vault so Sprint B's sweepCardSettlements forwards to Issuer
-//
-// Chain lock: chain 137 on agent wallet address. Advisory lock on agent_id.
-
-async function sweepAgentProfits(db: Pool): Promise<number> {
-  // Gate: profit sweeps move real USDC cross-chain. Off by default; explicit
-  // enablement after the agent-profit-sweep-live gate-check passes.
-  if (!CONFIG.AGENT_PROFIT_SWEEP_ENABLED) return 0
-
-  let processed = 0
-  try {
-    const activeAgents = await db.query(
-      `SELECT a.id, a.user_id, a.wallet_address, u.payout_destination
-       FROM agents a
-       JOIN users u ON u.id = a.user_id
-       WHERE a.status = 'active'
-         AND a.wallet_address IS NOT NULL
-       ORDER BY a.updated_at DESC
-       LIMIT 20`
-    )
-
-    for (const agent of activeAgents.rows) {
-      let lockHandle: { client: any; release: () => Promise<void> } | null = null
-      try {
-        lockHandle = await acquireAgentLock(db, agent.id).catch(() => null)
-        if (!lockHandle) continue
-
-        // Read current balance on Polygon (uses polymarket.ts helper — USDC_POLYGON cached there)
-        const onChainBalance = await getAgentBalance(agent.id).catch(() => 0)
-
-        // Reserved capital = sum of open/queued bet amounts
-        const openBetsRes = await db.query(
-          `SELECT amount, status FROM agent_bets WHERE agent_id = $1 AND status IN ('open', 'queued')`,
-          [agent.id]
-        )
-        const reserved = calculateReservedForOpenBets(
-          openBetsRes.rows.map((r: any) => ({ amount: r.amount, status: r.status }))
-        )
-        const free = calculateFreeBalance(onChainBalance, reserved)
-
-        if (!shouldSweepProfits(free, CONFIG.AGENT_MIN_SWEEP_USD)) continue
-
-        // Enqueue + execute. Insert intent row first for audit trail.
-        const sweepRow = await db.query(
-          `INSERT INTO agent_profit_sweeps (id, agent_id, user_id, amount, destination, status, attempt_count, created_at)
-           VALUES (gen_random_uuid(), $1, $2, $3, $4, 'burning', 1, now())
-           RETURNING id`,
-          [agent.id, agent.user_id, free, agent.payout_destination || 'vault']
-        )
-        const sweepId = sweepRow.rows[0].id
-
-        // Execute CCTP Polygon → Base. Destination: user's Base vault wallet.
-        const vaultHd = deriveVaultWallet(agent.user_id)
-        const amountWei = ethers.utils.parseUnits(free.toFixed(6), 6)
-
-        await acquireChainLock(137, getAgentWalletAddress(agent.id))
-        let burnTxHash: string | null = null
-        try {
-          burnTxHash = await cctpBurnAndMint(
-            getAgentPrivateKey(agent.id),
-            CONFIG.RPC_URL_POLYGON,
-            137,
-            CONFIG.USDC_POLYGON,
-            amountWei,
-            vaultHd.address,
-            6
-          )
-        } finally {
-          releaseChainLock(137, getAgentWalletAddress(agent.id))
-        }
-
-        await db.query(
-          `UPDATE agent_profit_sweeps SET status = 'completed', burn_tx_hash = $1, completed_at = now()
-           WHERE id = $2`,
-          [burnTxHash, sweepId]
-        )
-
-        await db.query(
-          `UPDATE agents SET total_swept = total_swept + $1, updated_at = now() WHERE id = $2`,
-          [free, agent.id]
-        )
-
-        await logExecution(db, {
-          entity_type: 'agent_profit_sweep',
-          entity_id: sweepId,
-          action: 'execute_sweep',
-          status: 'success',
-          tx_hash: burnTxHash,
-          detail: `Swept $${free.toFixed(2)} from agent ${agent.id} Polygon wallet → user vault on Base`,
-          error_message: null,
-        })
-
-        // If user chose card payout: reuse Sprint B card-settle path.
-        // sweepCardSettlements (already in this file) will fee + forward to Issuer.
-        if (shouldEnqueueCardSettlement(agent.payout_destination)) {
-          await enqueueCardSettlement(db, agent.user_id, null, free).catch((e: any) => {
-            console.error('[agent-profit-sweep] enqueueCardSettlement failed:', e.message?.slice(0, 80))
-          })
-        }
-
-        processed++
-      } catch (err: any) {
-        await logExecution(db, {
-          entity_type: 'agent_profit_sweep',
-          entity_id: agent.id,
-          action: 'execute_sweep',
-          status: 'failed',
-          tx_hash: null,
-          detail: `Profit sweep failed for agent ${agent.id}`,
-          error_message: err.message?.slice(0, 200) || 'Unknown error',
-        })
-      } finally {
-        if (lockHandle) await lockHandle.release()
-      }
-    }
-  } catch (err: any) {
-    await logExecution(db, {
-      entity_type: 'error',
-      entity_id: 'sweep_agent_profits',
-      action: 'sweep',
-      status: 'failed',
-      tx_hash: null,
-      detail: 'Agent profit sweep failed',
-      error_message: err.message?.slice(0, 200) || 'Unknown error',
-    })
-  }
-  return processed
-}
-
-// ─── SWEEP: RECONCILE AGENT P&L (Sprint D drift-alert pattern) ──────────────
-//
-// For every active agent, compare:
-//   expected = total_funded - total_invested + sum(won payouts) - total_swept
-//   actual   = balanceOf(agent_wallet_polygon)
-//
-// Drift > AGENT_PNL_DRIFT_ALERT_USD surfaces an alert to execution_log.
-// This catches silent divergence: failed CCTP that didn't update totals,
-// partial Polymarket redeems, or unexpected wallet withdrawals.
-//
-// Read-only (no locks, no tx). Writes agents.last_reconciled_at + drift value.
-
-async function reconcileAgentPnL(db: Pool): Promise<number> {
-  let reconciled = 0
-  try {
-    const agents = await db.query(
-      `SELECT a.id, a.total_funded, a.total_invested, a.total_swept, a.wallet_address
-       FROM agents a
-       WHERE a.status = 'active' AND a.wallet_address IS NOT NULL
-       ORDER BY a.last_reconciled_at NULLS FIRST
-       LIMIT 20`
-    )
-
-    for (const agent of agents.rows) {
-      try {
-        // Sum payouts from won bets (shares ≠ amount, so can't reuse total_invested)
-        const payoutsRes = await db.query(
-          `SELECT COALESCE(SUM(amount + pnl), 0) as won_payouts
-           FROM agent_bets WHERE agent_id = $1 AND status = 'won' AND pnl IS NOT NULL`,
-          [agent.id]
-        )
-        const wonPayouts = parseFloat(payoutsRes.rows[0].won_payouts || '0')
-
-        const expected = computeExpectedAgentBalance({
-          totalFunded: agent.total_funded || 0,
-          totalInvested: agent.total_invested || 0,
-          wonPayouts,
-          totalSwept: agent.total_swept || 0,
-        })
-        const actual = await getAgentBalance(agent.id).catch(() => 0)
-        const drift = +(actual - expected).toFixed(6)
-
-        await db.query(
-          `UPDATE agents SET last_reconciled_at = now(), last_pnl_drift_usd = $1 WHERE id = $2`,
-          [drift, agent.id]
-        )
-
-        if (shouldAlertDrift(expected, actual, CONFIG.AGENT_PNL_DRIFT_ALERT_USD)) {
-          await logExecution(db, {
-            entity_type: 'agent_reconcile',
-            entity_id: agent.id,
-            action: 'drift_alert',
-            status: 'failed',
-            tx_hash: null,
-            detail: `Agent ${agent.id} drift: expected=$${expected.toFixed(2)}, actual=$${actual.toFixed(2)}, delta=${drift >= 0 ? '+' : ''}$${drift.toFixed(2)} (>|$${CONFIG.AGENT_PNL_DRIFT_ALERT_USD}|)`,
-            error_message: 'pnl_drift_detected',
-          })
-        }
-        reconciled++
-      } catch (err: any) {
-        // Reconcile errors are non-fatal — log once, try next agent
-        if (!err.message?.includes('404') && !err.message?.includes('rate')) {
-          await logExecution(db, {
-            entity_type: 'agent_reconcile',
-            entity_id: agent.id,
-            action: 'reconcile',
-            status: 'failed',
-            tx_hash: null,
-            detail: `Reconcile threw for agent ${agent.id}`,
-            error_message: err.message?.slice(0, 200) || 'Unknown error',
-          })
-        }
-      }
-    }
-  } catch (err: any) {
-    console.error('[reconcile-agent-pnl] Sweep error:', err.message?.slice(0, 80))
-  }
-  return reconciled
-}
-
 // ─── MAIN DISPATCH LOOP ──────────────────────────────────────────────────────
 
 let sweepInterval: NodeJS.Timeout | null = null
@@ -1919,10 +955,10 @@ const SWEEP_INTERVAL_MS = 60_000 // 60 seconds — configurable
 export function startExecutionDispatch(db: Pool): void {
   console.log('[execution-dispatch] Starting execution dispatch engine (interval: 60s)')
 
-  // Run immediately on start
+ // Run immediately on start
   runSweepCycle(db)
 
-  // Then run on interval
+ // Then run on interval
   sweepInterval = setInterval(() => runSweepCycle(db), SWEEP_INTERVAL_MS)
 }
 
@@ -1938,48 +974,30 @@ async function runSweepCycle(db: Pool): Promise<void> {
   const start = Date.now()
   try {
     const [
-      cardTxs, marketBets, payouts, creatorPayouts, cardSettlements, transfers,
+      cardTxs, cardSettlements, transfers,
       issuerSyncs, issuerTxSyncs, scheduled,
-      agentFundings, agentCycles, agentBetSettles, agentProfits, agentReconciles,
     ] = await Promise.allSettled([
       sweepPendingCardTransactions(db),
-      sweepPendingMarketPositions(db),
-      sweepMarketPayouts(db),
-      sweepCreatorPayouts(db),
       sweepCardSettlements(db),
       sweepPendingTransfers(db),
       sweepIssuerBalanceSync(db),
       sweepIssuerTransactionSync(db),
       sweepScheduledIntents(db),
-      // Sprint 2.3
-      sweepAgentFundings(db),
-      sweepAlphaBotCycle(db),
-      sweepAgentBetSettlements(db),
-      sweepAgentProfits(db),
-      reconcileAgentPnL(db),
     ])
 
     const results = {
       cardTransactions: cardTxs.status === 'fulfilled' ? cardTxs.value : 0,
-      marketBets: marketBets.status === 'fulfilled' ? marketBets.value : 0,
-      payouts: payouts.status === 'fulfilled' ? payouts.value : 0,
-      creatorPayouts: creatorPayouts.status === 'fulfilled' ? creatorPayouts.value : 0,
       cardSettlements: cardSettlements.status === 'fulfilled' ? cardSettlements.value : 0,
       transfers: transfers.status === 'fulfilled' ? transfers.value : 0,
       issuerSyncs: issuerSyncs.status === 'fulfilled' ? issuerSyncs.value : 0,
       issuerTxSyncs: issuerTxSyncs.status === 'fulfilled' ? issuerTxSyncs.value : 0,
       scheduledIntents: scheduled.status === 'fulfilled' ? scheduled.value : 0,
-      agentFundings: agentFundings.status === 'fulfilled' ? agentFundings.value : 0,
-      agentCycles: agentCycles.status === 'fulfilled' ? agentCycles.value : 0,
-      agentBetSettles: agentBetSettles.status === 'fulfilled' ? agentBetSettles.value : 0,
-      agentProfits: agentProfits.status === 'fulfilled' ? agentProfits.value : 0,
-      agentReconciles: agentReconciles.status === 'fulfilled' ? agentReconciles.value : 0,
     }
 
     const totalProcessed = Object.values(results).reduce((a, b) => a + b, 0)
     const elapsed = Date.now() - start
 
-    // Only log when something happened (keeps logs clean)
+ // Only log when something happened (keeps logs clean)
     if (totalProcessed > 0) {
       console.log(`[execution-dispatch] Sweep complete in ${elapsed}ms: ${JSON.stringify(results)}`)
     }

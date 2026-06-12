@@ -7,16 +7,16 @@
  * server-sent events shaped: `data: {"text": "..."}\n\n` then `data: [DONE]\n\n`.
  *
  * Why one route serves all 3:
- *   - Same SSE shape on the wire — the FE consumer (scheduleAssistant) doesn't
- *     have to branch per provider
- *   - Same auth model (req.user via NextAuth) — same rate-limit / audit posture
- *   - Different upstream APIs handled internally — Anthropic via SDK, OpenAI
- *     and Gemini via raw fetch (no extra deps)
+ * - Same SSE shape on the wire — the FE consumer (scheduleAssistant) doesn't
+ * have to branch per provider
+ * - Same auth model (req.user via NextAuth) — same rate-limit / audit posture
+ * - Different upstream APIs handled internally — Anthropic via SDK, OpenAI
+ * and Gemini via raw fetch (no extra deps)
  *
  * Security:
- *   - apiKey is in the request body (over HTTPS); never logged
- *   - Never persisted server-side — frontend stores in localStorage only
- *   - Auth-gated via NextAuth session; only signed-in users can proxy
+ * - apiKey is in the request body (over HTTPS); never logged
+ * - Never persisted server-side — frontend stores in localStorage only
+ * - Auth-gated via NextAuth session; only signed-in users can proxy
  */
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -29,7 +29,7 @@ interface ChatRequestBody {
   messages: Array<{ role: "user" | "assistant"; content: string }>;
   provider: Provider;
   apiKey: string;
-  /** Frontend-supplied tier hint: "fast" | "smart". Maps to provider-specific model id. */
+ /** Frontend-supplied tier hint: "fast" | "smart". Maps to provider-specific model id. */
   tier?: "fast" | "smart";
 }
 
@@ -125,7 +125,7 @@ async function streamOpenAi(
     const { value, done } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
-    // OpenAI SSE: each event terminated by `\n\n`. Lines start with `data: `.
+ // OpenAI SSE: each event terminated by `\n\n`. Lines start with `data: `.
     let nl;
     while ((nl = buffer.indexOf("\n\n")) >= 0) {
       const eventBlock = buffer.slice(0, nl);
@@ -141,7 +141,7 @@ async function streamOpenAi(
             controller.enqueue(sseEvent({ text: delta }));
           }
         } catch {
-          /* ignore malformed event */
+ /* ignore malformed event */
         }
       }
     }
@@ -155,8 +155,8 @@ async function streamGemini(
   tier: "fast" | "smart",
   messages: ChatRequestBody["messages"],
 ) {
-  // Gemini wants alternating user/model turns under `contents`, with the
-  // system prompt as a separate top-level field.
+ // Gemini wants alternating user/model turns under `contents`, with the
+ // system prompt as a separate top-level field.
   const contents = messages.map((m) => ({
     role: m.role === "assistant" ? "model" : "user",
     parts: [{ text: m.content }],
@@ -194,7 +194,7 @@ async function streamGemini(
         if (!data) continue;
         try {
           const parsed = JSON.parse(data);
-          // Gemini's response shape: candidates[0].content.parts[*].text
+ // Gemini's response shape: candidates[0].content.parts[*].text
           const parts = parsed?.candidates?.[0]?.content?.parts;
           if (Array.isArray(parts)) {
             for (const part of parts) {
@@ -204,7 +204,7 @@ async function streamGemini(
             }
           }
         } catch {
-          /* ignore malformed event */
+ /* ignore malformed event */
         }
       }
     }

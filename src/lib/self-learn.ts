@@ -69,7 +69,7 @@ export async function emitSignal(args: EmitSignalArgs): Promise<void> {
       [userId, type, JSON.stringify(payload), source],
     )
   } catch (err) {
-    // .self_learn must never block a user-facing path. Log + swallow.
+ // .self_learn must never block a user-facing path. Log + swallow.
     console.warn(
       `[self_learn] emitSignal failed (user=${userId} type=${type}):`,
       (err as Error)?.message?.slice(0, 200),
@@ -81,7 +81,7 @@ export async function emitSignal(args: EmitSignalArgs): Promise<void> {
  * Fire-and-forget wrapper. Use in latency-critical paths so signal emission
  * never blocks user response time. Example:
  *
- *   voidSafe(emitSignal({ db, userId, type: 'reload.completed', payload: {...} }))
+ * voidSafe(emitSignal({ db, userId, type: 'reload.completed', payload: {...} }))
  *
  * Equivalent to `void emitSignal(...).catch(() => {})` but cleaner at the
  * call site.
@@ -191,9 +191,9 @@ export function cadenceToSinceIso(cadence: 'weekly' | 'quarterly' | 'yearly' | '
  * injection into an LLM system prompt. Keeps token cost low and the LLM
  * doesn't see raw JSON. Example output:
  *
- *   - 2 hours ago: chatted with Amazon Orders card ("how much spent...")
- *   - yesterday: KYC completed
- *   - 3 days ago: card "Hyper Liquid Agent" created
+ * - 2 hours ago: chatted with Amazon Orders card ("how much spent...")
+ * - yesterday: KYC completed
+ * - 3 days ago: card "Hyper Liquid Agent" created
  *
  * Truncates noisy details to keep the prompt tight.
  */

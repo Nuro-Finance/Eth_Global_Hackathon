@@ -7,7 +7,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const auth = req.headers.get("authorization") || "";
   const url = req.nextUrl.pathname;
   
-  // Route to correct backend endpoint based on path
+ // Route to correct backend endpoint based on path
   const endpoint = url.includes("/read") 
     ? `${BACKEND}/notifications/${id}/read`
     : `${BACKEND}/notifications/${id}/dismiss`;

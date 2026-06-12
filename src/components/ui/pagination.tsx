@@ -42,44 +42,44 @@ function useResponsivePageCount(
  * -----------------------------------------------------------------------------------------------*/
 
 export interface PaginationInfo {
-  /** Current page index (0-based) */
+ /** Current page index (0-based) */
   pageIndex: number;
-  /** Number of items per page */
+ /** Number of items per page */
   pageSize: number;
-  /** Total number of items */
+ /** Total number of items */
   totalItems: number;
 }
 
 export interface PaginationProps {
-  /** Current pagination state */
+ /** Current pagination state */
   pagination: PaginationInfo;
-  /** Callback when page changes */
+ /** Callback when page changes */
   onPageChange: (pageIndex: number) => void;
-  /** Callback when page size changes */
+ /** Callback when page size changes */
   onPageSizeChange?: (pageSize: number) => void;
-  /** Available page sizes */
+ /** Available page sizes */
   pageSizes?: number[];
-  /** Label for "Showing" text */
+ /** Label for "Showing" text */
   showingLabel?: string;
-  /** Label for "to" text */
+ /** Label for "to" text */
   toLabel?: string;
-  /** Label for "of" text */
+ /** Label for "of" text */
   ofLabel?: string;
-  /** Label for items (e.g., "items", "transactions") */
+ /** Label for items (e.g., "items", "transactions") */
   itemsLabel?: string;
-  /** Label for previous button */
+ /** Label for previous button */
   previousLabel?: string;
-  /** Label for next button */
+ /** Label for next button */
   nextLabel?: string;
-  /** Additional class name */
+ /** Additional class name */
   className?: string;
-  /** Show items count info */
+ /** Show items count info */
   showItemsInfo?: boolean;
-  /** Show page numbers */
+ /** Show page numbers */
   showPageNumbers?: boolean;
-  /** Number of visible page numbers */
+ /** Number of visible page numbers */
   visiblePageCount?: number;
-  /** Page-size dropdown: Radix `side` (e.g. top when trigger sits near the bottom of a modal). */
+ /** Page-size dropdown: Radix `side` (e.g. top when trigger sits near the bottom of a modal). */
   pageSizeMenuSide?: "top" | "right" | "bottom" | "left";
 }
 
@@ -143,17 +143,17 @@ export function getPageNumbers(
   let start = Math.max(0, currentPage - halfVisible);
   let end = Math.min(totalPages - 1, currentPage + halfVisible);
 
-  // Adjust if we're near the beginning
+ // Adjust if we're near the beginning
   if (currentPage < halfVisible) {
     end = Math.min(visibleCount - 1, totalPages - 1);
   }
 
-  // Adjust if we're near the end
+ // Adjust if we're near the end
   if (currentPage > totalPages - halfVisible - 1) {
     start = Math.max(0, totalPages - visibleCount);
   }
 
-  // Add first page and ellipsis if needed
+ // Add first page and ellipsis if needed
   if (start > 0) {
     pages.push(0);
     if (start > 1) {
@@ -161,14 +161,14 @@ export function getPageNumbers(
     }
   }
 
-  // Add visible pages
+ // Add visible pages
   for (let i = start; i <= end; i++) {
     if (!pages.includes(i)) {
       pages.push(i);
     }
   }
 
-  // Add ellipsis and last page if needed
+ // Add ellipsis and last page if needed
   if (end < totalPages - 1) {
     if (end < totalPages - 2) {
       pages.push("ellipsis");
@@ -197,7 +197,7 @@ function PageSizeDropdownContent({
       align="end"
       side={side}
       sideOffset={6}
-      /* Base DropdownMenuContent uses min-w-[8rem] + p-1; override so shell matches WALLET only and panel hugs text. */
+ /* Base DropdownMenuContent uses min-w-[8rem] + p-1; override so shell matches WALLET only and panel hugs text. */
       className={cn(WALLET_GLASS_MENU_CONTENT, "!w-max !min-w-0 !p-0.5 !max-w-none")}
       style={{ minWidth: 0, width: "max-content" }}
     >
@@ -273,7 +273,7 @@ export function Pagination({
   const totalPages = getTotalPages(totalItems, pageSize);
   const { from, to } = getItemsRange(pageIndex, pageSize, totalItems);
 
-  // Use responsive page count - 3 on mobile, visiblePageCount on desktop
+ // Use responsive page count - 3 on mobile, visiblePageCount on desktop
   const responsivePageCount = useResponsivePageCount(visiblePageCount, 3);
   const hasPrevious = canGoPrevious(pageIndex);
   const hasNext = canGoNext(pageIndex, totalItems, pageSize);
@@ -415,19 +415,19 @@ export function Pagination({
  * -----------------------------------------------------------------------------------------------*/
 
 export interface SimplePaginationProps {
-  /** Whether there's a previous page */
+ /** Whether there's a previous page */
   canPrevious: boolean;
-  /** Whether there's a next page */
+ /** Whether there's a next page */
   canNext: boolean;
-  /** Callback for previous page */
+ /** Callback for previous page */
   onPrevious: () => void;
-  /** Callback for next page */
+ /** Callback for next page */
   onNext: () => void;
-  /** Label for previous button */
+ /** Label for previous button */
   previousLabel?: string;
-  /** Label for next button */
+ /** Label for next button */
   nextLabel?: string;
-  /** Additional class name */
+ /** Additional class name */
   className?: string;
 }
 

@@ -21,7 +21,7 @@ export function InputOTP({
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>, index: number) => {
     const val = e.target.value;
     if (val.length > 1) {
-      // Handle paste
+ // Handle paste
       const pastedData = val.slice(0, maxLength);
       onChange(pastedData);
       return;
@@ -32,7 +32,7 @@ export function InputOTP({
     const combinedValue = newValue.join("");
     onChange(combinedValue);
 
-    // Auto-focus next input
+ // Auto-focus next input
     if (val && index < maxLength - 1) {
       inputRefs.current[index + 1]?.focus();
     }

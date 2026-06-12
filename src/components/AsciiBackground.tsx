@@ -68,10 +68,10 @@ const fragment = `
 `;
 
 export type AsciiBackgroundProps = {
-  /**
-   * When true: fill the nearest positioned ancestor, same shader as login; canvas sits behind `children`.
-   * No extra chrome — only absolute canvas + blend on the canvas.
-   */
+ /**
+ * When true: fill the nearest positioned ancestor, same shader as login; canvas sits behind `children`.
+ * No extra chrome — only absolute canvas + blend on the canvas.
+ */
   embedded?: boolean;
   className?: string;
   children?: React.ReactNode;
@@ -95,7 +95,7 @@ export const AsciiBackground: React.FC<AsciiBackgroundProps> = ({
       !ua.includes("Chrome") &&
       !ua.includes("Chromium") &&
       !ua.includes("Android");
-    // Safari renders this effect louder + can show glyph sampling artifacts; match Chrome without touching it.
+ // Safari renders this effect louder + can show glyph sampling artifacts; match Chrome without touching it.
     const safariIntensity = 0.65;
 
     const renderer = new Renderer({ alpha: true, antialias: false });
@@ -157,7 +157,7 @@ export const AsciiBackground: React.FC<AsciiBackgroundProps> = ({
 
     const atlasTexture = new Texture(gl, {
       image: atlasCanvas,
-      // IMPORTANT: keep Chrome behavior untouched; Safari gets crisp nearest sampling + no mipmaps.
+ // IMPORTANT: keep Chrome behavior untouched; Safari gets crisp nearest sampling + no mipmaps.
       generateMipmaps: isSafari ? false : true,
       minFilter: isSafari ? gl.NEAREST : gl.LINEAR_MIPMAP_LINEAR,
       magFilter: isSafari ? gl.NEAREST : gl.LINEAR,

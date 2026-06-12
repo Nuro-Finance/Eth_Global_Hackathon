@@ -51,9 +51,9 @@ export async function syncCardBalanceFromIssuer(
     source,
   }
 
-  // Rate-limit backoff — if Issuer is currently throttling us, don't even
-  // try. Spares us from dogpiling their API during their rate-limit
-  // window AND spares our execution_log from noise. Serves cached balance.
+ // Rate-limit backoff — if Issuer is currently throttling us, don't even
+ // try. Spares us from dogpiling their API during their rate-limit
+ // window AND spares our execution_log from noise. Serves cached balance.
   if (Date.now() < backoffUntil) {
     await logSync(db, cardId, source, outcome, 'skipped', `in_backoff ${Math.ceil((backoffUntil - Date.now()) / 1000)}s remaining (after ${consecutiveFailures} consecutive failures)`)
     return outcome
@@ -62,7 +62,7 @@ export async function syncCardBalanceFromIssuer(
   let issuerBalanceCents: number | null = null
   try {
     issuerBalanceCents = await syncIssuerBalance(issuerUserId)
-    // Reset the failure counter on success
+ // Reset the failure counter on success
     consecutiveFailures = 0
   } catch (err: any) {
     const statusCode = err?.response?.status
@@ -88,11 +88,11 @@ export async function syncCardBalanceFromIssuer(
   outcome.drift = Math.abs(issuerBalanceUsd - oldBalance)
 
   if (outcome.drift < 0.01) {
-    // No meaningful change — skip write, skip log noise
+ // No meaningful change — skip write, skip log noise
     return outcome
   }
 
-  // High-drift alert: admin should investigate why our cache drifted this far
+ // High-drift alert: admin should investigate why our cache drifted this far
   if (outcome.drift >= DRIFT_ALERT_THRESHOLD_USD) {
     await reportWarning(
       'issuer',
@@ -158,6 +158,6 @@ async function logSync(
       ]
     )
   } catch {
-    // Logging must not block the sync path
+ // Logging must not block the sync path
   }
 }

@@ -6,7 +6,7 @@ export interface CategoryData {
 }
 
 export const categoryChartConfig = {
-    // Chart display settings
+ // Chart display settings
     chart: {
         height: 280,
         innerRadius: 55,
@@ -15,10 +15,10 @@ export const categoryChartConfig = {
         showLegend: true,
     },
 
-    // Total value displayed in center
+ // Total value displayed in center
     totalValue: 7700,
 
-    // Translation namespace for labels
+ // Translation namespace for labels
     translationNamespace: "Analytics",
 } as const;
 

@@ -35,7 +35,7 @@ export function ReceiveModal({
   open: boolean;
   onOpenChange: (next: boolean) => void;
   walletAddress: string;
-  /** Reserved — dev preview uses demo address from parent. */
+ /** Reserved — dev preview uses demo address from parent. */
   previewMode?: boolean;
 }) {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
@@ -68,7 +68,7 @@ export function ReceiveModal({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Silent fail; user can still read the address on screen
+ // Silent fail; user can still read the address on screen
     }
   };
 
@@ -121,7 +121,7 @@ export function ReceiveModal({
             <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto mb-5 flex h-[240px] w-[240px] items-center justify-center rounded-[18px] border border-white/10 bg-gradient-to-br from-white/[0.03] to-white/[0.01] p-4 sm:h-[260px] sm:w-[260px]">
                 {qrDataUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+ // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={qrDataUrl}
                     alt={`QR for ${walletAddress}`}

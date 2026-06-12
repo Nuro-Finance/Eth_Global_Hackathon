@@ -40,31 +40,31 @@ const defaultData = [
 ];
 
 interface AreaChartProps {
-  /** Chart data array */
+ /** Chart data array */
   data?: Array<Record<string, string | number>>;
-  /** Chart title */
+ /** Chart title */
   title?: string;
-  /** Primary area color */
+ /** Primary area color */
   primaryColor?: string;
-  /** Stroke color for the area line */
+ /** Stroke color for the area line */
   strokeColor?: string;
-  /** Bar fill color */
+ /** Bar fill color */
   barColor?: string;
-  /** Height of the chart container */
+ /** Height of the chart container */
   height?: string;
-  /** X-axis data key */
+ /** X-axis data key */
   xDataKey?: string;
-  /** Y-axis data key for area */
+ /** Y-axis data key for area */
   yDataKey?: string;
-  /** Y-axis data key for bars */
+ /** Y-axis data key for bars */
   barDataKey?: string;
-  /** Whether to show data point dots */
+ /** Whether to show data point dots */
   showDots?: boolean;
-  /** Animation duration in milliseconds */
+ /** Animation duration in milliseconds */
   animationDuration?: number;
-  /** Y-axis domain [min, max] */
+ /** Y-axis domain [min, max] */
   yDomain?: [number, number];
-  /** X-axis labels to display */
+ /** X-axis labels to display */
   xAxisLabels?: string[];
 }
 
@@ -91,14 +91,14 @@ const AreaChart = forwardRef<HTMLDivElement, AreaChartProps>(
   ) => {
     const t = useTranslations("AreaChart");
 
-    // Stable gradient IDs (avoid calling Math.random inline multiple times)
+ // Stable gradient IDs (avoid calling Math.random inline multiple times)
     const areaGradientId = `areaGradient-${Math.random()
       .toString(36)
       .slice(2)}`;
     const barGradientId = `barGradient-${Math.random().toString(36).slice(2)}`;
 
-    // Custom Tooltip Component
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ // Custom Tooltip Component
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const CustomTooltip = ({ active, payload, label }: any) => {
       if (active && payload && payload.length) {
         return (
@@ -134,7 +134,7 @@ const AreaChart = forwardRef<HTMLDivElement, AreaChartProps>(
       return null;
     };
 
-    // Generate Y-axis labels based on domain
+ // Generate Y-axis labels based on domain
     const generateYAxisLabels = () => {
       const [min, max] = yDomain;
       const step = (max - min) / 4;

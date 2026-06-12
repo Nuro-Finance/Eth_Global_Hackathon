@@ -12,19 +12,19 @@ interface CardInfoGridProps {
   card: Card;
   isLocked?: boolean;
   onReloadClick?: () => void;
-  /** Opens the sidebar Nuro AI chat panel (Agent Cards). */
+ /** Opens the sidebar Nuro AI chat panel (Agent Cards). */
   onChatClick?: () => void;
-  /** Defaults to "Reload Card". */
+ /** Defaults to "Reload Card". */
   primaryCtaLabel?: string;
-  /**
-   * 2026-05-26 reveal flow (lifted from CardListItem so the same hook drives
-   * both compressed-hero PAN slot AND full-hero grid cells).
-   */
+ /**
+ * 2026-05-26 reveal flow (lifted from CardListItem so the same hook drives
+ * both compressed-hero PAN slot AND full-hero grid cells).
+ */
   secretsRevealed?: boolean;
   secretsLoading?: boolean;
   secrets?: { pan: string | null; cvv: string | null; expiry: string | null } | null;
   onToggleSecrets?: () => void;
-  /** User refresh — pulse overlay on numeric fields without layout shift. */
+ /** User refresh — pulse overlay on numeric fields without layout shift. */
   isRefreshing?: boolean;
 }
 

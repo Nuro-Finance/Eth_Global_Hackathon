@@ -30,7 +30,7 @@ export function AnalyticsGrid() {
       .catch(() => {});
   }, [session]);
 
-  // Translate stats titles, add icons, and override values from API if available
+ // Translate stats titles, add icons, and override values from API if available
   const translatedStats = ANALYTICS_STATS_DATA.map((stat) => {
     const IconComponent =
       ANALYTICS_ICONS[stat.iconName as keyof typeof ANALYTICS_ICONS];

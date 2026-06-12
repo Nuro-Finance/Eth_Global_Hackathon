@@ -93,7 +93,7 @@ function WithdrawStep1({
   usingSignupAddress: boolean;
   setUsingSignupAddress: (v: boolean) => void;
   variant?: "default" | "modal";
-  /** Modal: primary CTA lives inside the step column (same as `ReloadOverview`). */
+ /** Modal: primary CTA lives inside the step column (same as `ReloadOverview`). */
   footerAction?: React.ReactNode;
 }) {
   const isModal = variant === "modal";
@@ -432,9 +432,9 @@ type WithdrawFlowProps = {
   onNext?: () => void;
   onBack: () => void;
   onClose: () => void;
-  /** Shell matches `ReloadModal` when `modal`. */
+ /** Shell matches `ReloadModal` when `modal`. */
   variant?: "default" | "modal";
-  /** Modal shell renders its own pagination row. */
+ /** Modal shell renders its own pagination row. */
   hideProgressDots?: boolean;
   paginationStripRef?: React.RefObject<HTMLDivElement | null>;
   onStepChange?: (step: number, meta?: { isError?: boolean }) => void;
@@ -459,7 +459,7 @@ export const WithdrawFlow = forwardRef<WithdrawFlowHandle, WithdrawFlowProps>(fu
   const [customWithdrawAddress, setCustomWithdrawAddress] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [withdrawSubmitError, setWithdrawSubmitError] = useState(false);
-  /** After POST succeeds, poll `/api/card-transactions` for a new `withdrawal` row (same idea as reload step 3). */
+ /** After POST succeeds, poll `/api/card-transactions` for a new `withdrawal` row (same idea as reload step 3). */
   const [withdrawLedgerWatch, setWithdrawLedgerWatch] = useState(false);
   const withdrawLedgerBaselineMsRef = useRef<number | null>(null);
   const withdrawLedgerMatchedRef = useRef(false);
@@ -564,7 +564,7 @@ export const WithdrawFlow = forwardRef<WithdrawFlowHandle, WithdrawFlowProps>(fu
           }
         }
       } catch {
-        /* ignore */
+ /* ignore */
       }
     };
     void tick();

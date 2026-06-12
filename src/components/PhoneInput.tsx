@@ -61,7 +61,7 @@ const PhoneInput = React.forwardRef<HTMLDivElement, PhoneInputProps>(
       PhoneValue | undefined
     >(value);
 
-    // Filter countries based on search
+ // Filter countries based on search
     const filteredCountries = React.useMemo(() => {
       if (!searchQuery) return countries;
       return countries.filter((country) => {
@@ -76,13 +76,13 @@ const PhoneInput = React.forwardRef<HTMLDivElement, PhoneInputProps>(
       });
     }, [countries, searchQuery]);
 
-    // Handle country selection
+ // Handle country selection
     const handleCountrySelect = (country: Country) => {
       setSelectedCountry(country);
       setIsOpen(false);
       setSearchQuery("");
 
-      // Update phone number with new country
+ // Update phone number with new country
       if (phoneNumber) {
         try {
           const parsed = parsePhoneNumber(phoneNumber);
@@ -94,7 +94,7 @@ const PhoneInput = React.forwardRef<HTMLDivElement, PhoneInputProps>(
             onChange?.(newNumber as PhoneValue);
           }
         } catch {
-          // If parsing fails, just set the country code
+ // If parsing fails, just set the country code
           const newNumber = `+${getCountryCallingCode(country)}` as PhoneValue;
           setPhoneNumber(newNumber);
           onChange?.(newNumber);
@@ -102,12 +102,12 @@ const PhoneInput = React.forwardRef<HTMLDivElement, PhoneInputProps>(
       }
     };
 
-    // Handle phone number change
+ // Handle phone number change
     const handlePhoneChange = (newValue: PhoneValue) => {
       setPhoneNumber(newValue);
       onChange?.(newValue);
 
-      // Auto-detect country from phone number
+ // Auto-detect country from phone number
       if (newValue) {
         try {
           const parsed = parsePhoneNumber(newValue);
@@ -115,12 +115,12 @@ const PhoneInput = React.forwardRef<HTMLDivElement, PhoneInputProps>(
             setSelectedCountry(parsed.country);
           }
         } catch {
-          // Ignore parsing errors
+ // Ignore parsing errors
         }
       }
     };
 
-    // Get country flag component - rectangle style (consistent app-wide)
+ // Get country flag component - rectangle style (consistent app-wide)
     const getCountryFlag = (country: Country) => {
       const Flag = flags[country];
       return Flag ? (
@@ -132,7 +132,7 @@ const PhoneInput = React.forwardRef<HTMLDivElement, PhoneInputProps>(
       );
     };
 
-    // Get country name
+ // Get country name
     const getCountryName = (country: Country) => {
       try {
         return (
@@ -144,11 +144,11 @@ const PhoneInput = React.forwardRef<HTMLDivElement, PhoneInputProps>(
       }
     };
 
-    // Validate phone number
+ // Validate phone number
     const isValid = phoneNumber ? isValidPhoneNumber(phoneNumber) : true;
     const hasError = errorMessage || (!isValid && phoneNumber);
 
-    // Update internal state when external value changes
+ // Update internal state when external value changes
     React.useEffect(() => {
       if (value !== undefined) {
         setPhoneNumber(value);

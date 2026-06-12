@@ -12,12 +12,12 @@
 //
 // Design:
 // - Env-gated: when ONEINCH_API_KEY is missing, every call returns null so
-//   the aggregator silently skips this source. Mirrors the Google OAuth
-//   pattern — no "accidentally-active-on-missing-key" footgun.
+// the aggregator silently skips this source. Mirrors the Google OAuth
+// pattern — no "accidentally-active-on-missing-key" footgun.
 // - 20s in-process cache keyed on (chainId, src, dst, amount). Safe to
-//   call per-keystroke.
+// call per-keystroke.
 // - Returns null on any error so the aggregator's failedSources surface
-//   captures the "1inch errored but 0x won" case without throwing.
+// captures the "1inch errored but 0x won" case without throwing.
 
 import axios, { AxiosInstance } from 'axios'
 
@@ -37,7 +37,7 @@ function client(): AxiosInstance | null {
     timeout: 8000,
   })
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+ // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { instrumentAxios } = require('./helm')
     instrumentAxios(_client, 'oneinch-client')
   } catch { /* skip */ }
@@ -82,9 +82,9 @@ export async function getOneInchQuote(
 
   const usdc = USDC_BY_CHAIN[chainId]
   if (!usdc) {
-    // Chain not in our 1inch support map. Silently skip; aggregator
-    // keeps 0x's answer (or degrades). Log only once per chain so we
-    // don't spam on high-traffic unsupported paths.
+ // Chain not in our 1inch support map. Silently skip; aggregator
+ // keeps 0x's answer (or degrades). Log only once per chain so we
+ // don't spam on high-traffic unsupported paths.
     return null
   }
 
@@ -104,14 +104,14 @@ export async function getOneInchQuote(
     const data = res.data
     if (!data?.dstAmount) return null
 
-    // USDC is 6 decimals on every supported chain.
+ // USDC is 6 decimals on every supported chain.
     const buyAmountUsd = Number(data.dstAmount) / 1e6
-    // 1inch doesn't return a worst-case out of the box — we apply our
-    // own slippage envelope so the aggregator's comparison is fair.
+ // 1inch doesn't return a worst-case out of the box — we apply our
+ // own slippage envelope so the aggregator's comparison is fair.
     const minBuyAmountUsd = buyAmountUsd * (1 - slippageBps / 10_000)
 
-    // Flatten protocols nested [[[...]]] into a flat unique list of
-    // venue names for the route badge.
+ // Flatten protocols nested [[[...]]] into a flat unique list of
+ // venue names for the route badge.
     const routeProtocols = Array.from(
       new Set(
         (data.protocols || []).flatMap((path) =>
@@ -131,12 +131,12 @@ export async function getOneInchQuote(
   } catch (err: any) {
     const status = err?.response?.status
     if (status === 400 || status === 404) {
-      // "No route" or unsupported pair — fall through silently.
+ // "No route" or unsupported pair — fall through silently.
       return null
     }
     if (status === 401 || status === 403) {
-      // Bad / exhausted API key. Log once prominently, then fail silent
-      // for subsequent calls so we don't flood the log.
+ // Bad / exhausted API key. Log once prominently, then fail silent
+ // for subsequent calls so we don't flood the log.
       console.warn('[1inch] auth failure — API key missing or exhausted?')
       return null
     }

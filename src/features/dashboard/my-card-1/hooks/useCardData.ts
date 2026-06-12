@@ -42,7 +42,7 @@ export function useCardData(): UseCardDataResult {
         });
         if (!res.ok) throw new Error(`Failed to fetch cards (${res.status})`);
         const data = await res.json();
-        // Backend returns array; take the first active card
+ // Backend returns array; take the first active card
         const cards: CardData[] = Array.isArray(data) ? data : data.cards ?? [];
         setCard(cards[0] ?? null);
       } catch (err) {

@@ -39,9 +39,9 @@ export function KycReloadHint() {
         const data = await sr.json();
         const status = String(data?.status || "");
         if (cancelled) return;
-        // 2026-05-25: was just `status === "approved" || status === "active"`,
-        // which left out 'verified', 'kyc_complete', etc. that Issuer also uses.
-        // Source of truth for verified-synonyms: src/lib/kyc-status.
+ // 2026-05-25: was just `status === "approved" || status === "active"`,
+ // which left out 'verified', 'kyc_complete', etc. that Issuer also uses.
+ // Source of truth for verified-synonyms: src/lib/kyc-status.
         setPhase(isKycVerified(status) ? "ok" : "needs-kyc");
       } catch {
         if (!cancelled) setPhase("ok"); // fail soft
@@ -56,7 +56,7 @@ export function KycReloadHint() {
     try {
       window.dispatchEvent(new Event("nuro:verify-kyc"));
     } catch {
-      /* noop — older browsers */
+ /* noop — older browsers */
     }
   };
 

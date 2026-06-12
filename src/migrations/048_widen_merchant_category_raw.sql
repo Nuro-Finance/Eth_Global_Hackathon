@@ -3,14 +3,14 @@
 -- S35 M11 Day-4. The 30s Issuer→DB→FE sync loop has been silently failing
 -- since Issuer started returning longer MCC descriptions. Concrete repro:
 -- CAFE WEST returns merchantCategory =
---   "Colleges, Universities, Professional Schools, and Junior Colleges"
+-- "Colleges, Universities, Professional Schools, and Junior Colleges"
 -- which is 65 chars — overflows the existing varchar(50) column. Postgres
 -- aborts the INSERT with `value too long for type character varying(50)`,
 -- the for-loop in syncIssuerTransactions throws, the watermark never
 -- advances, and EVERY subsequent sync hits the same failure mode for as
 -- long as the offending tx is in the 24h lookback window.
 --
--- User-visible symptom: Richard's transactions tab is 5 rows behind reality
+-- User-visible symptom: transactions tab is 5 rows behind reality
 -- (latest visible row is May 7 9:32 AM; Issuer already has rows up through
 -- May 8 01:51 AM).
 --

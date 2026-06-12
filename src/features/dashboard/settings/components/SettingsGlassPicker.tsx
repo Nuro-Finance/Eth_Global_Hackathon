@@ -24,7 +24,7 @@ interface SettingsGlassPickerProps {
   value: string;
   onValueChange: (value: string) => void;
   options: SettingsGlassPickerOption[];
-  /** Merged into trigger button */
+ /** Merged into trigger button */
   triggerClassName?: string;
   ariaLabel?: string;
 }

@@ -35,13 +35,13 @@ export default function PrivyAuthSync() {
 
     if (!user) return;
     if (lastSyncedPrivyId.current === user.id) {
-      // Day-5 fix: previously re-fired hydrateFromPrivyUser on every Privy
-      // re-render, which fully REPLACED the Redux user — clobbering the
-      // backend overrides written by BackendUserSync (firstName/lastName/
-      // name from /api/users/me). That race meant the sidebar would flicker
-      // back to "Nuro User <digits>" any time Privy re-emitted. The Privy
-      // user object can't actually mutate while id is stable, so re-syncing
-      // adds nothing and corrupts the canonical state. Skip.
+ // Day-5 fix: previously re-fired hydrateFromPrivyUser on every Privy
+ // re-render, which fully REPLACED the Redux user — clobbering the
+ // backend overrides written by BackendUserSync (firstName/lastName/
+ // name from /api/users/me). That race meant the sidebar would flicker
+ // back to "Nuro User <digits>" any time Privy re-emitted. The Privy
+ // user object can't actually mutate while id is stable, so re-syncing
+ // adds nothing and corrupts the canonical state. Skip.
       return;
     }
     lastSyncedPrivyId.current = user.id;

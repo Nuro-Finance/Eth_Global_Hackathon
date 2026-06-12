@@ -3,11 +3,11 @@
 --
 -- Adds the card_settlements queue + users.payout_destination preference.
 -- Intentionally open-ended:
---   - payout_destination is VARCHAR(100) with NO CHECK constraint so future
---     destinations (agent:xxx, user:xxx, community:xxx, external:0x..., reinvest:xxx)
---     can land without a new migration.
---   - status is VARCHAR(50) with NO CHECK so app-level state machine can evolve.
---   - metadata JSONB for community tags, gamification, market context, etc.
+-- - payout_destination is VARCHAR(100) with NO CHECK constraint so future
+-- destinations (agent:xxx, user:xxx, community:xxx, external:0x..., reinvest:xxx)
+-- can land without a new migration.
+-- - status is VARCHAR(50) with NO CHECK so app-level state machine can evolve.
+-- - metadata JSONB for community tags, gamification, market context, etc.
 
 CREATE TABLE IF NOT EXISTS card_settlements (
     id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),

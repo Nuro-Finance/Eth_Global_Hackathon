@@ -25,7 +25,7 @@ export function markWelcomeSeenClient(userId: string): void {
   try {
     sessionStorage.setItem(WELCOME_COOKIE, userId);
   } catch {
-    /* private mode / disabled storage */
+ /* private mode / disabled storage */
   }
 }
 

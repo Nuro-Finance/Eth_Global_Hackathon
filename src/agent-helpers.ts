@@ -12,7 +12,7 @@ export type AgentBetStatus = 'queued' | 'open' | 'won' | 'lost' | 'cancelled'
 /**
  * PnL for a resolved bet.
  * Won: shares = amount / entry_price; each winning share redeems 1 USDC on Polymarket.
- *      PnL = shares - amount = amount/entry_price - amount.
+ * PnL = shares - amount = amount/entry_price - amount.
  * Lost: PnL = -amount.
  */
 export function calculatePnL(amount: number, entryPrice: number, won: boolean): number {
@@ -81,7 +81,7 @@ export function shouldEnqueueCardSettlement(payoutDestination: string | null | u
  * Expected on-chain agent balance derived from ledger facts.
  * Used by reconcileAgentPnL to detect silent drift.
  *
- *   expected = total_funded - total_invested + won_payouts_sum - total_swept
+ * expected = total_funded - total_invested + won_payouts_sum - total_swept
  *
  * A drift between this and the on-chain balance > $0.50 surfaces an alert —
  * same pattern as Sprint D card balance drift telemetry.

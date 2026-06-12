@@ -12,7 +12,7 @@
 -- show a friendly label ("nuro_mcp_a3f9…") in the dashboard list view
 -- without revealing the secret.
 --
--- BYOK pattern (Richard's 2026-05-25 epiphany): users plug Nuro MCP into
+-- BYOK pattern ( 2026-05-25 epiphany): users plug Nuro MCP into
 -- their own AI agent. Their agent talks to ours via these tools, scoped
 -- strictly to the user's own data via the bearer-token → user_id resolution.
 -- ============================================================================
@@ -37,9 +37,9 @@ CREATE INDEX IF NOT EXISTS idx_nuro_mcp_keys_active ON nuro_mcp_keys(user_id, re
 -- Write-confirmation tokens for destructive MCP tools.
 -- ============================================================================
 -- Tools like set_card_limit + freeze_card are gated behind a two-call dance:
---   1. First call → returns { requires_confirmation, confirmation_code, expires_in_seconds }
---   2. User confirms with their AI → AI calls again with confirmation_code
---   3. Server verifies code matches + not expired + not yet used, then fires
+-- 1. First call → returns { requires_confirmation, confirmation_code, expires_in_seconds }
+-- 2. User confirms with their AI → AI calls again with confirmation_code
+-- 3. Server verifies code matches + not expired + not yet used, then fires
 --
 -- This is the prompt-injection defense layer. A malicious page can't trick a
 -- user's AI into freezing their card by just sending one tool call — the AI
@@ -63,4 +63,4 @@ CREATE TABLE IF NOT EXISTS nuro_mcp_write_confirmations (
 CREATE INDEX IF NOT EXISTS idx_mcp_confirms_user ON nuro_mcp_write_confirmations(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_mcp_confirms_code_active ON nuro_mcp_write_confirmations(confirmation_code) WHERE used_at IS NULL;
 
--- Cleanup job recommendation: DELETE FROM nuro_mcp_write_confirmations WHERE expires_at < now() - interval '1 day';
+-- Cleanup job recommendation: DELETE FROM nuro_mcp_write_confirmations WHERE expires_at < now - interval '1 day';

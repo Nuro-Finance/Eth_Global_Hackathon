@@ -21,7 +21,7 @@ export function formatUSD(amount: number): string {
 /**
  * Format USD with a leading sign.
  * Example: (153.5, true) → "+$153.50"
- *          (153.5, false) → "-$153.50"
+ * (153.5, false) → "-$153.50"
  */
 export function formatSignedUSD(amount: number, isIncoming: boolean): string {
     return `${isIncoming ? "+" : "-"}${formatUSD(amount)}`;

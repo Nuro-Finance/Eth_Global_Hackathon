@@ -31,7 +31,7 @@ export function SearchAndFilters({
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const t = useTranslations("Transactions");
 
-  // Quick filter options — match actual DB transaction types
+ // Quick filter options — match actual DB transaction types
   const quickFilters: QuickFilter[] = [
     { label: "Income", key: "income", transactionType: "deposit" },
     { label: "Debits", key: "debits", transactionType: "purchase" },
@@ -39,7 +39,7 @@ export function SearchAndFilters({
     { label: "Complete", key: "completed", status: t("completed") },
   ];
 
-  // Toggle category filter
+ // Toggle category filter
   const toggleFilter = (filter: QuickFilter) => {
     if (filter.category) {
       const currentFilters =
@@ -82,7 +82,7 @@ export function SearchAndFilters({
     }
   };
 
-  // Check if filter is active
+ // Check if filter is active
   const isFilterActive = (filter: QuickFilter) => {
     if (filter.category) {
       const categoryFilters =

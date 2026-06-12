@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS agent_fundings (
     user_id           VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     amount            NUMERIC(12,6) NOT NULL,
     status            VARCHAR(30) NOT NULL DEFAULT 'pending',
-    -- pending | burning | attesting | completed | failed | skipped_observe_only
+ -- pending | burning | attesting | completed | failed | skipped_observe_only
     burn_tx_hash      VARCHAR(100),
     mint_tx_hash      VARCHAR(100),
     error_message     TEXT,
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS agent_profit_sweeps (
     user_id           VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     amount            NUMERIC(12,6) NOT NULL,
     status            VARCHAR(30) NOT NULL DEFAULT 'pending',
-    -- pending | burning | attesting | completed | failed
+ -- pending | burning | attesting | completed | failed
     burn_tx_hash      VARCHAR(100),
     mint_tx_hash      VARCHAR(100),
     destination       VARCHAR(50),  -- snapshot of users.payout_destination at enqueue

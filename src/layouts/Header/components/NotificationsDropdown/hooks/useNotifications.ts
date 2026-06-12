@@ -47,7 +47,7 @@ export function useNotifications() {
       .catch((err) => console.error("[useNotifications] refetch failed:", err));
   }, [token, mapApiNotifications]);
 
-  // Fetch notifications on mount
+ // Fetch notifications on mount
   useEffect(() => {
     if (DESIGN_MODE) {
       setNotifications(
@@ -84,7 +84,7 @@ export function useNotifications() {
       .finally(() => setIsLoading(false));
   }, [token, mapApiNotifications]);
 
-  // In-flight signal: header pill decays after 10s; bell entry stays until read/dismiss or server refetch replaces it.
+ // In-flight signal: header pill decays after 10s; bell entry stays until read/dismiss or server refetch replaces it.
   useEffect(() => {
     const unsub = subscribeDashboardInFlightOperation((kind) => {
       const kindPrefix = `${LOCAL_IN_FLIGHT_ID_PREFIX}${kind}-`;
@@ -114,7 +114,7 @@ export function useNotifications() {
 
   const markAsRead = useCallback(
     async (id: string) => {
-      // Mark as read AND remove from view
+ // Mark as read AND remove from view
       setNotifications((prev) => prev.filter((n) => n.id !== id));
       if (id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX)) return;
       if (DESIGN_MODE) return;

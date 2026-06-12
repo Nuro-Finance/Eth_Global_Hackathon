@@ -19,7 +19,7 @@ export default function ProgressLink({
   const { start } = useProgress();
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    // Only start progress for regular clicks (not cmd+click, ctrl+click, etc.)
+ // Only start progress for regular clicks (not cmd+click, ctrl+click, etc.)
     if (
       !e.ctrlKey && 
       !e.metaKey && 
@@ -30,7 +30,7 @@ export default function ProgressLink({
       start();
     }
     
-    // Call original onClick if provided
+ // Call original onClick if provided
     onClick?.(e);
   };
 

@@ -7,14 +7,14 @@
  * showing $0 used / $0 limit / no categories — visually empty in the
  * demo). Now derives:
  *
- *   - dailyUsed: today's outgoing transactions, summed
- *   - dailyCap:  0 for now -- real card-level spending caps need a backend
- *                aggregation (post-pitch)
- *   - categories: top 4 categories from the last 30 days, sorted by share
+ * - dailyUsed: today's outgoing transactions, summed
+ * - dailyCap: 0 for now -- real card-level spending caps need a backend
+ * aggregation (post-pitch)
+ * - categories: top 4 categories from the last 30 days, sorted by share
  *
  * Output shape matches CardUsageLimitsPanel's expected `data` prop:
- *   { dailyUsed: number, dailyCap: number,
- *     categories: { key: string; share: number; label: string }[] }
+ * { dailyUsed: number, dailyCap: number,
+ * categories: { key: string; share: number; label: string }[] }
  */
 
 import { useMemo } from "react";
@@ -40,7 +40,7 @@ function capitalize(s: string): string {
 }
 
 interface UseCardUsageOptions {
-  /** Optional cardId to filter transactions to one specific card. */
+ /** Optional cardId to filter transactions to one specific card. */
   cardId?: string;
 }
 
@@ -54,7 +54,7 @@ export function useCardUsage(options: UseCardUsageOptions = {}): CardUsageData {
       return EMPTY;
     }
 
-    // Filter to a specific card if requested
+ // Filter to a specific card if requested
     const tx = options.cardId
       ? transactions.filter((t) => (t as { cardId?: string }).cardId === options.cardId)
       : transactions;
@@ -77,12 +77,12 @@ export function useCardUsage(options: UseCardUsageOptions = {}): CardUsageData {
       const txDate = new Date(t.date);
       if (Number.isNaN(txDate.getTime())) continue;
 
-      // Today's spending -> dailyUsed
+ // Today's spending -> dailyUsed
       if (txDate >= todayStart) {
         dailyUsed += t.amount;
       }
 
-      // Last 30 days -> category breakdown
+ // Last 30 days -> category breakdown
       if (txDate >= thirtyAgo) {
         const cat = (t.category || "other").toLowerCase();
         byCategory[cat] = (byCategory[cat] || 0) + t.amount;
@@ -106,8 +106,8 @@ export function useCardUsage(options: UseCardUsageOptions = {}): CardUsageData {
 
     return {
       dailyUsed,
-      // dailyCap stays 0 until /api/cards/{id}/usage exposes real spending
-      // caps -- post-May-14 backend work.
+ // dailyCap stays 0 until /api/cards/{id}/usage exposes real spending
+ // caps -- post-May-14 backend work.
       dailyCap: 0,
       categories,
     };

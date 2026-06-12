@@ -11,16 +11,16 @@ import { sidebarNavigationConfig, NAVIGATION_ROUTES } from "../../Sidebar/config
 export function Breadcrumbs({ scrolled = false }: { scrolled?: boolean }) {
   const pathname = usePathname();
 
-  // next-intl pathname is locale-free (e.g. /dashboard/overview-2)
+ // next-intl pathname is locale-free (e.g. /dashboard/overview-2)
   const cleanPath =
     typeof pathname === "string" && pathname.startsWith("/")
       ? pathname
       : "/dashboard";
   
-  // Split path into segments and filter out empty ones
+ // Split path into segments and filter out empty ones
   const segments = cleanPath.split("/").filter(Boolean);
   
-  // /dashboard is now the primary Overview page.
+ // /dashboard is now the primary Overview page.
   if (
     segments.length === 0 ||
     (segments.length === 1 && segments[0]!.toLowerCase() === "dashboard")
@@ -39,11 +39,11 @@ export function Breadcrumbs({ scrolled = false }: { scrolled?: boolean }) {
     );
   }
 
-  // Generate breadcrumb trail
+ // Generate breadcrumb trail
   const breadcrumbTrail = [];
   let currentPath = "";
 
-  // Always start with Home
+ // Always start with Home
   breadcrumbTrail.push({
     label: "Home",
     href: NAVIGATION_ROUTES.DASHBOARD,
@@ -51,34 +51,34 @@ export function Breadcrumbs({ scrolled = false }: { scrolled?: boolean }) {
     isLast: false
   });
 
-  // For dashboard apps, often "dashboard" is a parent segment we can ignore or group
-  // But let's build it dynamically from the config
+ // For dashboard apps, often "dashboard" is a parent segment we can ignore or group
+ // But let's build it dynamically from the config
   
   segments.forEach((segment, index) => {
     currentPath += `/${segment}`;
     
-    // Skip the "dashboard" segment if it's the first one, as "Home" covers it
+ // Skip the "dashboard" segment if it's the first one, as "Home" covers it
     if (segment.toLowerCase() === "dashboard" && index === 0) return;
 
-    // Find label from sidebar config
+ // Find label from sidebar config
     const configItem = sidebarNavigationConfig.find(item => item.href === currentPath || item.href.includes(currentPath));
     
-    // If not found in config, try to capitalize the segment
+ // If not found in config, try to capitalize the segment
     let label = configItem ? configItem.labelKey : segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, " ");
     
-    // Specific overrides for overview variants
+ // Specific overrides for overview variants
     if (segment === "overview-2" || segment === "overview-3" || segment === "dashboard") {
       label = "Home";
     }
 
-    // Match product casing for specific routes
+ // Match product casing for specific routes
     if (!configItem && segment === "my-wallet") label = "My Wallet";
 
-    // Handle "Cards" parent label for My Card pages if needed
-    // In this specific dashboard, "My Card" is under "CARDS" section
+ // Handle "Cards" parent label for My Card pages if needed
+ // In this specific dashboard, "My Card" is under "CARDS" section
     if (segment === "my-card" || segment === "my-card-v2" || segment === "agent-cards") {
-        // We can optionally add "Cards" as a parent if it's not already there
-        // But let's stick to the segments for now to keep it simple and clean
+ // We can optionally add "Cards" as a parent if it's not already there
+ // But let's stick to the segments for now to keep it simple and clean
     }
 
     breadcrumbTrail.push({

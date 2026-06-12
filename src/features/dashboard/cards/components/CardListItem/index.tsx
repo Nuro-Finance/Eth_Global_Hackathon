@@ -43,32 +43,32 @@ interface CardListItemProps {
   onLockToggle: (cardId: string) => void;
   onDelete: (cardId: string) => void;
   onReloadClick?: () => void;
-  /** Opens the sidebar Nuro AI chat panel (Agent Cards). */
+ /** Opens the sidebar Nuro AI chat panel (Agent Cards). */
   onChatClick?: () => void;
   onWithdrawClick?: () => void;
   onTransactionsClick?: () => void;
-  /** Defaults to "Reload Card". */
+ /** Defaults to "Reload Card". */
   primaryCtaLabel?: string;
-  /** Hide Active/Frozen/Inactive status pill (first-time inactive card). */
+ /** Hide Active/Frozen/Inactive status pill (first-time inactive card). */
   hideStatusBadge?: boolean;
-  /** Menu opens; rows are not selectable until the card is active. */
+ /** Menu opens; rows are not selectable until the card is active. */
   menuActionsDisabled?: boolean;
-  /**
-   * 2026-05-25: optional footer slot that renders INSIDE the card's outer
-   * container (same bg + border + rounded corners). Used to mount the
-   * inline per-card chat so it visually merges with the card surface
-   * rather than rendering as a sibling div below. Per Richard: "one
-   * living breathing div, not a div below it that's an antiquated design."
-   */
+ /**
+ * 2026-05-25: optional footer slot that renders INSIDE the card's outer
+ * container (same bg + border + rounded corners). Used to mount the
+ * inline per-card chat so it visually merges with the card surface
+ * rather than rendering as a sibling div below. Per : "one
+ * living breathing div, not a div below it that's an antiquated design."
+ */
   footerSlot?: React.ReactNode;
-  /**
-   * 2026-05-25 v2 (Council Variant B — Card Flips to Console):
-   * When true, the hero (credit card visual + meta + info grid) collapses
-   * to a thin horizontal strip and the chat console takes center stage.
-   * Driven by InlineCardChat's onExpandedChange callback via CardsList.
-   */
+ /**
+ * 2026-05-25 v2 (Council Variant B — Card Flips to Console):
+ * When true, the hero (credit card visual + meta + info grid) collapses
+ * to a thin horizontal strip and the chat console takes center stage.
+ * Driven by InlineCardChat's onExpandedChange callback via CardsList.
+ */
   isChatExpanded?: boolean;
-  /** Header refresh — skeleton numeric fields in the info grid. */
+ /** Header refresh — skeleton numeric fields in the info grid. */
   isRefreshing?: boolean;
 }
 
@@ -87,7 +87,7 @@ const ACTION_ICONS: Record<CardActionType, typeof ArrowRightLeft> = {
 };
 
 // V0 Council spring — stiffness 240 / damping 28 = brisk-but-soft animation.
-// 2026-05-25 v6 revert per Richard: v4 felt right, v5 specialist changes
+// 2026-05-25 v6 revert per : v4 felt right, v5 specialist changes
 // over-tuned. Back to symmetric spring + single-ref measurement + popLayout.
 const HERO_SPRING = { type: "spring" as const, stiffness: 240, damping: 28 };
 const FADE = { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const };
@@ -95,15 +95,15 @@ const FADE = { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const };
 /**
  * useCardSecretsReveal — eye-icon-driven PAN/CVV/expiry reveal flow.
  *
- * 2026-05-26 per Richard: port the existing overviewHero reveal pattern to
+ * 2026-05-26 per : port the existing overviewHero reveal pattern to
  * the per-card chat UI. User taps eye → fetch /api/cards/:id/secrets → swap
  * masked last-4 for the real PAN + show CVV + expiry.
  *
  * State machine:
- *   idle          eye visible, masked last-4 showing
- *   loading       eye disabled, skeleton in slot, fetch in flight
- *   revealed      EyeOff visible, real PAN + CVV + expiry showing
- *   error         falls back to masked, eye re-enabled
+ * idle eye visible, masked last-4 showing
+ * loading eye disabled, skeleton in slot, fetch in flight
+ * revealed EyeOff visible, real PAN + CVV + expiry showing
+ * error falls back to masked, eye re-enabled
  *
  * Drops revealed state on cardId change so we never leak the prior card's
  * secrets onto a freshly-mounted row.
@@ -115,7 +115,7 @@ function useCardSecretsReveal(cardId: string) {
   const [secrets, setSecrets] = useState<{ pan: string | null; cvv: string | null; expiry: string | null } | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Reset on card change — never bleed across cards.
+ // Reset on card change — never bleed across cards.
   useEffect(() => {
     setRevealed(false);
     setSecrets(null);
@@ -124,12 +124,12 @@ function useCardSecretsReveal(cardId: string) {
 
   const toggle = useCallback(async () => {
     if (loading) return;
-    // Hide back to masked.
+ // Hide back to masked.
     if (revealed) {
       setRevealed(false);
       return;
     }
-    // Already fetched — just re-show.
+ // Already fetched — just re-show.
     if (secrets) {
       setRevealed(true);
       return;
@@ -141,8 +141,8 @@ function useCardSecretsReveal(cardId: string) {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!res.ok) {
-        // 429 (rate limit) / 500 — sentinel keeps loading false + reveal false
-        // so the slots fall back to masked values. Future taps can retry.
+ // 429 (rate limit) / 500 — sentinel keeps loading false + reveal false
+ // so the slots fall back to masked values. Future taps can retry.
         const body = await res.json().catch(() => ({}));
         console.warn(`[useCardSecretsReveal] secrets fetch returned ${res.status}`, body?.error || "");
         setSecrets({ pan: null, cvv: null, expiry: null });
@@ -195,8 +195,8 @@ function useMeasuredHeight() {
  * CardListItem - Displays a card item in the cards list.
  *
  * Two hero variants animated via framer-motion:
- *   FULL:       credit card visual + name + status + dropdown + info grid
- *   COMPRESSED: thin strip (card thumbnail + name + last4 + status + dropdown)
+ * FULL: credit card visual + name + status + dropdown + info grid
+ * COMPRESSED: thin strip (card thumbnail + name + last4 + status + dropdown)
  *
  * Compressed mode triggers when the inline chat console expands. The card
  * "flips" out of the way so the conversation gets center stage — design
@@ -223,11 +223,11 @@ function CardListItem({
   const agentCardsMode = useAgentCardsDataMode();
   const agentCardsStrokeSelectionOnly = agentCardsMode !== null;
   const [reportOpen, setReportOpen] = useState(false);
-  // v4 pattern: single ref on the inner wrapper. Parent motion.div animates
-  // real height via spring; no transform on children, no scale inheritance.
+ // v4 pattern: single ref on the inner wrapper. Parent motion.div animates
+ // real height via spring; no transform on children, no scale inheritance.
   const [heroMeasureRef, heroHeight] = useMeasuredHeight();
-  // 2026-05-26 per Richard: eye-icon-driven PAN/CVV/expiry reveal on the
-  // chat-card UI. Same flow as the overview hero deck.
+ // 2026-05-26 per : eye-icon-driven PAN/CVV/expiry reveal on the
+ // chat-card UI. Same flow as the overview hero deck.
   const { revealed: secretsRevealed, loading: secretsLoading, secrets, toggle: toggleSecrets } =
     useCardSecretsReveal(card.id);
 
@@ -271,7 +271,7 @@ function CardListItem({
     };
   });
 
-  // Dropdown menu — shared between full + compressed hero variants.
+ // Dropdown menu — shared between full + compressed hero variants.
   const dropdownMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -346,7 +346,7 @@ function CardListItem({
       }
       onClick={() => onSelect(card)}
     >
-      {/* HERO — v4 revert (2026-05-25) per Richard.
+      {/* HERO — card layout v4.
           Outer motion.div animates REAL height via spring (no FLIP transform).
           Single inner div with ref measures whichever variant is currently
           mounted via AnimatePresence. Crossfade between full/compressed at

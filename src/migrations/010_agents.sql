@@ -2,18 +2,18 @@
 -- Created: 2026-04-12 (Session 17)
 -- Referenced in nuro-routes.ts lines 1837-2149
 --
--- ⚠️  HISTORICAL DRIFT NOTE (added 2026-04-17, Session 21):
+-- ⚠️ HISTORICAL DRIFT NOTE (added 2026-04-17, Session 21):
 -- This migration used CREATE TABLE IF NOT EXISTS against tables that ALREADY
 -- EXISTED on production with a different schema. As a result, the declarations
 -- below PARTIALLY NO-OP'd:
---   • agents.id — declared VARCHAR(36) here; production has UUID type
---   • agent_bets.id — declared VARCHAR(36) here; production has UUID type
---   • agent_bets columns pnl, settled_at — NEVER applied via this migration
+-- • agents.id — declared VARCHAR(36) here; production has UUID type
+-- • agent_bets.id — declared VARCHAR(36) here; production has UUID type
+-- • agent_bets columns pnl, settled_at — NEVER applied via this migration
 --
 -- Fixes landed retroactively:
---   • 022_agent_bets_settlement_columns.sql — added missing pnl + settled_at
---   • 023_schema_migrations_tracking.sql — records applied state in DB
---   • scripts/audit-schema.sql — drift detector (run via /gate-check schema-integrity)
+-- • 022_agent_bets_settlement_columns.sql — added missing pnl + settled_at
+-- • 023_schema_migrations_tracking.sql — records applied state in DB
+-- • scripts/audit-schema.sql — drift detector (run via /gate-check schema-integrity)
 --
 -- DO NOT trust the column types declared below as the source of truth for
 -- production. Run scripts/audit-schema.sql or query information_schema.columns

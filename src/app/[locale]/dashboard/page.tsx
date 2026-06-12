@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
  * The previous DashboardGrid (multi-panel layout with BarChart + Statistics
  * + WorldMap + SmartInvest panels) is preserved in archive/pre-mvp-2026-05-07
  * branch + accessible via tag pre-mvp-cuts-2026-05-07. Restore via:
- *   git checkout pre-mvp-cuts-2026-05-07 -- src/features/dashboard/overview/layouts/DashboardGrid
+ * git checkout pre-mvp-cuts-2026-05-07 -- src/features/dashboard/overview/layouts/DashboardGrid
  *
  * Variant 3 = single hero row (3 KPI tiles + card carousel + Cash Flow chart
  * + Card Usage panel) + transactions list. Matches the screen Chris demoed

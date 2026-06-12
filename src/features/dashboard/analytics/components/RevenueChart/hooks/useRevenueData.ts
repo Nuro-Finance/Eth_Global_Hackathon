@@ -49,7 +49,7 @@ export function useRevenueData({ activeTab, translate }: UseRevenueDataOptions):
             .catch(() => setApiData(null));
     }, [activeTab, session]);
 
-    // Use API data if available, otherwise fall back to generated mock
+ // Use API data if available, otherwise fall back to generated mock
     const chartData = useMemo(() => {
         return apiData ?? generateChartData(activeTab);
     }, [apiData, activeTab]);

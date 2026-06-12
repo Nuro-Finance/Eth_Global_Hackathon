@@ -39,7 +39,7 @@ export default function CardStack({
   const locale = useLocale();
   const isRtl = locale === "ar";
   const totalCards = cards.length;
-  /** Tilt only on standard (md3/xl). md1 squish + md2 flat stay square. */
+ /** Tilt only on standard (md3/xl). md1 squish + md2 flat stay square. */
   const flatCard = isSquish || isFlat || narrowViewport;
 
   const {

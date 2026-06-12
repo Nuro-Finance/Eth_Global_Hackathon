@@ -42,11 +42,11 @@ function ThemeScript({ defaultTheme }: { defaultTheme: string }) {
         var theme = themes[savedThemeId] || themes['${defaultTheme}'];
         if (theme) {
           var root = document.documentElement;
-          // Brand Image Filters
+ // Brand Image Filters
           root.style.setProperty('--brand-hue-rotate', theme.brandHueRotate);
           root.style.setProperty('--brand-saturate', theme.brandSaturate);
           root.style.setProperty('--brand-brightness', theme.brandBrightness);
-          // Brand/Primary Colors (these change with theme)
+ // Brand/Primary Colors (these change with theme)
           root.style.setProperty('--color-primary', theme.brandPrimary);
           root.style.setProperty('--color-primary-light', theme.brandPrimaryLight);
           root.style.setProperty('--color-brand-primary', theme.brandPrimary);
@@ -57,7 +57,7 @@ function ThemeScript({ defaultTheme }: { defaultTheme: string }) {
           root.style.setProperty('--color-nuro-brand', theme.nuroBrand);
           root.style.setProperty('--color-accent', theme.accent);
           root.style.setProperty('--color-button-text', theme.buttonText);
-          // Card accent colors (brand-related)
+ // Card accent colors (brand-related)
           root.style.setProperty('--color-card-accent', theme.cardAccent);
           root.style.setProperty('--color-card-accent-muted', theme.cardAccentMuted);
         }
@@ -76,12 +76,12 @@ function ThemeScript({ defaultTheme }: { defaultTheme: string }) {
 function applyTheme(theme: ThemeColors) {
   const root = document.documentElement;
 
-  // Brand Image Filters
+ // Brand Image Filters
   root.style.setProperty("--brand-hue-rotate", theme.brandHueRotate);
   root.style.setProperty("--brand-saturate", theme.brandSaturate);
   root.style.setProperty("--brand-brightness", theme.brandBrightness);
 
-  // Brand/Primary Colors (these change with theme, UI colors come from CSS)
+ // Brand/Primary Colors (these change with theme, UI colors come from CSS)
   root.style.setProperty("--color-primary", theme.brandPrimary);
   root.style.setProperty("--color-primary-light", theme.brandPrimaryLight);
   root.style.setProperty("--color-brand-primary", theme.brandPrimary);
@@ -95,10 +95,10 @@ function applyTheme(theme: ThemeColors) {
   root.style.setProperty("--color-nuro-brand", theme.nuroBrand);
   root.style.setProperty("--color-accent", theme.accent);
 
-  // Button Colors
+ // Button Colors
   root.style.setProperty("--color-button-text", theme.buttonText);
 
-  // Card accent colors (brand-related)
+ // Card accent colors (brand-related)
   root.style.setProperty("--color-card-accent", theme.cardAccent);
   root.style.setProperty("--color-card-accent-muted", theme.cardAccentMuted);
 }
@@ -117,7 +117,7 @@ export function ThemeColorProvider({
   );
   const [mounted, setMounted] = useState(false);
 
-  // Load saved theme on mount
+ // Load saved theme on mount
   useEffect(() => {
     const savedThemeId = localStorage.getItem(STORAGE_KEY);
     if (savedThemeId) {
@@ -132,7 +132,7 @@ export function ThemeColorProvider({
     setMounted(true);
   }, []);
 
-  // Apply theme when it changes
+ // Apply theme when it changes
   useEffect(() => {
     if (mounted) {
       applyTheme(currentTheme);
@@ -144,7 +144,7 @@ export function ThemeColorProvider({
     const theme = themes.find((t) => t.id === themeId);
     if (theme) {
       setCurrentTheme(theme);
-      // Save to localStorage - page will reload via ThemeColorSwitcher
+ // Save to localStorage - page will reload via ThemeColorSwitcher
       localStorage.setItem(STORAGE_KEY, theme.id);
     }
   };

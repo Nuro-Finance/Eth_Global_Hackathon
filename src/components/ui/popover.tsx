@@ -45,8 +45,8 @@ function PopoverContent({
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   const handlePointerDownOutside = React.useCallback(
     (event: PointerDownOutsideEvent) => {
-      // Check if any Select dropdown is currently open in the DOM
-      // If so, prevent the popover from closing (the select will handle closing itself)
+ // Check if any Select dropdown is currently open in the DOM
+ // If so, prevent the popover from closing (the select will handle closing itself)
       const openSelectContent = document.querySelector(
         '[data-radix-select-content][data-state="open"], [data-radix-select-viewport]'
       );
@@ -55,7 +55,7 @@ function PopoverContent({
         return;
       }
 
-      // Also check if clicking on select-related elements
+ // Also check if clicking on select-related elements
       const target = radixOutsidePointerTarget(event);
       if (
         target?.closest("[data-radix-select-content]") ||
@@ -74,7 +74,7 @@ function PopoverContent({
 
   const handleInteractOutside = React.useCallback(
     (event: InteractOutsideEvent) => {
-      // Check if any Select dropdown is currently open
+ // Check if any Select dropdown is currently open
       const openSelectContent = document.querySelector(
         '[data-radix-select-content][data-state="open"], [data-radix-select-viewport]'
       );

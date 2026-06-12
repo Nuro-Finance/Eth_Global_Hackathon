@@ -40,11 +40,11 @@ const inputVariants = cva(
 export interface InputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size">,
   VariantProps<typeof inputVariants> {
-  /** Error message to display */
+ /** Error message to display */
   errorMessage?: string;
-  /** Label text */
+ /** Label text */
   label?: string;
-  /** Helper text */
+ /** Helper text */
   helperText?: string;
 }
 

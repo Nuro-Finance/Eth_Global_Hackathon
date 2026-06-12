@@ -3,15 +3,15 @@
 import { forwardRef } from "react";
 
 interface IconButtonProps {
-  /** Icon component to display */
+ /** Icon component to display */
   children: React.ReactNode;
-  /** Click handler */
+ /** Click handler */
   onClick?: () => void;
-  /** Button disabled state */
+ /** Button disabled state */
   disabled?: boolean;
-  /** Accessibility label */
+ /** Accessibility label */
   "aria-label"?: string;
-  /** Additional CSS classes */
+ /** Additional CSS classes */
   className?: string;
 }
 

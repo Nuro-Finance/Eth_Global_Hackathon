@@ -27,8 +27,8 @@ import Lenis from "lenis";
 
 export default function SmoothScroll() {
   const pathname = usePathname();
-  // Dashboard has its own scroll container (<main fixed inset-0 overflow-y-auto>).
-  // Lenis at document level would intercept wheel events the dashboard needs.
+ // Dashboard has its own scroll container (<main fixed inset-0 overflow-y-auto>).
+ // Lenis at document level would intercept wheel events the dashboard needs.
   const isDashboard = pathname?.includes("/dashboard") ?? false;
 
   useEffect(() => {
@@ -36,13 +36,13 @@ export default function SmoothScroll() {
 
     const lenis = new Lenis({
       duration: 1.2,
-      // Exponential-out: rapid start, smooth settle. Standard premium feel curve.
+ // Exponential-out: rapid start, smooth settle. Standard premium feel curve.
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       wheelMultiplier: 1,
       touchMultiplier: 2,
-      // Leave touch alone — native iOS/Android momentum is already excellent
-      // and intercepting can break pinch-zoom + pull-to-refresh.
+ // Leave touch alone — native iOS/Android momentum is already excellent
+ // and intercepting can break pinch-zoom + pull-to-refresh.
     });
 
     let rafId: number;

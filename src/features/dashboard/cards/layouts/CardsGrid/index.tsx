@@ -47,7 +47,7 @@ import type { Card as CardType } from "../../shared";
 type CardsGridMode = "agent" | "default";
 
 interface CardsGridProps {
-  /** Set from `agent-cards/page.tsx` so agent UI does not depend on pathname parsing. */
+ /** Set from `agent-cards/page.tsx` so agent UI does not depend on pathname parsing. */
   mode?: CardsGridMode;
 }
 
@@ -81,20 +81,20 @@ export function CardsGrid({ mode }: CardsGridProps = {}) {
 
   const stats = useCardsStats(cards, t);
 
-  // Card Controls state (copied from My Card page)
+ // Card Controls state (copied from My Card page)
   const [isFrozen, setIsFrozen] = useState(false);
   const [cardName, setCardName] = useState(cards[0]?.cardType || "");
   const [cardColor, setCardColor] = useState(MY_CARD_NOIR_GRADIENT);
   const [activePane, setActivePane] = useState<"controls" | "reload" | "withdraw">("controls");
 
-  // Transactions modal state
+ // Transactions modal state
   const [transactionsModalOpen, setTransactionsModalOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
 
-  // Drag and drop state
+ // Drag and drop state
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  // Get transactions data
+ // Get transactions data
   const {
     transactions,
     isLoading: transactionsLoading,
@@ -104,7 +104,7 @@ export function CardsGrid({ mode }: CardsGridProps = {}) {
     isTransactionDetailOpen,
   } = useTransactionsState({ t: useTranslations("Transactions") });
 
-  // Sync card state when selected card changes
+ // Sync card state when selected card changes
   useEffect(() => {
     if (selectedCard) {
       setCardName(selectedCard.cardName || selectedCard.cardType);
@@ -113,14 +113,14 @@ export function CardsGrid({ mode }: CardsGridProps = {}) {
     }
   }, [selectedCard]);
 
-  // Handle card name update
+ // Handle card name update
   const handleCardNameChange = useCallback((newName: string) => {
     setCardName(newName);
-    // Update the actual card data
+ // Update the actual card data
     cardsHandleCardNameChange(selectedCard.id, newName);
   }, [selectedCard.id, cardsHandleCardNameChange]);
 
-  // Handle card reorder
+ // Handle card reorder
   const handleReorder = useCallback((reorderedCards: CardType[]) => {
     cardsHandleReorder(reorderedCards);
   }, [cardsHandleReorder]);

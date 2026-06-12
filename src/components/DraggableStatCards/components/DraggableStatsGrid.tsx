@@ -34,16 +34,16 @@ export function DraggableStatsGrid({
       initialStats,
     });
 
-  // Extract IDs for SortableContext (must be stable reference)
+ // Extract IDs for SortableContext (must be stable reference)
   const itemIds = useMemo(() => stats.map((s) => s.id), [stats]);
 
-  // Find active item for the DragOverlay
+ // Find active item for the DragOverlay
   const activeItem = useMemo(() => {
     if (!activeId) return null;
     return stats.find((stat) => stat.id === activeId) || null;
   }, [activeId, stats]);
 
-  // If drag and drop is disabled, render simple grid
+ // If drag and drop is disabled, render simple grid
   if (!isDraggable) {
     return (
       <div className={`${gridClassName} ${className}`}>

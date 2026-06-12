@@ -11,9 +11,9 @@ import { NURO_DASHBOARD_REFRESH_EVENT } from "@/features/dashboard/overview/layo
 
 /** Sensitive fields from the primary (first/active) card for on-card overlays */
 export interface PrimaryCardSensitiveFields {
-  /** e.g. •••• •••• •••• 4034 */
+ /** e.g. •••• •••• •••• 4034 */
   panMasked: string;
-  /** Spaced digits when PAN is fully known; otherwise null → reveal toggles expiry/CVV only */
+ /** Spaced digits when PAN is fully known; otherwise null → reveal toggles expiry/CVV only */
   panRevealed: string | null;
   expiry: string;
   cvv: string | null;
@@ -110,13 +110,13 @@ export function getDesignMockCardFrontOverlay(cardId: string): {
 export interface CardRow {
   id: string;
   balance: number;
-  /** Last 4 digits of the PAN, used by the deck's per-card PAN strip overlay */
+ /** Last 4 digits of the PAN, used by the deck's per-card PAN strip overlay */
   last4: string;
-  /** Optional gradient string (CSS background); undefined uses the default Nuro card face */
+ /** Optional gradient string (CSS background); undefined uses the default Nuro card face */
   gradient?: string;
-  /** Human card name (e.g. "Amzon Orders"). Rendered as small-caps watermark
-   *  on hero card overlays per Mythos Brain ticket #3 (Option A). Falls back
-   *  to empty string when the source row has no name set. */
+ /** Human card name (e.g. "Amzon Orders"). Rendered as small-caps watermark
+ * on hero card overlays per Nuro Brain ticket #3 (Option A). Falls back
+ * to empty string when the source row has no name set. */
   name?: string;
 }
 
@@ -128,9 +128,9 @@ function mapRawCardToCardRow(raw: Record<string, unknown>): CardRow {
   ).replace(/\D/g, "");
   const last4 = digits.length >= 4 ? digits.slice(-4) : "----";
   const gradient = typeof raw.gradient === "string" ? raw.gradient : undefined;
-  // Accept any of the common name-ish fields from the /api/cards response.
-  // Backend currently exposes card_type as the human label (e.g. "Amzon Orders").
-  // card_name is the newer column (nullable). Either works.
+ // Accept any of the common name-ish fields from the /api/cards response.
+ // Backend currently exposes card_type as the human label (e.g. "Amzon Orders").
+ // card_name is the newer column (nullable). Either works.
   const rawName = raw.card_name ?? raw.cardName ?? raw.card_type ?? raw.cardType ?? raw.name;
   const name = typeof rawName === "string" && rawName.trim() ? rawName.trim() : undefined;
   return { id, balance, last4, gradient, name };
@@ -158,8 +158,8 @@ function readAccountSnapshot(): AccountSnapshot | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AccountSnapshot;
     if (!parsed || typeof parsed !== "object") return null;
-    // Defensive shape check — cache lives across deploys so a future
-    // version of this hook with a different shape mustn't crash on load.
+ // Defensive shape check — cache lives across deploys so a future
+ // version of this hook with a different shape mustn't crash on load.
     if (typeof parsed.balance !== "number" || !Array.isArray(parsed.cards)) return null;
     return parsed;
   } catch {
@@ -172,7 +172,7 @@ function writeAccountSnapshot(snap: AccountSnapshot) {
   try {
     window.localStorage.setItem(ACCOUNT_SNAPSHOT_KEY, JSON.stringify(snap));
   } catch {
-    /* private mode / quota — silent */
+ /* private mode / quota — silent */
   }
 }
 
@@ -189,8 +189,8 @@ function writeAccountSnapshot(snap: AccountSnapshot) {
  * /api/cards resolves in 80ms (warm cache + fast network), the loader
  * stays visible long enough for the user to register the animation.
  * This is the brand: "candy loaders everywhere data is fetched" — they
- * must be visible to do their job. Tuned at 600ms by Richard's spec
- * (Mythos ticket #11 — heartbeat scope conversation, 2026-05-25).
+ * must be visible to do their job. Tuned at 600ms by spec
+ * (Nuro ticket #11 — heartbeat scope conversation, 2026-05-25).
  */
 const OVERLAY_LOADER_MIN_HOLD_MS = 600;
 
@@ -198,26 +198,26 @@ export function useAccountBalance() {
   const { data: session } = useAppSession();
   const cachedSnapshot = typeof window !== "undefined" ? readAccountSnapshot() : null;
   const [balance, setBalance] = useState(cachedSnapshot?.balance ?? 0);
-  // isLoading flips false immediately if we have a cached snapshot — the
-  // deck consumer interprets `isLoading=false` as "render real values".
-  // The background refetch may still update state when it lands, but the
-  // initial paint is never a "loading" placeholder for returning users.
-  //
-  // CALLERS WHO WANT THE CANDY-LOADER OVERLAY (hero deck stack, etc.)
-  // should read `isOverlayLoading` instead. It deliberately ignores the
-  // cache short-circuit so the candy is always visible on every fetch.
+ // isLoading flips false immediately if we have a cached snapshot — the
+ // deck consumer interprets `isLoading=false` as "render real values".
+ // The background refetch may still update state when it lands, but the
+ // initial paint is never a "loading" placeholder for returning users.
+ //
+ // CALLERS WHO WANT THE CANDY-LOADER OVERLAY (hero deck stack, etc.)
+ // should read `isOverlayLoading` instead. It deliberately ignores the
+ // cache short-circuit so the candy is always visible on every fetch.
   const [isLoading, setIsLoading] = useState(cachedSnapshot === null);
-  /**
-   * Separate signal for the on-card BalanceLoader overlay. Goes TRUE on
-   * mount (every render path), stays true for at least
-   * OVERLAY_LOADER_MIN_HOLD_MS, and only flips false once /api/cards has
-   * resolved AND the minimum hold has elapsed.
-   *
-   * Why a separate signal: the Day-6 stale-while-revalidate cache means
-   * `isLoading` initializes to false for any returning visitor, which
-   * suppressed the BalanceLoader entirely (the bug 414585f shipped).
-   * This signal is cache-independent — candy renders on every visit.
-   */
+ /**
+ * Separate signal for the on-card BalanceLoader overlay. Goes TRUE on
+ * mount (every render path), stays true for at least
+ * OVERLAY_LOADER_MIN_HOLD_MS, and only flips false once /api/cards has
+ * resolved AND the minimum hold has elapsed.
+ *
+ * Why a separate signal: the Day-6 stale-while-revalidate cache means
+ * `isLoading` initializes to false for any returning visitor, which
+ * suppressed the BalanceLoader entirely (the bug 414585f shipped).
+ * This signal is cache-independent — candy renders on every visit.
+ */
   const [isOverlayLoading, setIsOverlayLoading] = useState(true);
   const [primarySensitive, setPrimarySensitive] = useState<PrimaryCardSensitiveFields | null>(
     cachedSnapshot?.primarySensitive ?? null,
@@ -243,7 +243,7 @@ export function useAccountBalance() {
     const overlayStart = Date.now();
     setIsOverlayLoading(true);
 
-    /** Drop overlay-loading once both fetch + minimum hold are satisfied. */
+ /** Drop overlay-loading once both fetch + minimum hold are satisfied. */
     const releaseOverlay = () => {
       if (cancelled) return;
       const elapsed = Date.now() - overlayStart;
@@ -266,7 +266,7 @@ export function useAccountBalance() {
       ).replace(/\D/g, "");
       let sens = withPanRevealIfPossible(rawPrimary, mapRawCardToSensitive(rawPrimary));
       sens = forceDesignMockPanReveal(sens);
-      // Hard guarantee: mock primary always ships a grouped PAN for overlay reveal (design).
+ // Hard guarantee: mock primary always ships a grouped PAN for overlay reveal (design).
       if (sens && mockDigits.length >= 13) {
         sens = { ...sens, panRevealed: formatGroupedPan(mockDigits) };
       }
@@ -290,10 +290,10 @@ export function useAccountBalance() {
     }
 
     const fetchBalance = async () => {
-      // Day-6: don't flip isLoading=true if we already have a cached
-      // snapshot rendered. The background refresh updates state when it
-      // lands; consumers that gate UI on isLoading would otherwise show
-      // a "loading" placeholder over the cached values during refresh.
+ // Day-6: don't flip isLoading=true if we already have a cached
+ // snapshot rendered. The background refresh updates state when it
+ // lands; consumers that gate UI on isLoading would otherwise show
+ // a "loading" placeholder over the cached values during refresh.
       if (cards.length === 0 && balance === 0 && primarySensitive === null) {
         setIsLoading(true);
       }
@@ -305,15 +305,15 @@ export function useAccountBalance() {
         if (!res.ok) throw new Error(`Failed: ${res.status}`);
         const data = await res.json();
         const rawCards = (Array.isArray(data) ? data : data.cards || []) as Record<string, unknown>[];
-        // Day-4 fix: only include real (issuer-linked) cards in the wallet
-        // total. Phantom deck-stack rows render their seeded balances on
-        // their card faces for the visual, but adding them to the total
-        // makes the displayed wallet balance lie ($1.65 real card +
-        // $1.65 stamped onto each phantom = $4.94 fake total). The
-        // `isIssuerLinked` flag is set by the BE based on issuer_card_id.
-        // Fallback for older API shapes: if neither field is present,
-        // include the card (so accounts that haven't been re-fetched
-        // post-upgrade don't show $0).
+ // Day-4 fix: only include real (issuer-linked) cards in the wallet
+ // total. Phantom deck-stack rows render their seeded balances on
+ // their card faces for the visual, but adding them to the total
+ // makes the displayed wallet balance lie ($1.65 real card +
+ // $1.65 stamped onto each phantom = $4.94 fake total). The
+ // `isIssuerLinked` flag is set by the BE based on issuer_card_id.
+ // Fallback for older API shapes: if neither field is present,
+ // include the card (so accounts that haven't been re-fetched
+ // post-upgrade don't show $0).
         const isReal = (c: Record<string, unknown>) => {
           if ('isIssuerLinked' in c) return Boolean(c.isIssuerLinked);
           if ('issuer_card_id' in c) return c.issuer_card_id != null;
@@ -336,7 +336,7 @@ export function useAccountBalance() {
         setBalance(total);
         setPrimarySensitive(nextPrimarySensitive);
         setCards(nextCards);
-        // Persist the refreshed snapshot for next visit's instant paint.
+ // Persist the refreshed snapshot for next visit's instant paint.
         writeAccountSnapshot({
           balance: total,
           primarySensitive: nextPrimarySensitive,
@@ -344,9 +344,9 @@ export function useAccountBalance() {
         });
       } catch (error) {
         console.error("Failed to fetch balance:", error);
-        // Day-6: don't blow away the cached values on a transient fetch
-        // error — leaving stale-but-rendered is better UX than the page
-        // suddenly going blank. Only clear if we had nothing to begin with.
+ // Day-6: don't blow away the cached values on a transient fetch
+ // error — leaving stale-but-rendered is better UX than the page
+ // suddenly going blank. Only clear if we had nothing to begin with.
         if (cachedSnapshot === null && !cancelled) {
           setBalance(0);
           setPrimarySensitive(null);
@@ -359,7 +359,7 @@ export function useAccountBalance() {
     };
     void fetchBalance();
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, previewRevision, userRefreshGeneration]);
 
   return { balance, isLoading, isOverlayLoading, primarySensitive, cards };

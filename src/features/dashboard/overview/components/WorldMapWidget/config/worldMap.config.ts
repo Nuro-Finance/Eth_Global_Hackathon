@@ -96,14 +96,14 @@ export const mapConfig = {
         min: 1,
         max: 8,
         initial: 3,
-        /**
-         * translateExtent defines the panning boundaries of the map.
-         * It limits how far users can drag/pan the map in any direction.
-         * Format: [[minX, minY], [maxX, maxY]]
-         * - First pair: Top-left corner boundary (can't pan beyond this)
-         * - Second pair: Bottom-right corner boundary (can't pan beyond this)
-         * This prevents users from panning into empty space and keeps the map focused.
-         */
+ /**
+ * translateExtent defines the panning boundaries of the map.
+ * It limits how far users can drag/pan the map in any direction.
+ * Format: [[minX, minY], [maxX, maxY]]
+ * - First pair: Top-left corner boundary (can't pan beyond this)
+ * - Second pair: Bottom-right corner boundary (can't pan beyond this)
+ * This prevents users from panning into empty space and keeps the map focused.
+ */
         translateExtent: [
             [-200, -200],
             [1000, 600],

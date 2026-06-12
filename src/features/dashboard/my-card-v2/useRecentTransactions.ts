@@ -65,7 +65,7 @@ export function useRecentTransactions(cardId?: string) {
   useEffect(() => {
     if (!session?.accessToken || !cardId) return;
     setIsLoading(true);
-    // /card-transactions supports cardIds filtering; /transactions is for bridge history
+ // /card-transactions supports cardIds filtering; /transactions is for bridge history
     fetch(`/api/transactions?cardIds=${cardId}&pageSize=5`, {
       headers: { Authorization: `Bearer ${session.accessToken}` },
     })

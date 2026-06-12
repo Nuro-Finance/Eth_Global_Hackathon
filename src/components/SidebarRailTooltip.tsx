@@ -44,12 +44,12 @@ export function SidebarRailTooltip({
   collapsed: boolean;
   label: string;
   side: Side;
-  /** rail-row: full-width nav link (anchor using ~40px icon column). compact: small control (e.g. menu toggle). */
+ /** rail-row: full-width nav link (anchor using ~40px icon column). compact: small control (e.g. menu toggle). */
   mode?: "rail-row" | "compact";
   children: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
-  /** Opacity phase: fades in/out in lockstep with the row hover fill (same 200ms as nav). */
+ /** Opacity phase: fades in/out in lockstep with the row hover fill (same 200ms as nav). */
   const [fadeIn, setFadeIn] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const elRef = useRef<HTMLElement | null>(null);

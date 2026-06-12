@@ -10,17 +10,17 @@ import { useTransactionActions } from "./hooks/useTransactionActions";
 import type { Transaction, TransactionFormData, FilterData } from "../shared";
 
 interface TransactionActionsProps {
-  /** Array of transactions for export functionality */
+ /** Array of transactions for export functionality */
   transactions?: Transaction[];
-  /** Callback for date range selection */
+ /** Callback for date range selection */
   onDateRangeSelect?: (dateRange: DateRange | undefined) => void;
-  /** Callback for filter action */
+ /** Callback for filter action */
   onFiltersApply?: (filters: FilterData) => void;
-  /** Callback for export action */
+ /** Callback for export action */
   onExportComplete?: () => void;
-  /** Callback for add transaction action */
+ /** Callback for add transaction action */
   onAddTransaction?: (transaction: TransactionFormData) => void;
-  /** Cards for filter dropdown (All cards), shown to the left of date selector */
+ /** Cards for filter dropdown (All cards), shown to the left of date selector */
   cards?: { id: string; label: string }[];
   selectedCardIds?: string[];
   onSelectedCardIdsChange?: (ids: string[]) => void;
@@ -48,16 +48,16 @@ export default function TransactionActions({
     onAddTransaction,
   });
 
-  // Day-7 demo polish: replace the "May 01 — May 14, 2026" range picker
-  // with a simple "Today, <date>" pill. Two reasons:
-  //   1. Investors don't need a range picker on a freshly-signed-up demo
-  //      account that has no historical data — the default range was
-  //      confusing visual noise.
-  //   2. Stating "Today, <date>" anchors the demo in real time without
-  //      requiring user interaction.
-  // The list itself still renders ALL transactions (no client-side date
-  // filter applied) — we just don't show the picker. Post-pitch we can
-  // bring the picker back as an OPTIONAL control behind a Filter button.
+ // Day-7 demo polish: replace the "May 01 — May 14, 2026" range picker
+ // with a simple "Today, <date>" pill. Two reasons:
+ // 1. Investors don't need a range picker on a freshly-signed-up demo
+ // account that has no historical data — the default range was
+ // confusing visual noise.
+ // 2. Stating "Today, <date>" anchors the demo in real time without
+ // requiring user interaction.
+ // The list itself still renders ALL transactions (no client-side date
+ // filter applied) — we just don't show the picker. Post-pitch we can
+ // bring the picker back as an OPTIONAL control behind a Filter button.
   const todayLabel = new Date().toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",

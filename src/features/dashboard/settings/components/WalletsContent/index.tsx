@@ -674,7 +674,7 @@ export default function WalletsContent() {
         ?.trim();
       if (stored) setConnectedWalletName(stored);
     } catch {
-      // ignore storage errors
+ // ignore storage errors
     }
   }, [address]);
 
@@ -755,7 +755,7 @@ export default function WalletsContent() {
           newName
         );
       } catch {
-        // ignore storage errors
+ // ignore storage errors
       }
       return;
     }

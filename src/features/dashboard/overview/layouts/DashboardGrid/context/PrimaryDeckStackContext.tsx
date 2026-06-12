@@ -240,7 +240,7 @@ function DeckStackOrderDialog({
     ];
   }, [tDash, isPaidPlan]);
 
-  /** Current choice first so the open picker always shows the selection at the top of the list. */
+ /** Current choice first so the open picker always shows the selection at the top of the list. */
   const pickerListRows = useMemo(() => {
     if (pickerOpenFor === null) return optionRows;
     const currentId = slots[pickerOpenFor];
@@ -251,7 +251,7 @@ function DeckStackOrderDialog({
 
   const duplicateError = useMemo(() => slotsHaveInvalidDuplicate(slots), [slots]);
 
-  /** Until subscription resolves, prefer free-tier copy on slots 2–3 to avoid a brief paid dash for free users. */
+ /** Until subscription resolves, prefer free-tier copy on slots 2–3 to avoid a brief paid dash for free users. */
   const showUpgradeCopyOnSlots23 = !subscriptionReady || !isPaidPlan;
 
   const slotTriggerLabel = useCallback(
@@ -333,7 +333,7 @@ function DeckStackOrderDialog({
               <div
                 className={cn(
                   "relative",
-                  /* Host matches picker fill + bottom curve so parent shell never shows in the curve wedges; clips stray layers. */
+ /* Host matches picker fill + bottom curve so parent shell never shows in the curve wedges; clips stray layers. */
                   pickerOpenFor !== null &&
                     "isolate overflow-hidden rounded-b-[var(--radius-xl)] rounded-t-[var(--radius-md)] bg-[var(--color-bg-picker-panel)]",
                 )}
@@ -556,7 +556,7 @@ export function PrimaryDeckStackProvider({ children }: { children: ReactNode }) 
         JSON.stringify(primaryDeck.map((d) => d.id)),
       );
     } catch {
-      /* ignore */
+ /* ignore */
     }
   }, [primaryDeck]);
 

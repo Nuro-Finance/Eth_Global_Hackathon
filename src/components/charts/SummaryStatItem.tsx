@@ -3,17 +3,17 @@
 import { ReactNode } from "react";
 
 export interface SummaryStatItemProps {
-  /** The main value to display */
+ /** The main value to display */
   value: string | number | ReactNode;
-  /** Label text below the value */
+ /** Label text below the value */
   label: string;
-  /** Optional direction for the value (for RTL support) */
+ /** Optional direction for the value (for RTL support) */
   valueDir?: "ltr" | "rtl" | "auto";
-  /** Additional className for the container */
+ /** Additional className for the container */
   className?: string;
-  /** Additional className for the value */
+ /** Additional className for the value */
   valueClassName?: string;
-  /** Additional className for the label */
+ /** Additional className for the label */
   labelClassName?: string;
 }
 

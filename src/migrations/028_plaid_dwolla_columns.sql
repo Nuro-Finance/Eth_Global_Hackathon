@@ -2,38 +2,38 @@
 -- Created: 2026-04-21
 --
 -- WHY THIS EXISTS
---   Buy 2 (bank → crypto wallet) needs per-user state on the users row:
---   the Plaid access_token (long-lived), Plaid item_id (stable ref for the
---   linked bank Item), Dwolla customer URL (stable ref for all Dwolla ops),
---   and Dwolla funding source URL (the user's linked bank at Dwolla).
+-- Buy 2 (bank → crypto wallet) needs per-user state on the users row:
+-- the Plaid access_token (long-lived), Plaid item_id (stable ref for the
+-- linked bank Item), Dwolla customer URL (stable ref for all Dwolla ops),
+-- and Dwolla funding source URL (the user's linked bank at Dwolla).
 --
---   first_name / last_name are needed so we can create Dwolla "unverified"
---   customers at link time. Our current users.name column is a single
---   display field (e.g. "Richard Wayne") that doesn't split cleanly on
---   spaces for Canadian/European compound surnames; keeping it AND adding
---   the split fields preserves backwards compat while letting link-complete
---   pass clean values to Dwolla. Populate first/last at registration when
---   the user provides them; fall back to 'Nuro' / 'User' in the route if
---   null until we do a data backfill.
+-- first_name / last_name are needed so we can create Dwolla "unverified"
+-- customers at link time. Our current users.name column is a single
+-- display field (e.g. " Wayne") that doesn't split cleanly on
+-- spaces for Canadian/European compound surnames; keeping it AND adding
+-- the split fields preserves backwards compat while letting link-complete
+-- pass clean values to Dwolla. Populate first/last at registration when
+-- the user provides them; fall back to 'Nuro' / 'User' in the route if
+-- null until we do a data backfill.
 --
 -- WHAT WE DO
---   ALTER TABLE users ADD COLUMN (six columns, all nullable). No backfill —
---   existing rows get NULL and the link-complete path tolerates that by
---   falling back to 'Nuro User' for Dwolla customer creation. Once Dwolla
---   flips on in prod we'll add a forced re-KYC step that captures real
---   first/last name for any user who wants to Buy 2.
+-- ALTER TABLE users ADD COLUMN (six columns, all nullable). No backfill —
+-- existing rows get NULL and the link-complete path tolerates that by
+-- falling back to 'Nuro User' for Dwolla customer creation. Once Dwolla
+-- flips on in prod we'll add a forced re-KYC step that captures real
+-- first/last name for any user who wants to Buy 2.
 --
 -- SECURITY NOTE
---   plaid_access_token is a bearer credential. In this scaffold we store
---   plaintext to unblock the flow; before BUY_2_ENABLED flips in prod,
---   wrap it with pgcrypto (sym enc with KMS-managed DEK) or migrate to
---   Vault. Tracked in Pending Tasks as "Encrypt plaid_access_token at rest"
---   pre-launch gate.
+-- plaid_access_token is a bearer credential. In this scaffold we store
+-- plaintext to unblock the flow; before BUY_2_ENABLED flips in prod,
+-- wrap it with pgcrypto (sym enc with KMS-managed DEK) or migrate to
+-- Vault. Tracked in Pending Tasks as "Encrypt plaid_access_token at rest"
+-- pre-launch gate.
 --
 -- SAFETY
---   All ADD COLUMNs are IF NOT EXISTS — re-runnable. No data migration.
---   Locks briefly on users (ACCESS EXCLUSIVE for ALTER) but rows are small
---   and count is low (<10K). Run during a deploy window.
+-- All ADD COLUMNs are IF NOT EXISTS — re-runnable. No data migration.
+-- Locks briefly on users (ACCESS EXCLUSIVE for ALTER) but rows are small
+-- and count is low (<10K). Run during a deploy window.
 --
 
 BEGIN;

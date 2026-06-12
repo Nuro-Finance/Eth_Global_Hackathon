@@ -2,11 +2,11 @@
 -- Created: 2026-04-17 (Session 21)
 --
 -- Root cause of the 2026-04-17 deploy drift incident:
---   Migration 010 declared agents + agent_bets with VARCHAR ids. The tables
---   pre-existed on production with uuid. `CREATE TABLE IF NOT EXISTS` was a
---   no-op. Missing columns (pnl, settled_at) stayed missing silently. Three
---   hotfix migrations (021 re-run, 022, and retroactive tracking here) were
---   required at deploy time.
+-- Migration 010 declared agents + agent_bets with VARCHAR ids. The tables
+-- pre-existed on production with uuid. `CREATE TABLE IF NOT EXISTS` was a
+-- no-op. Missing columns (pnl, settled_at) stayed missing silently. Three
+-- hotfix migrations (021 re-run, 022, and retroactive tracking here) were
+-- required at deploy time.
 --
 -- Prevention: record every applied migration with filename + checksum + notes
 -- so the DB itself is the source of truth for "what's been applied," not
@@ -50,5 +50,5 @@ INSERT INTO schema_migrations (version, filename, applied_at, notes) VALUES
 ON CONFLICT (version) DO NOTHING;
 
 -- From this point forward, every new migration MUST end with:
---   INSERT INTO schema_migrations (version, filename, notes) VALUES ('NNN', 'NNN_<name>.sql', '<notes>');
+-- INSERT INTO schema_migrations (version, filename, notes) VALUES ('NNN', 'NNN_<name>.sql', '<notes>');
 -- ...OR be applied via a wrapper script that records it automatically.

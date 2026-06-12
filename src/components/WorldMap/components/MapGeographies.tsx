@@ -21,7 +21,7 @@ const MapGeographies = memo<MapGeographiesProps>(function MapGeographies({
   return (
     <Geographies geography={geoUrl}>
       {({ geographies }) => {
-        // Notify when geographies are loaded
+ // Notify when geographies are loaded
         if (geographies.length > 0 && onGeographiesRender) {
           setTimeout(() => onGeographiesRender(geographies), 0);
         }

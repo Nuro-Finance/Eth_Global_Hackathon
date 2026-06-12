@@ -19,9 +19,9 @@ interface AccountInfoProps {
   onReloadClick?: () => void;
   onWithdrawClick?: () => void;
   layout?: CardSectionLayout;
-  /** md1 squish: summary = title+balance only; actions = button row under card+numbers */
+ /** md1 squish: summary = title+balance only; actions = button row under card+numbers */
   squishPart?: "summary" | "actions";
-  /** NuroCodeCard: show active card balance, not wallet total. */
+ /** NuroCodeCard: show active card balance, not wallet total. */
   usePerCardBalance?: boolean;
   activeCardId?: string;
 }

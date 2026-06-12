@@ -11,7 +11,7 @@ export const MOCK_USER = {
 export const MOCK_CARDS = [
     {
         id: "c1",
-        // Full PAN needed for on-card reveal; masked UI still shows •••• + last4
+ // Full PAN needed for on-card reveal; masked UI still shows •••• + last4
         cardNumber: "4532 0198 7741 1234",
         cardHolder: DEMO_USER_FULL_NAME,
         expiryDate: "12/28",

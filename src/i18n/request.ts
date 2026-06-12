@@ -28,13 +28,13 @@ function isObject(item: unknown): item is Record<string, unknown> {
 }
 
 export default getRequestConfig(async ({ requestLocale }) => {
-  // Typically corresponds to the `[locale]` segment
+ // Typically corresponds to the `[locale]` segment
   const requested = await requestLocale;
   const locale = hasLocale(routing.locales, requested)
     ? requested
     : routing.defaultLocale;
 
-  // Import all message files and merge them
+ // Import all message files and merge them
   const [
     common,
     auth,
@@ -51,7 +51,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     import(`../../messages/dashboard/settings/${locale}.json`),
   ]);
 
-  // Merge all messages into a single object
+ // Merge all messages into a single object
   const messages = deepMerge(
     {},
     common.default,

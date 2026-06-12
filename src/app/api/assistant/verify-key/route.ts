@@ -5,11 +5,11 @@
  * by making a minimal authenticated request. Returns { ok: boolean, error?: string }.
  *
  * Security model:
- *   - The key is sent in the request body (over HTTPS)
- *   - We never log the key value, only the verification outcome
- *   - We never persist the key server-side — frontend stores it in localStorage
- *   - The validation request itself is read-only (lists models / counts tokens)
- *     and uses no tokens / dollars on the user's account
+ * - The key is sent in the request body (over HTTPS)
+ * - We never log the key value, only the verification outcome
+ * - We never persist the key server-side — frontend stores it in localStorage
+ * - The validation request itself is read-only (lists models / counts tokens)
+ * and uses no tokens / dollars on the user's account
  *
  * Dev bypass: `apiKey === "1234"` for any provider returns ok=true. Used for
  * recording demos and screenshots without burning real credits. The frontend
@@ -114,13 +114,13 @@ export async function POST(req: NextRequest) {
 
   const trimmed = apiKey.trim();
 
-  // Dev bypass — matches FE convention for recording demos without burning
-  // credits. MUST come before any minimum-length / format check so the
-  // 4-char "1234" sentinel actually works.
+ // Dev bypass — matches FE convention for recording demos without burning
+ // credits. MUST come before any minimum-length / format check so the
+ // 4-char "1234" sentinel actually works.
   if (trimmed === "1234") return Response.json({ ok: true });
 
-  // Sanity floor for real keys: every supported provider's keys are >= ~30
-  // chars, so anything shorter than 10 is clearly a fat-finger paste.
+ // Sanity floor for real keys: every supported provider's keys are >= ~30
+ // chars, so anything shorter than 10 is clearly a fat-finger paste.
   if (trimmed.length < 10) {
     return Response.json({ ok: false, error: "API key looks too short" }, { status: 400 });
   }
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
   else if (provider === "anthropic") result = await verifyAnthropic(trimmed);
   else result = await verifyGemini(trimmed);
 
-  // Always 200 with body — the FE distinguishes via `ok` field. Reserves
-  // non-200 status codes for malformed-request cases (above).
+ // Always 200 with body — the FE distinguishes via `ok` field. Reserves
+ // non-200 status codes for malformed-request cases (above).
   return Response.json(result, { status: 200 });
 }

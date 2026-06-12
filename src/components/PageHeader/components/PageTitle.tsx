@@ -1,9 +1,9 @@
 "use client";
 
 interface PageTitleProps {
-  /** Main title text */
+ /** Main title text */
   title: string;
-  /** Subtitle/description text */
+ /** Subtitle/description text */
   subtitle?: string;
 }
 

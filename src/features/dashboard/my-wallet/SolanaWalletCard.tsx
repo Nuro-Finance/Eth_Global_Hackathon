@@ -10,13 +10,13 @@
 // exposed the data in a card. This component fills that gap.
 //
 // Drop-in usage:
-//   <SolanaWalletCard />                    // auto-resolves connected address
-//   <SolanaWalletCard address="ABC123..." /> // admin/debug view
+// <SolanaWalletCard /> // auto-resolves connected address
+// <SolanaWalletCard address="ABC123..." /> // admin/debug view
 //
 // Defensive by design — renders empty state when:
-//   • Privy isn't configured (no NEXT_PUBLIC_PRIVY_APP_ID)
-//   • User hasn't completed Solana wallet creation
-//   • Address yields zero holdings
+// • Privy isn't configured (no NEXT_PUBLIC_PRIVY_APP_ID)
+// • User hasn't completed Solana wallet creation
+// • Address yields zero holdings
 //
 // Never throws; never blocks page render.
 
@@ -40,7 +40,7 @@ function formatUsd(n: number): string {
 
 function formatBalance(n: number, decimals: number): string {
   if (!Number.isFinite(n) || n === 0) return "0";
-  // Show more precision for small balances (micro-amounts of volatile tokens)
+ // Show more precision for small balances (micro-amounts of volatile tokens)
   const displayDecimals = n < 1 ? Math.min(6, decimals) : Math.min(4, decimals);
   return n.toLocaleString("en-US", {
     minimumFractionDigits: 0,
@@ -123,9 +123,9 @@ function SolanaTokenRow({ token, addressForExplorer }: { token: SolanaToken; add
 // ─── MAIN COMPONENT ──────────────────────────────────────────────────────────
 
 export interface SolanaWalletCardProps {
-  /** Optional explicit address override — omit to use the user's Privy wallet. */
+ /** Optional explicit address override — omit to use the user's Privy wallet. */
   address?: string | null;
-  /** Custom title (defaults to "Solana Wallet"). */
+ /** Custom title (defaults to "Solana Wallet"). */
   title?: string;
   className?: string;
 }
@@ -133,7 +133,7 @@ export interface SolanaWalletCardProps {
 export function SolanaWalletCard({ address: explicitAddress, title = "Solana Wallet", className }: SolanaWalletCardProps) {
   const { portfolio, isLoading, error, refresh } = useSolanaWalletPortfolio(explicitAddress);
 
-  // Sort tokens by USD value descending — highest-value assets float to top.
+ // Sort tokens by USD value descending — highest-value assets float to top.
   const sortedTokens = useMemo(() => {
     if (!portfolio?.tokens) return [];
     return [...portfolio.tokens].sort((a, b) => b.usdValue - a.usdValue);

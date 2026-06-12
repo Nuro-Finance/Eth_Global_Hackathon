@@ -5,7 +5,7 @@
  *
  * Per-card conversational agent. The card IS the agent; this component is
  * its voice. Spec: AFI/Neural Net/Claude Memory/Per-Card Agent System Spec.md
- * (Richard ratified all 5 Qs on 2026-05-25 via Inbox ticket #15).
+ * ( ratified all 5 Qs on 2026-05-25 via Inbox ticket #15).
  *
  * Layout per spec Q1: single-line text input always visible. Agent response
  * panel expands on send. Click gesture, not hover. Memory persistent by
@@ -35,7 +35,7 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   created_at?: string;
-  /** M12 trust-signal: tool names this assistant turn invoked. */
+ /** M12 trust-signal: tool names this assistant turn invoked. */
   toolsFired?: string[];
 };
 
@@ -75,9 +75,9 @@ type PersonaInfo = {
 
 interface CardAgentChatProps {
   cardId: string;
-  /** Display name shown in the header. Falls back to "Card" if empty. */
+ /** Display name shown in the header. Falls back to "Card" if empty. */
   cardName?: string;
-  /** Optional compact mode: smaller padding for inline placement. */
+ /** Optional compact mode: smaller padding for inline placement. */
   compact?: boolean;
 }
 
@@ -102,7 +102,7 @@ export default function CardAgentChat({ cardId, cardName, compact = false }: Car
   const recognitionRef = useRef<unknown | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // ─── Initial load: history + persona ──────────────────────────────────────
+ // ─── Initial load: history + persona ──────────────────────────────────────
   useEffect(() => {
     if (!cardId || !accessToken) return;
     let cancelled = false;
@@ -124,8 +124,8 @@ export default function CardAgentChat({ cardId, cardName, compact = false }: Car
             const j = await historyRes.json();
             const msgs: ChatMessage[] = Array.isArray(j?.messages) ? j.messages : [];
             setMessages(msgs);
-            // Show the first-visit hint only when there's NO history AND we
-            // haven't dismissed it before (per spec Q2).
+ // Show the first-visit hint only when there's NO history AND we
+ // haven't dismissed it before (per spec Q2).
             if (msgs.length === 0 && typeof window !== "undefined") {
               const onboarded = window.localStorage.getItem(FIRST_HINT_STORAGE_KEY(cardId));
               setShowHint(!onboarded);
@@ -150,14 +150,14 @@ export default function CardAgentChat({ cardId, cardName, compact = false }: Car
     };
   }, [cardId, accessToken]);
 
-  // Scroll to bottom whenever messages change.
+ // Scroll to bottom whenever messages change.
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, sending]);
 
-  // ─── Voice (browser SpeechRecognition) ────────────────────────────────────
+ // ─── Voice (browser SpeechRecognition) ────────────────────────────────────
   const toggleVoice = useCallback(() => {
     type SR = typeof window & { SpeechRecognition?: any; webkitSpeechRecognition?: any };
     const SR =
@@ -201,20 +201,20 @@ export default function CardAgentChat({ cardId, cardName, compact = false }: Car
     rec.start();
   }, [input, voiceActive]);
 
-  // ─── Send message ─────────────────────────────────────────────────────────
+ // ─── Send message ─────────────────────────────────────────────────────────
   const sendMessage = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || !accessToken || !cardId) return;
 
       setError(null);
-      // Dismiss the first-visit hint the moment they send.
+ // Dismiss the first-visit hint the moment they send.
       setShowHint(false);
       if (typeof window !== "undefined") {
         window.localStorage.setItem(FIRST_HINT_STORAGE_KEY(cardId), "1");
       }
 
-      // Optimistic insert of the user message.
+ // Optimistic insert of the user message.
       const optimisticUserId = `tmp-${Date.now()}`;
       setMessages((prev) => [
         ...prev,
@@ -247,11 +247,11 @@ export default function CardAgentChat({ cardId, cardName, compact = false }: Car
           const errMsg = typeof data.error === "string" ? data.error : `HTTP ${res.status}`;
           throw new Error(errMsg);
         }
-        // M12 Day 1 UI-state-sync (Richard's lock 2026-05-29): bubble any
-        // tool-driven stateChanges as window events. useCardsState (and
-        // any future card-owning hook) listens and patches its local copy
-        // in the same animation frame. See lib/agent-tools.ts for the
-        // patch shape: { entity, id, patch }.
+ // M12 Day 1 UI-state-sync ( lock 2026-05-29): bubble any
+ // tool-driven stateChanges as window events. useCardsState (and
+ // any future card-owning hook) listens and patches its local copy
+ // in the same animation frame. See lib/agent-tools.ts for the
+ // patch shape: { entity, id, patch }.
         const stateChanges = (data as any).stateChanges;
         if (Array.isArray(stateChanges) && stateChanges.length > 0) {
           for (const sc of stateChanges) {
@@ -323,7 +323,7 @@ export default function CardAgentChat({ cardId, cardName, compact = false }: Car
           body: JSON.stringify({ persona: key }),
         });
         if (res.ok) {
-          // Refetch persona to update the badge.
+ // Refetch persona to update the badge.
           const pres = await fetch(`/api/cards/${cardId}/persona`, {
             headers: { Authorization: `Bearer ${accessToken}` },
           });

@@ -41,13 +41,13 @@ export interface SwitchProps
     VariantProps<typeof switchVariants> {
   checked: boolean;
   onChange: () => void;
-  /** Optional class for the thumb only (defaults to white). */
+ /** Optional class for the thumb only (defaults to white). */
   thumbClassName?: string;
 }
 
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
   ({ className, checked, onChange, size, disabled, thumbClassName, ...props }, ref) => {
-    // Transform-based movement is smoother than margin-based layout shifts.
+ // Transform-based movement is smoother than margin-based layout shifts.
     const getThumbTransform = () => {
       switch (size) {
         case "sm":

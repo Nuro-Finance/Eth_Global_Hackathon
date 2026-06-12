@@ -38,7 +38,7 @@ interface ExportTransactionsButtonProps {
   transactions?: Transaction[];
   onExportComplete?: () => void;
   buttonText?: string;
-  /** `menu`: ⋯ dropdown on transactions page; `link`: text Export in widget headers */
+ /** `menu`: ⋯ dropdown on transactions page; `link`: text Export in widget headers */
   presentation?: "menu" | "link";
 }
 

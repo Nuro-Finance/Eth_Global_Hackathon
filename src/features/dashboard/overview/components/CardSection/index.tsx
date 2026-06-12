@@ -46,9 +46,9 @@ interface CardSectionProps {
   cardColor?: string;
   onReloadClick?: () => void;
   onWithdrawClick?: () => void;
-  /** Set by page tier slot — not viewport JS. */
+ /** Set by page tier slot — not viewport JS. */
   layout?: CardSectionLayout;
-  /** Responsive home: SVG NuroCodeCard face instead of CreditCard. */
+ /** Responsive home: SVG NuroCodeCard face instead of CreditCard. */
   useNuroCodeCard?: boolean;
 }
 
@@ -87,7 +87,7 @@ export default function CardSection({
   const [demoCards, setDemoCards] = useState(initialCardsData);
   const [activeCardId, setActiveCardId] = useState<string | undefined>();
 
-  // Real API cards
+ // Real API cards
   const { cards: apiCards, handleAddCard: apiHandleAddCard } = useCardsState();
 
   const handleAddCard = useCallback(() => {
@@ -102,7 +102,7 @@ export default function CardSection({
     setUpgradeOpen(true);
   }, []);
 
-  // Map API cards to CardData format for the stack
+ // Map API cards to CardData format for the stack
   const displayCards: CardData[] = apiCards.length > 0
     ? apiCards.map((c) => ({
       id: c.cardType === "VIRA" ? "VISA" : (c.cardType || "VISA"),

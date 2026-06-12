@@ -33,32 +33,32 @@ interface DropdownItem {
 }
 
 interface DropdownProps {
-  /** The trigger element (usually a button) */
+ /** The trigger element (usually a button) */
   trigger: ReactNode;
-  /** Array of dropdown menu items */
+ /** Array of dropdown menu items */
   items: DropdownItem[];
-  /** Dropdown placement */
+ /** Dropdown placement */
   placement?: "bottom-left" | "bottom-right" | "top-left" | "top-right";
-  /** Additional CSS classes */
+ /** Additional CSS classes */
   className?: string;
-  /** Whether to use modal style */
+ /** Whether to use modal style */
   modal?: boolean;
-  /** Controlled open state (optional) */
+ /** Controlled open state (optional) */
   open?: boolean;
-  /** Called when open state changes (optional, for controlled mode) */
+ /** Called when open state changes (optional, for controlled mode) */
   onOpenChange?: (open: boolean) => void;
-  /** Whether to show the caret arrow pointing to the trigger */
+ /** Whether to show the caret arrow pointing to the trigger */
   showArrow?: boolean;
-  /** Distance from the trigger */
+ /** Distance from the trigger */
   sideOffset?: number;
-  /**
-   * `userNav`: uses `WALLET_GLASS_MENU_CONTENT` + same row spacing/padding as my-wallet overflow menus.
-   */
+ /**
+ * `userNav`: uses `WALLET_GLASS_MENU_CONTENT` + same row spacing/padding as my-wallet overflow menus.
+ */
   variant?: "default" | "userNav";
-  /**
-   * When `variant` is `userNav`: `"trigger"` matches the profile row width (full nav strip);
-   * `"content"` uses the compact `w-max` panel (e.g. collapsed sidebar).
-   */
+ /**
+ * When `variant` is `userNav`: `"trigger"` matches the profile row width (full nav strip);
+ * `"content"` uses the compact `w-max` panel (e.g. collapsed sidebar).
+ */
   userNavPanelWidth?: "trigger" | "content";
 }
 
@@ -112,11 +112,11 @@ export default function Dropdown({
         align={getAlign()}
         className={cn(
           variant === "userNav" && WALLET_GLASS_MENU_CONTENT,
-          /* Full strip: match trigger; collapsed sidebar: keep default w-max from WALLET_GLASS_MENU_CONTENT */
+ /* Full strip: match trigger; collapsed sidebar: keep default w-max from WALLET_GLASS_MENU_CONTENT */
           variant === "userNav" &&
             userNavPanelWidth === "trigger" &&
             "w-[var(--radix-dropdown-menu-trigger-width)] min-w-0",
-          /* Stretch every row to the same width as the widest item (matches wallet overflow menus). */
+ /* Stretch every row to the same width as the widest item (matches wallet overflow menus). */
           variant === "userNav" && "flex min-w-0 flex-col items-stretch",
           className
         )}

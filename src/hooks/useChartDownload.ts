@@ -18,7 +18,7 @@ export function useChartDownload({ filename }: UseChartDownloadOptions) {
         if (!chartRef.current) return;
 
         try {
-            // Get current theme background color
+ // Get current theme background color
             const bgColor =
                 getComputedStyle(document.documentElement)
                     .getPropertyValue("--color-bg-primary")

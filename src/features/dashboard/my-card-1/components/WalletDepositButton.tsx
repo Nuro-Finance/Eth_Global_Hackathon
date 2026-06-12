@@ -15,8 +15,8 @@ import { CHAIN_NAME_TO_ID, getChainDecimals } from "@/lib/chains";
  * connected wallet in ONE click.
  *
  * Two modes based on token:
- *   - Native (ETH/MATIC/BNB): useSendTransaction with `value = parseEther(amount)`
- *   - ERC-20 (USDC/USDT/DAI): useWriteContract with token.transfer(to, amount)
+ * - Native (ETH/MATIC/BNB): useSendTransaction with `value = parseEther(amount)`
+ * - ERC-20 (USDC/USDT/DAI): useWriteContract with token.transfer(to, amount)
  *
  * The native-token path pairs perfectly with our new 0x swap pipeline
  * (Marathon 7 B MVP) — user sends native ETH, backend auto-swaps to USDC
@@ -40,15 +40,15 @@ const USDC_ADDRESSES: Record<number, `0x${string}`> = {
 };
 
 interface WalletDepositButtonProps {
-    /** Target deposit address (HD-derived, from useEffect fetch) */
+ /** Target deposit address (HD-derived, from useEffect fetch) */
     depositAddress: string;
-    /** Human amount (e.g. "3" for 3 USDC or 0.003 ETH) */
+ /** Human amount (e.g. "3" for 3 USDC or 0.003 ETH) */
     amount: string;
-    /** Which token to send: USDC, Tether, Dai, or native symbol (ETH/MATIC/BNB) */
+ /** Which token to send: USDC, Tether, Dai, or native symbol (ETH/MATIC/BNB) */
     token: string;
-    /** Which chain the deposit address is on — matches backend CHAINS names */
+ /** Which chain the deposit address is on — matches backend CHAINS names */
     chainName: string;
-    /** Fired on successful tx hash — parent can advance UI to "processing" step */
+ /** Fired on successful tx hash — parent can advance UI to "processing" step */
     onSuccess?: (txHash: string) => void;
 }
 
@@ -82,29 +82,29 @@ export function WalletDepositButton({
             return;
         }
         try {
-            // 1. Switch chain if needed
+ // 1. Switch chain if needed
             if (needsChainSwitch && targetChainId) {
                 await switchChain({ chainId: targetChainId });
             }
-            // 2. Build + send tx
+ // 2. Build + send tx
             let hash: `0x${string}`;
             if (isNative) {
-                // ETH/MATIC/BNB native — use sendTransaction with value
+ // ETH/MATIC/BNB native — use sendTransaction with value
                 hash = await sendTransactionAsync({
                     to: depositAddress as `0x${string}`,
                     value: parseEther(amount),
                 });
             } else {
-                // USDC/USDT/DAI — ERC-20 transfer
+ // USDC/USDT/DAI — ERC-20 transfer
                 const tokenAddress = USDC_ADDRESSES[targetChainId || 1];
                 if (!tokenAddress) {
                     setError(`${token} not yet supported on ${chainName} — use native ETH for now`);
                     return;
                 }
-                // Decimals resolved per-chain via the canonical chains.ts
-                // override map — defaults to 6 for native USDC chains, 18
-                // for BSC (Binance-Peg). Without this, sending 1000 USDC
-                // on BSC would underflow by 12 orders of magnitude.
+ // Decimals resolved per-chain via the canonical chains.ts
+ // override map — defaults to 6 for native USDC chains, 18
+ // for BSC (Binance-Peg). Without this, sending 1000 USDC
+ // on BSC would underflow by 12 orders of magnitude.
                 const decimals = getChainDecimals(targetChainId || 1);
                 hash = await writeContractAsync({
                     address: tokenAddress,
@@ -116,7 +116,7 @@ export function WalletDepositButton({
             setTxHash(hash);
             onSuccess?.(hash);
         } catch (e: any) {
-            // User-rejected, insufficient funds, etc. — show clean message
+ // User-rejected, insufficient funds, etc. — show clean message
             const raw = e?.shortMessage || e?.message || "Transaction failed";
             setError(raw.length > 120 ? raw.slice(0, 120) + "…" : raw);
         }
@@ -124,9 +124,9 @@ export function WalletDepositButton({
 
     const isBusy = isConnecting || isSwitching || isSendingNative || isSendingErc20;
 
-    // Not connected → show Connect button
+ // Not connected → show Connect button
     if (!isConnected) {
-        // Prefer injected (MetaMask/Rabby) as the primary CTA
+ // Prefer injected (MetaMask/Rabby) as the primary CTA
         const primaryConnector = connectors.find((c) => c.id === "metaMask") || connectors[0];
         return (
             <button
@@ -149,7 +149,7 @@ export function WalletDepositButton({
         );
     }
 
-    // Connected + success state
+ // Connected + success state
     if (txHash) {
         return (
             <div className="w-full flex flex-col gap-2 p-3 rounded-[12px] bg-[var(--color-success)]/10 border border-[var(--color-success)]/30">
@@ -167,7 +167,7 @@ export function WalletDepositButton({
         );
     }
 
-    // Connected, no tx yet — show Send button (with chain-switch nudge if needed)
+ // Connected, no tx yet — show Send button (with chain-switch nudge if needed)
     return (
         <div className="flex flex-col gap-2 w-full">
             <button
@@ -186,7 +186,7 @@ export function WalletDepositButton({
                 ) : isSendingNative || isSendingErc20 ? (
                     <><Loader2 className="w-4 h-4 animate-spin" /> Confirm in wallet…</>
                 ) : !amount ? (
-                    /* Phase 3 UX (2026-05-25): explicit "enter amount" state so the
+ /* Phase 3 UX (2026-05-25): explicit "enter amount" state so the
                        greyed button isn't a mystery. Replaces the old "Send  USDC
                        from wallet" (empty-amount whitespace gap). */
                     <><Wallet className="w-4 h-4" /> Enter an amount to continue</>

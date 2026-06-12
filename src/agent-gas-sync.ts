@@ -2,20 +2,20 @@
 // AGENT GAS BALANCE SYNC — hourly on-chain refresh (S32)
 //
 // Refreshes agent_gas_balances rows with on-chain provider.getBalance()
-// data + USD conversion via native-price.ts. Drives the Mythos POV "gas
+// data + USD conversion via native-price.ts. Drives the Nuro POV "gas
 // across chains" view + ops alerts when a chain dips under
 // low_threshold_usd.
 //
 // Schema (migration 037):
-//   agent_gas_balances(agent_id, chain_id, wallet_address,
-//                       balance_native [wei], balance_usd, last_synced_at,
-//                       low_threshold_usd)
+// agent_gas_balances(agent_id, chain_id, wallet_address,
+// balance_native [wei], balance_usd, last_synced_at,
+// low_threshold_usd)
 //
 // Cron pattern matches existing reputation / hl-sync crons:
-//   - Pull rows older than 1h (bounded by LIMIT)
-//   - Per-chain provider cached within the cycle
-//   - Per-row failure isolated; cycle continues
-//   - USD pricing best-effort (null on price-feed outage)
+// - Pull rows older than 1h (bounded by LIMIT)
+// - Per-chain provider cached within the cycle
+// - Per-row failure isolated; cycle continues
+// - USD pricing best-effort (null on price-feed outage)
 //
 // Wired in src/index.ts. Disable with AGENT_GAS_SYNC_OFF=true.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -43,9 +43,9 @@ export async function runGasBalanceSyncCycle(db: Pool): Promise<{
   let lowAlertCount = 0
 
   try {
-    // Pull rows whose last_synced_at is older than 1 hour. Cap at 200 per
-    // cycle so a backlog doesn't stall the cron — next pass catches the
-    // rest.
+ // Pull rows whose last_synced_at is older than 1 hour. Cap at 200 per
+ // cycle so a backlog doesn't stall the cron — next pass catches the
+ // rest.
     const due = await db.query<SyncRow>(
       `SELECT agent_id, chain_id, wallet_address
        FROM agent_gas_balances
@@ -55,15 +55,15 @@ export async function runGasBalanceSyncCycle(db: Pool): Promise<{
     )
     scanned = due.rows.length
 
-    // Cache providers per chain to avoid creating one per row.
+ // Cache providers per chain to avoid creating one per row.
     const providers = new Map<number, ethers.providers.JsonRpcProvider>()
 
     for (const row of due.rows) {
       try {
         const rpcUrl = RPC_URLS[row.chain_id]
         if (!rpcUrl) {
-          // Unsupported chain — skip without failure-noise. Schema allows
-          // any chain_id; we only sync ones we have an RPC for.
+ // Unsupported chain — skip without failure-noise. Schema allows
+ // any chain_id; we only sync ones we have an RPC for.
           continue
         }
         let provider = providers.get(row.chain_id)
@@ -75,8 +75,8 @@ export async function runGasBalanceSyncCycle(db: Pool): Promise<{
         const wei = await provider.getBalance(row.wallet_address)
         const weiStr = wei.toString()
 
-        // USD conversion best-effort. nativeUsdPrice() returns null on
-        // price-feed outage; we store null and let the FE degrade.
+ // USD conversion best-effort. nativeUsdPrice() returns null on
+ // price-feed outage; we store null and let the FE degrade.
         let balanceUsd: number | null = null
         try {
           const priceUsd = await nativeUsdPrice(row.chain_id)
@@ -85,7 +85,7 @@ export async function runGasBalanceSyncCycle(db: Pool): Promise<{
             balanceUsd = +(ethValue * priceUsd).toFixed(2)
           }
         } catch {
-          /* swallow — leave balance_usd null */
+ /* swallow — leave balance_usd null */
         }
 
         const updRes = await db.query(
@@ -97,10 +97,10 @@ export async function runGasBalanceSyncCycle(db: Pool): Promise<{
         )
         refreshed++
 
-        // Track when we land below the configured threshold. Doesn't
-        // alert directly — surfaced via the snapshot view. Future
-        // enhancement: fire to the bus on threshold-cross (matches the
-        // budget-low pattern from S32).
+ // Track when we land below the configured threshold. Doesn't
+ // alert directly — surfaced via the snapshot view. Future
+ // enhancement: fire to the bus on threshold-cross (matches the
+ // budget-low pattern from S32).
         const lowThr = updRes.rows[0]?.low_threshold_usd
         if (
           balanceUsd != null &&

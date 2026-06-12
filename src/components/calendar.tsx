@@ -132,7 +132,7 @@ function Calendar({
   const locale = useLocale();
   const dateFnsLocale = getDateFnsLocale(locale);
   const isRtl = isRtlLocale(locale);
-  // Always render outside day cells for proper flex alignment, but hide content when showOutsideDays=false
+ // Always render outside day cells for proper flex alignment, but hide content when showOutsideDays=false
   const hideOutsideDaysContent = !showOutsideDays;
 
   return (

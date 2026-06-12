@@ -35,7 +35,7 @@ function LimitInputCard({
   const [value, setValue] = useState(initialValue);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Sync when prop changes (e.g. after fetch)
+ // Sync when prop changes (e.g. after fetch)
   React.useEffect(() => { setValue(initialValue); }, [initialValue]);
 
   const handleSave = () => {

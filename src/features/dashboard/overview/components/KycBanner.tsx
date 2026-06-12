@@ -39,10 +39,10 @@ export default function KycBanner() {
   const [token, setToken] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  // Name-prompt modal — opens when the user clicks Verify without having
-  // completed onboarding yet. Issuer requires a real legal first + last name
-  // and the OAuth profile we get from Google is often a single-word
-  // handle ("PlainPaper"), so we prompt explicitly.
+ // Name-prompt modal — opens when the user clicks Verify without having
+ // completed onboarding yet. Issuer requires a real legal first + last name
+ // and the OAuth profile we get from Google is often a single-word
+ // handle ("PlainPaper"), so we prompt explicitly.
   const [namePromptOpen, setNamePromptOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -64,20 +64,20 @@ export default function KycBanner() {
     });
   }, []);
 
-  // Listen for "open KYC modal" events from other parts of the app (e.g. the
-  // pre-KYC gate on /my-card). Keeps trigger logic centralized here.
+ // Listen for "open KYC modal" events from other parts of the app (e.g. the
+ // pre-KYC gate on /my-card). Keeps trigger logic centralized here.
   useEffect(() => {
     const onOpen = () => { void handleVerify(); };
     window.addEventListener("nuro:verify-kyc", onOpen);
     return () => window.removeEventListener("nuro:verify-kyc", onOpen);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, kycUrl]);
 
-  // Pre-fill the modal with whatever we know when it opens.
+ // Pre-fill the modal with whatever we know when it opens.
   const openNamePrompt = async () => {
     setNameError(null);
-    // Always reset before opening — prevents stale values from a previous
-    // attempt from carrying over (e.g. user closed mid-flow).
+ // Always reset before opening — prevents stale values from a previous
+ // attempt from carrying over (e.g. user closed mid-flow).
     setFirstName("");
     setLastName("");
     if (token) {
@@ -85,13 +85,13 @@ export default function KycBanner() {
       if (prof?.firstName) setFirstName(prof.firstName);
       if (prof?.lastName) setLastName(prof.lastName);
       if (!prof?.firstName && !prof?.lastName && prof?.name) {
-        // Day-7 fix: the inline LoginLayout signup sets user.name to the
-        // email-prefix (e.g. "chris+demo" from "chris+demo@gmail.com"). Pre-filling the First
-        // Name field with that looks like an email leak to investors.
-        // Heuristic: only pre-fill if the stored name is plausibly a
-        // real "Firstname Lastname" — has a space and no obvious
-        // email-handle markers (@, +, dots-without-spaces). Otherwise
-        // leave both fields blank so the user types their legal name.
+ // Day-7 fix: the inline LoginLayout signup sets user.name to the
+ // email-prefix (e.g. "chris+demo" from "chris+demo@gmail.com"). Pre-filling the First
+ // Name field with that looks like an email leak to investors.
+ // Heuristic: only pre-fill if the stored name is plausibly a
+ // real "Firstname Lastname" — has a space and no obvious
+ // email-handle markers (@, +, dots-without-spaces). Otherwise
+ // leave both fields blank so the user types their legal name.
         const name = prof.name.trim();
         const hasSpace = /\s/.test(name);
         const looksLikeEmailHandle = !hasSpace && /[@+]|^[a-zA-Z0-9._-]+$/.test(name);
@@ -107,9 +107,9 @@ export default function KycBanner() {
 
   const handleVerify = async () => {
     if (!token) return;
-    // Already onboarded — re-open the stored KYC URL
+ // Already onboarded — re-open the stored KYC URL
     if (kycUrl) { window.open(kycUrl, "_blank"); return; }
-    // Not yet onboarded — prompt for legal name before calling /kyc/start
+ // Not yet onboarded — prompt for legal name before calling /kyc/start
     await openNamePrompt();
   };
 
@@ -128,17 +128,17 @@ export default function KycBanner() {
     setNameError(null);
     setStarting(true);
 
-    // Day-7 popup-blocker fix: browsers strip the "user gesture" context
-    // after an `await`, which means `window.open(kycUrl, "_blank")` AFTER
-    // the fetch was being silently blocked on the FIRST attempt. Second
-    // attempt worked because by then `kycUrl` was cached and
-    // `handleVerify` called `window.open` synchronously in the onClick.
-    //
-    // Fix: open about:blank IMMEDIATELY (while we're still inside the
-    // synchronous click handler), then redirect that placeholder window
-    // to the real KYC URL once the fetch resolves. If the placeholder
-    // was blocked anyway (e.g. iOS Safari with strict rules), fall back
-    // to same-tab navigation so the user still reaches Issuer.
+ // Day-7 popup-blocker fix: browsers strip the "user gesture" context
+ // after an `await`, which means `window.open(kycUrl, "_blank")` AFTER
+ // the fetch was being silently blocked on the FIRST attempt. Second
+ // attempt worked because by then `kycUrl` was cached and
+ // `handleVerify` called `window.open` synchronously in the onClick.
+ //
+ // Fix: open about:blank IMMEDIATELY (while we're still inside the
+ // synchronous click handler), then redirect that placeholder window
+ // to the real KYC URL once the fetch resolves. If the placeholder
+ // was blocked anyway (e.g. iOS Safari with strict rules), fall back
+ // to same-tab navigation so the user still reaches Issuer.
     const placeholderWindow = window.open("about:blank", "_blank");
 
     try {
@@ -158,12 +158,12 @@ export default function KycBanner() {
         if (placeholderWindow && !placeholderWindow.closed) {
           placeholderWindow.location.href = data.kycUrl;
         } else {
-          // Placeholder was blocked even synchronously — fall back to
-          // same-tab navigation so the user reaches the KYC page.
+ // Placeholder was blocked even synchronously — fall back to
+ // same-tab navigation so the user reaches the KYC page.
           window.location.href = data.kycUrl;
         }
       } else {
-        // No URL to send the user to — close the placeholder we opened.
+ // No URL to send the user to — close the placeholder we opened.
         placeholderWindow?.close();
         setNameError(data?.error || "Could not start verification. Please try again.");
       }
@@ -175,10 +175,10 @@ export default function KycBanner() {
     }
   };
 
-  // 2026-05-25: defense-in-depth against legacy DB rows with non-canonical
-  // KYC labels (verified, kyc_complete, passed, etc.). isKycVerified()
-  // matches the full Issuer-synonym set from src/lib/kyc-status. Backend
-  // /kyc/status now also normalizes, so this is belt-and-suspenders.
+ // 2026-05-25: defense-in-depth against legacy DB rows with non-canonical
+ // KYC labels (verified, kyc_complete, passed, etc.). isKycVerified()
+ // matches the full Issuer-synonym set from src/lib/kyc-status. Backend
+ // /kyc/status now also normalizes, so this is belt-and-suspenders.
   const show = !dismissed && !isKycVerified(status) && status !== "hidden" && status !== "loading";
 
   return (

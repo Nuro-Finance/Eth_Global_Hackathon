@@ -15,11 +15,11 @@ const Sidebar = ({
       onMobileMenuClose,
     });
 
-  // Force expanded state when mobile menu is open
+ // Force expanded state when mobile menu is open
   const isCollapsed = isMobileMenuOpen ? false : collapsed;
 
-  // Memoized class names
-  // Use -translate-x-[260px] to fully account for the 16px (start-4) padding and the dynamic width so it hides completely
+ // Memoized class names
+ // Use -translate-x-[260px] to fully account for the 16px (start-4) padding and the dynamic width so it hides completely
   const sidebarTranslateClass = isMobileMenuOpen
     ? "translate-x-0 xl:translate-x-0"
     : `${isRTL ? "translate-x-[260px]" : "-translate-x-[260px]"} xl:translate-x-0`;

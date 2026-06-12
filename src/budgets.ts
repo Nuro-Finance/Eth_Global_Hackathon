@@ -1,21 +1,21 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // AGENT BUDGETS — read + write API for the budget dashboard
 //
-// S31 H2. Per Mythos's "what does an agent want" + Richard's expansion:
+// S31 H2. Per Nuro "what does an agent want" + expansion:
 // surface budgets to the agent (so it can pace itself) AND to humans
 // (admin oversight). Backed by migration 037.
 //
 // Read model:
-//   getBudgetSnapshot(agentId) → {
-//     budgets: [{ period, usdAuthority, usdRemaining, usdSpent7d, ... }],
-//     gasBalances: [{ chainId, walletAddress, balanceNative, balanceUsd, lowThresholdUsd, lastSyncedAt }],
-//     recentLedger: [{ action, currency, chainId, delta, description, occurredAt }]
-//   }
+// getBudgetSnapshot(agentId) → {
+// budgets: [{ period, usdAuthority, usdRemaining, usdSpent7d, ... }],
+// gasBalances: [{ chainId, walletAddress, balanceNative, balanceUsd, lowThresholdUsd, lastSyncedAt }],
+// recentLedger: [{ action, currency, chainId, delta, description, occurredAt }]
+// }
 //
 // Write paths:
-//   recordSpend({ agentId, deltaUsd, description, txHash?, chainId? })
-//   recordRefill({ agentId, deltaUsd, description, by? })
-//   recordGasMove({ agentId, chainId, deltaNative, currency, action, description })
+// recordSpend({ agentId, deltaUsd, description, txHash?, chainId? })
+// recordRefill({ agentId, deltaUsd, description, by? })
+// recordGasMove({ agentId, chainId, deltaNative, currency, action, description })
 //
 // All writes append to agent_budget_ledger AND update the relevant
 // summary cache (agent_budgets.usd_remaining or agent_gas_balances.balance_native).
@@ -70,10 +70,10 @@ export interface BudgetSnapshot {
 // S35 Marathon 11 / Day-2: read-through cache. The dashboard hits this on
 // every render; 4 parallel queries × N tabs open = unnecessary DB load.
 // 60-second TTL is fine because:
-//   - Writers (recordSpend / recordRefill) invalidate on commit so the
-//     authoring user sees their own change immediately.
-//   - Cross-user staleness is bounded to 60s, well within the polling
-//     cadence of any UI consumer.
+// - Writers (recordSpend / recordRefill) invalidate on commit so the
+// authoring user sees their own change immediately.
+// - Cross-user staleness is bounded to 60s, well within the polling
+// cadence of any UI consumer.
 // Cache backend is in-memory by default; flips to Upstash when
 // UPSTASH_REDIS_REST_URL is set in env (no app code change).
 
@@ -164,9 +164,9 @@ export async function getBudgetSnapshot(
 
   const snapshot: BudgetSnapshot = { agentId, budgets, gasBalances, recentLedger }
 
-  // Best-effort cache write. 60s TTL — long enough to absorb burst dashboard
-  // refreshes, short enough that even without write-side invalidation users
-  // see fresh data within a minute.
+ // Best-effort cache write. 60s TTL — long enough to absorb burst dashboard
+ // refreshes, short enough that even without write-side invalidation users
+ // see fresh data within a minute.
   void cache.set(cacheKey, snapshot, 60).catch(() => undefined)
 
   return snapshot
@@ -181,7 +181,7 @@ export interface RecordSpendInput {
   txHash?: string | null
   chainId?: number | null
   relatedEventId?: string | null
-  /** Optional: which budget period to debit. Defaults to 'weekly'. */
+ /** Optional: which budget period to debit. Defaults to 'weekly'. */
   period?: BudgetRecord['period']
 }
 
@@ -194,8 +194,8 @@ export async function recordSpend(db: Pool, input: RecordSpendInput): Promise<{
   }
   const period = input.period ?? 'weekly'
 
-  // Append ledger row first (immutable; even if budget update fails we
-  // have the audit trail).
+ // Append ledger row first (immutable; even if budget update fails we
+ // have the audit trail).
   const ledgerRes = await db.query(
     `INSERT INTO agent_budget_ledger
        (agent_id, action, currency, chain_id, delta, description,
@@ -212,9 +212,9 @@ export async function recordSpend(db: Pool, input: RecordSpendInput): Promise<{
     ],
   )
 
-  // Pre-snapshot for threshold-crossing detection. Single-statement read +
-  // update isn't worth a CTE — slight non-atomicity here just means a rare
-  // duplicate alert under heavy concurrent spend, which is acceptable.
+ // Pre-snapshot for threshold-crossing detection. Single-statement read +
+ // update isn't worth a CTE — slight non-atomicity here just means a rare
+ // duplicate alert under heavy concurrent spend, which is acceptable.
   const pre = await db.query(
     `SELECT usd_remaining::text, usd_authority::text
      FROM agent_budgets
@@ -222,8 +222,8 @@ export async function recordSpend(db: Pool, input: RecordSpendInput): Promise<{
     [input.agentId, period],
   )
 
-  // Update the cache. If no active budget exists for this period, return
-  // null — the spend is still recorded in the ledger, just not gating.
+ // Update the cache. If no active budget exists for this period, return
+ // null — the spend is still recorded in the ledger, just not gating.
   const upd = await db.query(
     `UPDATE agent_budgets
      SET usd_remaining = GREATEST(usd_remaining - $1, 0)
@@ -234,9 +234,9 @@ export async function recordSpend(db: Pool, input: RecordSpendInput): Promise<{
 
   const newRemaining = upd.rows[0] ? Number(upd.rows[0].usd_remaining) : null
 
-  // Threshold-crossing alert. Fires only on the spend that *crosses* the
-  // 20% / 5% line (oldPct above, newPct at or below). Best-effort —
-  // bus failure must never poison the spend ledger.
+ // Threshold-crossing alert. Fires only on the spend that *crosses* the
+ // 20% / 5% line (oldPct above, newPct at or below). Best-effort —
+ // bus failure must never poison the spend ledger.
   if (pre.rows[0] && newRemaining !== null) {
     const oldRem = Number(pre.rows[0].usd_remaining)
     const auth = Number(pre.rows[0].usd_authority)
@@ -259,9 +259,9 @@ export async function recordSpend(db: Pool, input: RecordSpendInput): Promise<{
     }
   }
 
-  // Invalidate read-cache so the writer sees their own change immediately.
-  // delPrefix because callers may cache the same agent at varying ledger
-  // limits (25 / 50 / 100 etc.).
+ // Invalidate read-cache so the writer sees their own change immediately.
+ // delPrefix because callers may cache the same agent at varying ledger
+ // limits (25 / 50 / 100 etc.).
   void cache.delPrefix(cacheKeys.budgetSnapshotPrefix(input.agentId)).catch(() => undefined)
 
   return {
@@ -281,28 +281,14 @@ async function publishBudgetLow(
     pct: number
   },
 ): Promise<void> {
-  const { publish } = await import('./agent-bus')
-  await publish(db, {
-    fromAgentId: 'budgets',
-    toAgentId: null,
-    topic: 'agent-budget-low',
-    payload: {
-      agentId: ev.agentId,
-      period: ev.period,
-      severity: ev.severity,
-      remainingUsd: ev.remaining,
-      authorityUsd: ev.authority,
-      remainingPct: Math.round(ev.pct * 1000) / 10,
-    },
-    ttlSeconds: 7 * 24 * 60 * 60,
-  })
+ // agent-bus removed from hackathon submission — budget-low events are ledger-only now.
 }
 
 export interface RecordRefillInput {
   agentId: string
   deltaUsd: number  // POSITIVE
   description: string
-  by?: string | null  // 'richard' / 'mythos' / etc.
+  by?: string | null  // operator id or system actor
   period?: BudgetRecord['period']
 }
 
@@ -327,9 +313,9 @@ export async function recordRefill(db: Pool, input: RecordRefillInput): Promise<
     ],
   )
 
-  // Refill: bump remaining BUT NEVER above authority (a refill > authority
-  // is treated as a request to also increase the cap; that's an admin
-  // operation handled by setBudgetAuthority below).
+ // Refill: bump remaining BUT NEVER above authority (a refill > authority
+ // is treated as a request to also increase the cap; that's an admin
+ // operation handled by setBudgetAuthority below).
   const upd = await db.query(
     `UPDATE agent_budgets
      SET usd_remaining = LEAST(usd_remaining + $1, usd_authority)
@@ -338,7 +324,7 @@ export async function recordRefill(db: Pool, input: RecordRefillInput): Promise<
     [input.deltaUsd, input.agentId, period],
   )
 
-  // If no budget existed, create one (refill against a fresh slate).
+ // If no budget existed, create one (refill against a fresh slate).
   if (upd.rows.length === 0) {
     const newAuth = input.deltaUsd
     await db.query(
@@ -379,7 +365,7 @@ export async function setBudgetAuthority(
            active = true`,
     [agentId, period, newAuthorityUsd, `authority set to $${newAuthorityUsd} by ${by}`],
   )
-  // Audit trail
+ // Audit trail
   await db.query(
     `INSERT INTO agent_budget_ledger
        (agent_id, action, currency, delta, description)
@@ -404,8 +390,8 @@ export async function runBudgetRolloverCycle(db: Pool): Promise<{
   budgetsScanned: number
   ledgerRowsInserted: number
 }> {
-  // Step 1: select+update — bump last_reset_at on every eligible budget,
-  // raise usd_remaining to authority where remaining < authority.
+ // Step 1: select+update — bump last_reset_at on every eligible budget,
+ // raise usd_remaining to authority where remaining < authority.
   const upd = await db.query(
     `WITH eligible AS (
        SELECT id, agent_id, period, usd_authority, usd_remaining
@@ -428,9 +414,9 @@ export async function runBudgetRolloverCycle(db: Pool): Promise<{
                e.usd_remaining::text AS old_remaining`,
   )
 
-  // Step 2: ledger inserts for the budgets that actually got refilled.
-  // Tiny loop — at most ~N rows per cycle where N = active agents whose
-  // period rolled this run.
+ // Step 2: ledger inserts for the budgets that actually got refilled.
+ // Tiny loop — at most ~N rows per cycle where N = active agents whose
+ // period rolled this run.
   let ledgerRowsInserted = 0
   const touchedAgents = new Set<string>()
   for (const row of upd.rows) {
@@ -452,9 +438,9 @@ export async function runBudgetRolloverCycle(db: Pool): Promise<{
     touchedAgents.add(row.agent_id)
   }
 
-  // Invalidate cache for every agent whose budget changed in this rollover.
-  // Otherwise a user who hits the dashboard right after the cron tick would
-  // see stale "remaining" values for up to 60s.
+ // Invalidate cache for every agent whose budget changed in this rollover.
+ // Otherwise a user who hits the dashboard right after the cron tick would
+ // see stale "remaining" values for up to 60s.
   Array.from(touchedAgents).forEach((agentId) => {
     void cache.delPrefix(cacheKeys.budgetSnapshotPrefix(agentId)).catch(() => undefined)
   })
@@ -465,11 +451,11 @@ export async function runBudgetRolloverCycle(db: Pool): Promise<{
 // ── Helm hook ───────────────────────────────────────────────────────────
 
 /**
- * Returns the effective USD cap for HELM-105 to use for a given agent.
+ * Returns the effective USD cap for tx-cap to use for a given agent.
  * If no active budget exists, returns null — caller falls back to the
  * env default. If a budget exists, returns min(env_default, remaining).
  *
- * HELM-105 calls this BEFORE evaluating its own cap, then takes the min.
+ * tx-cap calls this BEFORE evaluating its own cap, then takes the min.
  */
 export async function getEffectiveUsdCap(
   db: Pool,
@@ -494,7 +480,7 @@ export async function getEffectiveUsdCap(
       budgetRemaining: remaining,
     }
   } catch {
-    // DB hiccup — fall through to env default. Don't fail the tx-cap path.
+ // DB hiccup — fall through to env default. Don't fail the tx-cap path.
     return { capUsd: envDefaultUsd, source: 'env', budgetRemaining: null }
   }
 }

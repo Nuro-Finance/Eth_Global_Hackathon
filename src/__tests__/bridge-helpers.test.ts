@@ -3,8 +3,8 @@ import { CCTP_DOMAINS, resolveCCTPDomains, getCCTPDestRpc } from '../bridge'
 
 // ── CCTP domain resolution (pure helpers — no RPC, no env surprises) ────────
 // Tests the routing logic that determines:
-//   (a) which CCTP domain id to pass to depositForBurn on the source chain
-//   (b) which RPC URL to use for receiveMessage on the destination chain
+// (a) which CCTP domain id to pass to depositForBurn on the source chain
+// (b) which RPC URL to use for receiveMessage on the destination chain
 //
 // The function cctpBurnAndMint dispatches both sides via these helpers, so
 // getting the mapping wrong = burning USDC on chain A without a corresponding
@@ -56,7 +56,7 @@ describe('resolveCCTPDomains (A7)', () => {
   })
 
   it('throws with informative message naming the chain', () => {
-    // Error message quality matters — drift here in prod = on-call fighting a bad error
+ // Error message quality matters — drift here in prod = on-call fighting a bad error
     try {
       resolveCCTPDomains(8453, 42)
       expect.fail('expected throw')
@@ -91,7 +91,7 @@ describe('getCCTPDestRpc (A7)', () => {
   })
 
   it('returns undefined for unsupported destination chain', () => {
-    // Intentionally unsupported: no public fallback, no env var mapping
+ // Intentionally unsupported: no public fallback, no env var mapping
     expect(getCCTPDestRpc(999999, {})).toBeUndefined()
   })
 

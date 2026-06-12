@@ -161,7 +161,7 @@ function HeroSlimWidgetTitle({
 }: {
   longLabel: string;
   shortLabel: string;
-  /** sm KPI pair: always show short truncated label */
+ /** sm KPI pair: always show short truncated label */
   forceShort?: boolean;
 }) {
   if (forceShort) {
@@ -251,17 +251,17 @@ function Variant2TopSortableShell({
 }: {
   id: TopVariant2CardId;
   children: ReactElement<WidgetCardProps>;
-  /** Deck column only: **`xl:col-span-4`** — unchanged vs flat three-col hero. Slim tiles live inside `xl:col-span-8` / `grid-cols-3`. */
+ /** Deck column only: **`xl:col-span-4`** — unchanged vs flat three-col hero. Slim tiles live inside `xl:col-span-8` / `grid-cols-3`. */
   heroSlot: "slim" | "deck";
-  /** Layout 2: each slim tile is its own **`xl:col-span-4`** column (flat 12-col row). */
+ /** Layout 2: each slim tile is its own **`xl:col-span-4`** column (flat 12-col row). */
   slimFlat?: boolean;
   slimAutoHeight?: boolean;
-  /** Layout 3: measure deck column shell height without changing grid markup. */
+ /** Layout 3: measure deck column shell height without changing grid markup. */
   shellCallbackRef?: RefCallback<HTMLDivElement | null>;
-  /** Layout 3: painted stack height from deck shell — slim shells + deck shell (see layout effect memos). */
+ /** Layout 3: painted stack height from deck shell — slim shells + deck shell (see layout effect memos). */
   shellStyle?: CSSProperties;
   shellClassName?: string;
-  /** Home-responsive xl: deck shell shrink-wraps to painted stack (no h-full stretch). */
+ /** Home-responsive xl: deck shell shrink-wraps to painted stack (no h-full stretch). */
   deckAutoHeight?: boolean;
   disabled?: boolean;
 }) {
@@ -523,35 +523,35 @@ function VariantPrimaryDeckStack({
   hookUsdBalance,
   hookSensitive,
   hookOverlayLoading,
-  /** Multiply tier widths (72% / 82% / 92%) together when not using `expandToCell`. */
+ /** Multiply tier widths (72% / 82% / 92%) together when not using `expandToCell`. */
   tierWidthBoost = 1,
-  /**
-   * Maximize the stack inside the widget cell: proportional tier widths vs front at 100%,
-   * centered vertically/horizontally via container-query sizing (158:100 card aspect).
-   */
+ /**
+ * Maximize the stack inside the widget cell: proportional tier widths vs front at 100%,
+ * centered vertically/horizontally via container-query sizing (158:100 card aspect).
+ */
   expandToCell = false,
-  /** New-user preview: front card shows activate CTA instead of balance/PAN overlay. */
+ /** New-user preview: front card shows activate CTA instead of balance/PAN overlay. */
   newUserPrimaryCardCta = false,
   sharedReloadModal,
-  /** Layout 3 hero: quick-actions bar renders in grid row 3 beside Cash Flow (not under card). */
+ /** Layout 3 hero: quick-actions bar renders in grid row 3 beside Cash Flow (not under card). */
   suppressQuickActionsBar = false,
-  /** Pass B sm only: larger balance, holder name above balance, expiry/CVV match PAN size. */
+ /** Pass B sm only: larger balance, holder name above balance, expiry/CVV match PAN size. */
   smCardFace = false,
   cardHolderLine,
-  /** Responsive sm home: SVG NuroCodeCard face instead of PNG + HTML overlay. */
+ /** Responsive sm home: SVG NuroCodeCard face instead of PNG + HTML overlay. */
   nuroCodeCardFace = false,
-  /** Home-responsive xl: SVG stack clipped inside deck widget only. */
+ /** Home-responsive xl: SVG stack clipped inside deck widget only. */
   nuroCodeCardStack = false,
-  /** Home-responsive xl: hero-band H (px); until set, measure root bootstraps intrinsic height. */
+ /** Home-responsive xl: hero-band H (px); until set, measure root bootstraps intrinsic height. */
   svgDeckPaintHeightPx = null,
   deckQuickActions: deckQuickActionsProp,
 }: {
   deck: PrimaryDeckItem[];
   onRotate: (delta: 1 | -1) => void;
-  /** Fallback when deck front has no design mock overlay (live API totals + PAN strip) */
+ /** Fallback when deck front has no design mock overlay (live API totals + PAN strip) */
   hookUsdBalance: number;
   hookSensitive: PrimaryCardSensitiveFields | null;
-  /** True while `useAccountBalance` is loading and no per-card mock applies */
+ /** True while `useAccountBalance` is loading and no per-card mock applies */
   hookOverlayLoading: boolean;
   tierWidthBoost?: number;
   expandToCell?: boolean;
@@ -631,10 +631,10 @@ function VariantPrimaryDeckStack({
   }, [frontId]);
 
   const swipePv = useMotionValue(0);
-  /** 0 = next · 1 = prev — numeric so `useTransform`[] types align in Framer */
+ /** 0 = next · 1 = prev — numeric so `useTransform`[] types align in Framer */
   const intentCodeMv = useMotionValue(0);
 
-  /** Stop in-flight tween so motion values cannot desync vs deck order */
+ /** Stop in-flight tween so motion values cannot desync vs deck order */
   const swipeTweenRef = useRef<ReturnType<typeof animate> | null>(null);
 
   const prevPanMaskedRef = useRef<string | undefined>(undefined);
@@ -653,7 +653,7 @@ function VariantPrimaryDeckStack({
   const startYRef = useRef(0);
   const gestureRef = useRef<null | "next" | "prev">(null);
   const pidRef = useRef<number | null>(null);
-  /** Framer `animate` completion can fire in a microtask before sibling subtrees finish mounting; defer parent setState. */
+ /** Framer `animate` completion can fire in a microtask before sibling subtrees finish mounting; defer parent setState. */
   const mountedRef = useRef(false);
   useLayoutEffect(() => {
     mountedRef.current = true;
@@ -671,7 +671,7 @@ function VariantPrimaryDeckStack({
     };
   }, []);
 
-  // Motion values are reset synchronously at the moment we rotate the deck.
+ // Motion values are reset synchronously at the moment we rotate the deck.
 
   const y0 = useTransform([swipePv, intentCodeMv], ([p, code]) =>
     primaryDeckLayerY(0, unpackIntent(Number(code)), Number(p)),
@@ -682,7 +682,7 @@ function VariantPrimaryDeckStack({
   const y2 = useTransform([swipePv, intentCodeMv], ([p, code]) =>
     primaryDeckLayerY(2, unpackIntent(Number(code)), Number(p)),
   );
-  /** Svg xl deck only: peek-band-top anchor + prod y → card 3 bottom flush with widget. */
+ /** Svg xl deck only: peek-band-top anchor + prod y → card 3 bottom flush with widget. */
   const nuroSvgCard3Y = useTransform(y2, (v) => v + NURO_SVG_STACK_PEEK_RESERVE_PX - PRIMARY_DECK_REST_Y[2]);
   const nuroSvgCard2Y = useTransform([y0, nuroSvgCard3Y], ([frontY, card3Y]) => (Number(frontY) + Number(card3Y)) / 2);
   const y3 = useTransform([swipePv, intentCodeMv], ([p, code]) =>
@@ -700,8 +700,8 @@ function VariantPrimaryDeckStack({
     return u;
   });
 
-  // Keep the top-card overlay locked. The top span already fades via `opacity0`,
-  // so we do NOT crossfade a separate overlay layer (prevents landing-time shifts).
+ // Keep the top-card overlay locked. The top span already fades via `opacity0`,
+ // so we do NOT crossfade a separate overlay layer (prevents landing-time shifts).
   const tier0OverlayOpacity = 1;
 
   const scale0 = useTransform([swipePv, intentCodeMv], ([p, code]) =>
@@ -728,7 +728,7 @@ function VariantPrimaryDeckStack({
     willChange: "transform, opacity" as const,
   };
 
-  /** Single continuous commit curve (no dwell at the top). */
+ /** Single continuous commit curve (no dwell at the top). */
   const easeOutLong: [number, number, number, number] = [0.22, 1, 0.32, 1];
   const easeInBack: [number, number, number, number] = [0.4, 0, 0.2, 1];
 
@@ -1142,7 +1142,7 @@ function VariantPrimaryDeckStack({
           const isT2 = idx === 2;
           const isT3 = idx === 3;
 
-          // Determine styles based on index
+ // Determine styles based on index
           let zIndex = 0;
           let y = y3,
             scale = scale3,
@@ -1818,7 +1818,7 @@ function tallyCountAndWidth(segW_uv: number, gap: number): { count: number; pill
 function SmartSpendingSegmentedMixBar({
   shares,
 }: {
-  /** Weights left → right; pass sorted descending (biggest category first). */
+ /** Weights left → right; pass sorted descending (biggest category first). */
   shares: readonly [number, number, number, number];
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -1930,7 +1930,7 @@ function CardUsageLimitsPanel({
     barLeftToRight[3]?.share ?? 0,
   ] as const;
 
-  /** Same order as bar (largest → smallest); dot color matches segment index. */
+ /** Same order as bar (largest → smallest); dot color matches segment index. */
   const legendRows = barLeftToRight.map((c, idx) => ({
     key: c.key,
     label: c.label,
@@ -2077,15 +2077,15 @@ export function OverviewTopThreeHeroRow({
   homeResponsiveSvgDeck = false,
 }: {
   overviewLayout: "2" | "3";
-  /** Layout 3 only: `3` = three slim widgets (default); `2` = two wider slim widgets + deck. */
+ /** Layout 3 only: `3` = three slim widgets (default); `2` = two wider slim widgets + deck. */
   layout3LeftColumns?: 2 | 3;
-  /** New-user preview: front deck card shows activate CTA instead of balance/PAN. */
+ /** New-user preview: front deck card shows activate CTA instead of balance/PAN. */
   newUserPrimaryCardCta?: boolean;
-  /** Pass B md: compact CardSection replaces hero deck — keep KPI / cash flow / upgrade row. */
+ /** Pass B md: compact CardSection replaces hero deck — keep KPI / cash flow / upgrade row. */
   hidePrimaryDeck?: boolean;
-  /** sm lab: Card + Wallet KPIs only, side by side — no total / upgrade / cash flow */
+ /** sm lab: Card + Wallet KPIs only, side by side — no total / upgrade / cash flow */
   smHeroKpisOnly?: boolean;
-  /** Home-responsive xl: SVG stack clipped inside deck widget; right rail unchanged. */
+ /** Home-responsive xl: SVG stack clipped inside deck widget; right rail unchanged. */
   homeResponsiveSvgDeck?: boolean;
 }) {
   const layout3TwoLeft = overviewLayout === "3" && layout3LeftColumns === 2;
@@ -2245,7 +2245,7 @@ export function OverviewTopThreeHeroRow({
     try {
       window.localStorage.setItem(TOP_ROW_ORDER_STORAGE_KEY, JSON.stringify(topCardOrderL3));
     } catch {
-      /* ignore */
+ /* ignore */
     }
   }, [overviewLayout, layout3TwoLeft, topCardOrderL3]);
 
@@ -2254,15 +2254,15 @@ export function OverviewTopThreeHeroRow({
     try {
       window.localStorage.setItem(TOP_LAYOUT2_HERO_ORDER_KEY, JSON.stringify(topCardOrderL2));
     } catch {
-      /* ignore */
+ /* ignore */
     }
   }, [overviewLayout, topCardOrderL2]);
 
-  /**
-   * Stable grid elements: rebuilding the whole tree every render + dnd-kit Always measuring can recurse setState
-   * ("Maximum update depth exceeded"). DragOverlay uses `cloneElement` so it never shares the same element ref
-   * as the grid (avoids dual-parenting) while keeping identity stable for sortables.
-   */
+ /**
+ * Stable grid elements: rebuilding the whole tree every render + dnd-kit Always measuring can recurse setState
+ * ("Maximum update depth exceeded"). DragOverlay uses `cloneElement` so it never shares the same element ref
+ * as the grid (avoids dual-parenting) while keeping identity stable for sortables.
+ */
   const balanceCardMemo = useMemo((): ReactElement<WidgetCardProps> => {
     const allocationRatio =
       cardBalancesAmount + walletBalancesAmount <= 0
@@ -2319,7 +2319,7 @@ export function OverviewTopThreeHeroRow({
       </div>
     );
 
-    /** Narrow hero column: tighter bar + `p-4` shell via parent `contentClassName`. */
+ /** Narrow hero column: tighter bar + `p-4` shell via parent `contentClassName`. */
     const bodyCompact = (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
         <HeroBalanceAmount busy={heroAmountBusy} className="shrink-0 text-[22px] sm:text-[26px]">

@@ -55,8 +55,8 @@ export function StatCard({
   isDraggable = true,
   isLoading = false,
 }: StatCardProps) {
-  // For overlay cards, render immediately without hooks
-  // This is rendered inside DragOverlay and follows the cursor
+ // For overlay cards, render immediately without hooks
+ // This is rendered inside DragOverlay and follows the cursor
   if (isDragOverlay) {
     return (
       <div className={`${OVERLAY_CARD_STYLES} ${className}`}>
@@ -74,7 +74,7 @@ export function StatCard({
     );
   }
 
-  // For sortable cards, use the hook
+ // For sortable cards, use the hook
   return (
     <SortableStatCard
       id={id}
@@ -122,13 +122,13 @@ function SortableStatCard({
     animateLayoutChanges, // Disable animation after drop
   });
 
-  // Apply transform and transition from dnd-kit for smooth animations
+ // Apply transform and transition from dnd-kit for smooth animations
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
   };
 
-  // Show placeholder when this card is being dragged
+ // Show placeholder when this card is being dragged
   if (isDragging) {
     return (
       <div ref={setNodeRef} style={style} className={PLACEHOLDER_STYLES} />

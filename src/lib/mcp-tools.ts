@@ -137,8 +137,8 @@ export async function dispatchMcpTool(
   args: Record<string, unknown>,
   ctx: DispatchContext
 ): Promise<{ ok: boolean; content?: unknown; error?: string }> {
-  // Backend handles all the actual queries via a single dispatch endpoint.
-  // Frontend Next.js process just acts as MCP-protocol glue + auth layer.
+ // Backend handles all the actual queries via a single dispatch endpoint.
+ // Frontend Next.js process just acts as MCP-protocol glue + auth layer.
   try {
     const r = await fetch(`${BACKEND_URL}/mcp/tools/dispatch`, {
       method: "POST",

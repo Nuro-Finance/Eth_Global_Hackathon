@@ -9,10 +9,10 @@
 -- The existing /buy-from-bank/link-complete route stores the access_token
 -- on users.plaid_access_token but never persists the accounts list. This
 -- migration backs the new GET /api/plaid/accounts endpoint that:
---   1. Reads users.plaid_access_token
---   2. Calls Plaid /accounts/balance/get
---   3. Upserts each account into plaid_accounts
---   4. Returns the rows for the FE to render
+-- 1. Reads users.plaid_access_token
+-- 2. Calls Plaid /accounts/balance/get
+-- 3. Upserts each account into plaid_accounts
+-- 4. Returns the rows for the FE to render
 --
 -- One-bank-per-user limit (today): we store access_token directly on users.
 -- Multi-bank support requires moving access tokens into a separate
@@ -28,20 +28,20 @@ CREATE TABLE IF NOT EXISTS plaid_accounts (
     plaid_account_id   VARCHAR(100) NOT NULL,
     plaid_item_id      VARCHAR(100),  -- denormalized from users.plaid_item_id for join-free reads
 
-    -- Account metadata from Plaid /accounts/get
+ -- Account metadata from Plaid /accounts/get
     name               VARCHAR(200),
     official_name      VARCHAR(200),
     mask               VARCHAR(8),    -- last 4 of account number, may be null
     type               VARCHAR(20),   -- 'depository' | 'credit' | 'loan' | 'investment' | 'other'
     subtype            VARCHAR(40),   -- 'checking' | 'savings' | 'credit_card' | 'cd' | etc.
 
-    -- Balance snapshot (refresh on demand). NULL allowed because Plaid
-    -- sometimes returns balance=null on accounts without recent activity.
+ -- Balance snapshot (refresh on demand). NULL allowed because Plaid
+ -- sometimes returns balance=null on accounts without recent activity.
     current_balance    NUMERIC(20,2),
     available_balance  NUMERIC(20,2),
     iso_currency_code  VARCHAR(8) DEFAULT 'USD',
 
-    -- Lifecycle
+ -- Lifecycle
     last_synced_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()

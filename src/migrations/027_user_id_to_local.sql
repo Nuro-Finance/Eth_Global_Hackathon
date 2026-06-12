@@ -2,49 +2,49 @@
 -- Created: 2026-04-21
 --
 -- WHY THIS EXISTS
---   transactions.user_id and deposit_addresses.user_id have been storing
---   the Issuer issuer_user_id value, not the local users.id. This caused
---   the Session 22 "mangled card" class of bug: if a local user ever
---   shares an issuer_user_id with another local user (demo linking),
---   their transactions collapse together. For the Session 26 dashboard
---   puzzle: Richard's Gmail account (db01a59c) saw Chris's deposits
---   ($6.84) because their issuer_user_ids matched from a demo link.
+-- transactions.user_id and deposit_addresses.user_id have been storing
+-- the Issuer issuer_user_id value, not the local users.id. This caused
+-- the Session 22 "mangled card" class of bug: if a local user ever
+-- shares an issuer_user_id with another local user (demo linking),
+-- their transactions collapse together. For the Session 26 dashboard
+-- puzzle: Gmail account (db01a59c) saw Chris's deposits
+-- ($6.84) because their issuer_user_ids matched from a demo link.
 --
---   The cards table uses local users.id correctly. This migration
---   harmonizes transactions + deposit_addresses to match that pattern.
+-- The cards table uses local users.id correctly. This migration
+-- harmonizes transactions + deposit_addresses to match that pattern.
 --
 -- WHAT WE DO
---   UPDATE transactions.user_id and deposit_addresses.user_id from
---   the Issuer value to the local users.id, mapping via
---   `users.issuer_user_id = OLD_VALUE OR users.issuer_user_id = OLD_VALUE`.
+-- UPDATE transactions.user_id and deposit_addresses.user_id from
+-- the Issuer value to the local users.id, mapping via
+-- `users.issuer_user_id = OLD_VALUE OR users.issuer_user_id = OLD_VALUE`.
 --
 -- WHAT WE DO NOT DO
---   Do NOT touch the `address` column in deposit_addresses. On-chain
---   addresses are HD-derived from the Issuer UUID and must stay stable —
---   users who previously sent funds to an address need that address
---   to keep working. Only the user_id column value migrates.
+-- Do NOT touch the `address` column in deposit_addresses. On-chain
+-- addresses are HD-derived from the Issuer UUID and must stay stable —
+-- users who previously sent funds to an address need that address
+-- to keep working. Only the user_id column value migrates.
 --
---   Orphan rows (test fixtures + one failed Issuer session for 4422e442)
---   are left alone. They're not connected to any users row and can't
---   be mapped. They'll sit as legacy orphans until manually cleaned.
+-- Orphan rows (test fixtures + one failed Issuer session for 4422e442)
+-- are left alone. They're not connected to any users row and can't
+-- be mapped. They'll sit as legacy orphans until manually cleaned.
 --
 -- CODE COUPLING (deploy with this migration atomically)
---   - src/nuro-routes.ts: saveDepositAddress(issuerUserId|issuerUserId, ...)
---     → saveDepositAddress(userId, ...) on every write site. HD seed
---     still uses issuerUserId (on-chain addresses unchanged).
---   - src/nuro-routes.ts line 782: stop the issuer_user_id lookup,
---     query transactions WHERE user_id = $local_user_id directly.
---   - src/monitor.ts: no change — already reads deposit_addresses.user_id
---     and passes it through to transactions.user_id insert (correct
---     semantic after migration).
+-- - src/nuro-routes.ts: saveDepositAddress(issuerUserId|issuerUserId, ...)
+-- → saveDepositAddress(userId, ...) on every write site. HD seed
+-- still uses issuerUserId (on-chain addresses unchanged).
+-- - src/nuro-routes.ts line 782: stop the issuer_user_id lookup,
+-- query transactions WHERE user_id = $local_user_id directly.
+-- - src/monitor.ts: no change — already reads deposit_addresses.user_id
+-- and passes it through to transactions.user_id insert (correct
+-- semantic after migration).
 --
 -- ROLLBACK
---   _migration_027_backup table captures the OLD→NEW mapping per row.
---   If rollback needed:
---     UPDATE transactions t SET user_id = b.old_user_id
---     FROM _migration_027_backup b
---     WHERE b.source_table = 'transactions' AND b.id = t.id::text;
---     (similar for deposit_addresses via user_id+chain composite key)
+-- _migration_027_backup table captures the OLD→NEW mapping per row.
+-- If rollback needed:
+-- UPDATE transactions t SET user_id = b.old_user_id
+-- FROM _migration_027_backup b
+-- WHERE b.source_table = 'transactions' AND b.id = t.id::text;
+-- (similar for deposit_addresses via user_id+chain composite key)
 
 BEGIN;
 
@@ -118,12 +118,12 @@ COMMIT;
 
 -- Post-migration verification query (run manually after commit to sanity check)
 -- Expected: 73 transactions + 3 deposit_addresses now already_local, 0 mapped_via_issuer
---   SELECT 'transactions' AS tbl, COUNT(*) AS total,
---          COUNT(*) FILTER (WHERE user_id IN (SELECT id FROM users)) AS already_local,
---          COUNT(*) FILTER (WHERE user_id IN (SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL)) AS mapped_via_issuer
---   FROM transactions
---   UNION ALL
---   SELECT 'deposit_addresses', COUNT(*),
---          COUNT(*) FILTER (WHERE user_id IN (SELECT id FROM users)),
---          COUNT(*) FILTER (WHERE user_id IN (SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL))
---   FROM deposit_addresses;
+-- SELECT 'transactions' AS tbl, COUNT(*) AS total,
+-- COUNT(*) FILTER (WHERE user_id IN (SELECT id FROM users)) AS already_local,
+-- COUNT(*) FILTER (WHERE user_id IN (SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL)) AS mapped_via_issuer
+-- FROM transactions
+-- UNION ALL
+-- SELECT 'deposit_addresses', COUNT(*),
+-- COUNT(*) FILTER (WHERE user_id IN (SELECT id FROM users)),
+-- COUNT(*) FILTER (WHERE user_id IN (SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL))
+-- FROM deposit_addresses;

@@ -4,11 +4,11 @@ export interface MapPosition {
 }
 
 export interface ZoomSettings {
-    /** Initial/default zoom level */
+ /** Initial/default zoom level */
     initial?: number;
-    /** Minimum zoom level */
+ /** Minimum zoom level */
     min?: number;
-    /** Maximum zoom level */
+ /** Maximum zoom level */
     max?: number;
 }
 
@@ -25,24 +25,24 @@ export interface ProjectionConfig {
 }
 
 export interface WorldMapProps {
-    /** Initial map position (coordinates and zoom) */
+ /** Initial map position (coordinates and zoom) */
     initialPosition?: MapPosition;
-    /** Callback when position changes */
+ /** Callback when position changes */
     onPositionChange?: (position: MapPosition) => void;
-    /** Callback when geographies finish loading */
+ /** Callback when geographies finish loading */
     onGeographiesLoad?: (geographies: object[]) => void;
-    /** Children to render inside the zoomable group (e.g., markers) */
+ /** Children to render inside the zoomable group (e.g., markers) */
     children?: React.ReactNode;
-    /** Custom geography URL */
+ /** Custom geography URL */
     geoUrl?: string;
-    /** Map projection config */
+ /** Map projection config */
     projectionConfig?: ProjectionConfig;
-    /** Zoom settings (initial, min, max) */
+ /** Zoom settings (initial, min, max) */
     zoomSettings?: ZoomSettings;
-    /** Whether to show zoom controls */
+ /** Whether to show zoom controls */
     showZoomControls?: boolean;
-    /** Geography styling */
+ /** Geography styling */
     geographyStyles?: GeographyStyles;
-    /** Custom class for the container */
+ /** Custom class for the container */
     className?: string;
 }

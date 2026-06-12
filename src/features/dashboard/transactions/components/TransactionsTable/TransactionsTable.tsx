@@ -83,7 +83,7 @@ function TransactionsTableCore({
   statusCompact = false,
   showPaginationItemsInfo = true,
 }: TransactionsTableProps) {
-  // Table state
+ // Table state
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() =>
@@ -92,8 +92,8 @@ function TransactionsTableCore({
   const [internalGlobalFilter, setInternalGlobalFilter] = useState("");
   const globalFilter = globalFilterProp ?? internalGlobalFilter;
 
-  // Guard controlled table callbacks until after mount (layout) so TanStack
-  // cannot synchronously bounce updates before this fiber has committed.
+ // Guard controlled table callbacks until after mount (layout) so TanStack
+ // cannot synchronously bounce updates before this fiber has committed.
   const isMounted = useRef(false);
   useLayoutEffect(() => {
     isMounted.current = true;
@@ -128,7 +128,7 @@ function TransactionsTableCore({
     [globalFilter, onGlobalFilterChange],
   );
 
-  // Get table columns
+ // Get table columns
   const columns = useTableColumns({
     onTransactionSelect,
     variant: variant === "embedded" ? "default" : variant,
@@ -138,7 +138,7 @@ function TransactionsTableCore({
   const embeddedPageSize = Math.max(1, embeddedMaxRows);
   const tableData = transactions;
 
-  // Clear all filters
+ // Clear all filters
   const clearAllFilters = () => {
     safeSetGlobalFilter("");
     setColumnFilters([]);

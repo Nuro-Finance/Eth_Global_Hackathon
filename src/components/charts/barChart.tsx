@@ -17,38 +17,38 @@ import { ChartTooltip } from "./chartTooltip";
 export type BarChartDataItem = Record<string, any>;
 
 export interface BarChartProps {
-  /** Chart data array */
+ /** Chart data array */
   data: BarChartDataItem[];
-  /** Data key for x-axis categories */
+ /** Data key for x-axis categories */
   xAxisKey: string;
-  /** Data key for bar values */
+ /** Data key for bar values */
   dataKey: string;
-  /** Bar fill color */
+ /** Bar fill color */
   barColor?: string;
-  /** Text color for axis labels */
+ /** Text color for axis labels */
   textColor?: string;
-  /** Minimum height for the chart container */
+ /** Minimum height for the chart container */
   minHeight?: number;
-  /** Custom Y-axis tick formatter */
+ /** Custom Y-axis tick formatter */
   yAxisFormatter?: (value: number) => string;
-  /** X-axis label rotation angle */
+ /** X-axis label rotation angle */
   xAxisAngle?: number;
-  /** Bar corner radius */
+ /** Bar corner radius */
   barRadius?: number | [number, number, number, number];
-  /** Whether to show grid lines */
+ /** Whether to show grid lines */
   showGrid?: boolean;
-  /** Grid stroke color */
+ /** Grid stroke color */
   gridColor?: string;
-  /** Chart margins */
+ /** Chart margins */
   margin?: {
     top?: number;
     right?: number;
     bottom?: number;
     left?: number;
   };
-  /** Custom tooltip content renderer */
+ /** Custom tooltip content renderer */
   renderTooltip?: TooltipProps<number, string>["content"];
-  /** Additional className for container */
+ /** Additional className for container */
   className?: string;
 }
 
@@ -75,7 +75,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     },
     ref
   ) => {
-    // Handle SSR - use default values
+ // Handle SSR - use default values
     const isBrowser = typeof window !== "undefined";
     const isSmallScreen = isBrowser ? window.innerWidth < 640 : false;
 

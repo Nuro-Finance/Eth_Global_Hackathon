@@ -14,12 +14,12 @@ import { cn } from "@/lib/utils";
  * Ranking: exact email > email prefix > name prefix.
  *
  * Behavior:
- *   - Debounced 250ms; min 2 chars before query fires
- *   - On select: calls onSelect with {id, email, name, hasCard} so the parent
- *     form can hydrate both `recipient` (name) and `recipientEmail` fields
- *   - `hasCard` exposed so DestinationToggle can disable the "Card" option
- *     when the recipient hasn't completed KYC
- *   - No dropdown while the input is empty; single-click-outside to dismiss
+ * - Debounced 250ms; min 2 chars before query fires
+ * - On select: calls onSelect with {id, email, name, hasCard} so the parent
+ * form can hydrate both `recipient` (name) and `recipientEmail` fields
+ * - `hasCard` exposed so DestinationToggle can disable the "Card" option
+ * when the recipient hasn't completed KYC
+ * - No dropdown while the input is empty; single-click-outside to dismiss
  */
 
 export interface RecipientUser {
@@ -50,14 +50,14 @@ export function RecipientSearch({
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
-    // Debounced fetch
+ // Debounced fetch
     useEffect(() => {
         const q = value.trim();
         if (q.length < 2) {
             setResults([]);
             return;
         }
-        // If the current input exactly equals the selected email, user just picked — skip
+ // If the current input exactly equals the selected email, user just picked — skip
         if (selectedEmail && q === selectedEmail) {
             setResults([]);
             return;
@@ -81,7 +81,7 @@ export function RecipientSearch({
         return () => clearTimeout(timer);
     }, [value, selectedEmail, session?.accessToken]);
 
-    // Click-outside to close dropdown
+ // Click-outside to close dropdown
     useEffect(() => {
         function onDocClick(e: MouseEvent) {
             if (!rootRef.current?.contains(e.target as Node)) setOpen(false);

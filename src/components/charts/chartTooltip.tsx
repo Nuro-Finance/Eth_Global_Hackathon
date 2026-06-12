@@ -3,26 +3,26 @@
 import { ReactNode } from "react";
 
 export interface ChartTooltipRowProps {
-  /** Label text */
+ /** Label text */
   label?: string;
-  /** Value to display */
+ /** Value to display */
   value: string | number;
-  /** Text color class or style */
+ /** Text color class or style */
   color?: string;
-  /** Whether this is the title row */
+ /** Whether this is the title row */
   isTitle?: boolean;
 }
 
 export interface ChartTooltipProps {
-  /** Whether the tooltip is active/visible */
+ /** Whether the tooltip is active/visible */
   active?: boolean;
-  /** Title text (usually the label/category) */
+ /** Title text (usually the label/category) */
   title?: string;
-  /** Array of rows to display in the tooltip */
+ /** Array of rows to display in the tooltip */
   rows?: ChartTooltipRowProps[];
-  /** Custom children to render inside tooltip */
+ /** Custom children to render inside tooltip */
   children?: ReactNode;
-  /** Additional className for the container */
+ /** Additional className for the container */
   className?: string;
 }
 

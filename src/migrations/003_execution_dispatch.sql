@@ -1,7 +1,7 @@
 -- ─── EXECUTION DISPATCH: DB Schema Additions ────────────────────────────────
 -- Run on VPS: psql postgresql://nuro:nuro@localhost:5432/nuro < src/migrations/003_execution_dispatch.sql
 --
--- Intent Layer tracking columns + execution_log table for admin console.
+-- Intent Layer tracking columns + execution_log table for ops tools.
 -- All changes are additive — no destructive operations.
 
 -- 1. execution_log table — central audit trail for all execution events

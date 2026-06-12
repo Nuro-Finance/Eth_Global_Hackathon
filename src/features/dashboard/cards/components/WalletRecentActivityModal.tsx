@@ -68,14 +68,14 @@ export type WalletRecentActivityModalRow = {
   key: string;
   title: string;
   meta: string;
-  /** Full `0x…` hash; shown truncated in the table. */
+ /** Full `0x…` hash; shown truncated in the table. */
   txid: string;
   amount: string;
-  /** When set (e.g. native ETH/SOL), shown under `amount` using the same typography as `meta`. */
+ /** When set (e.g. native ETH/SOL), shown under `amount` using the same typography as `meta`. */
   amountUsd?: string;
   kind: WalletRecentActivityKind;
   status: WalletRecentActivityStatus;
-  /** Local calendar day `YYYY-MM-DD` (reserved for future filtering). */
+ /** Local calendar day `YYYY-MM-DD` (reserved for future filtering). */
   eventDate: string;
 };
 
@@ -380,7 +380,7 @@ function RecentActivityModalHeaderActions({
   const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  /** Title row only: default `rgba(255,255,255,0.03)`, hover `rgba(255,255,255,0.05)`; dimmed text → white on hover. */
+ /** Title row only: default `rgba(255,255,255,0.03)`, hover `rgba(255,255,255,0.05)`; dimmed text → white on hover. */
   const headerSquareBtn = cn(
     "inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[rgba(255,255,255,0.03)] p-0 text-[var(--color-text-muted)] outline-none transition-[background-color,color,border-color] duration-200",
     "hover:bg-[rgba(255,255,255,0.05)] hover:text-white",
@@ -430,7 +430,7 @@ function RecentActivityModalHeaderActions({
               if (!onRefresh) return;
               setRefreshing(true);
               try {
-                // Make the spinner perceptible, even if refresh resolves instantly.
+ // Make the spinner perceptible, even if refresh resolves instantly.
                 await Promise.all([onRefresh(), new Promise((r) => window.setTimeout(r, 450))]);
               } finally {
                 setRefreshing(false);
@@ -492,9 +492,9 @@ export interface WalletRecentActivityModalProps {
   title: string;
   subtitle: string;
   rows: readonly WalletRecentActivityModalRow[];
-  /** Shown in header: globe → refresh → copy chip → close (chip omitted if empty). */
+ /** Shown in header: globe → refresh → copy chip → close (chip omitted if empty). */
   walletAddress?: string;
-  /** Refreshes rows without closing the modal or reloading the page. */
+ /** Refreshes rows without closing the modal or reloading the page. */
   onRefresh?: () => void | Promise<void>;
 }
 

@@ -44,11 +44,11 @@ function Digit({ place, value, height, digitStyle, speed = 0.8 }: DigitProps) {
   let valueRoundedToPlace;
 
   if (place < 1) {
-    // For decimal places, handle fractional calculation
+ // For decimal places, handle fractional calculation
     const multiplied = value * (1 / place);
     valueRoundedToPlace = Math.floor(multiplied);
   } else {
-    // For integer places, use existing logic
+ // For integer places, use existing logic
     valueRoundedToPlace = Math.floor(value / place);
   }
 
@@ -112,10 +112,10 @@ export default function Counter({
 }: CounterProps) {
   const height = fontSize + padding;
 
-  // Use provided places and add decimal places if specified
+ // Use provided places and add decimal places if specified
   const finalPlaces = [...places];
   
-  // Add decimal places to the provided places
+ // Add decimal places to the provided places
   for (let i = 1; i <= decimalPlaces; i++) {
     finalPlaces.push(Math.pow(10, -i));
   }
@@ -155,10 +155,10 @@ export default function Counter({
           const isDecimal = place < 1;
           const integerPlaces = finalPlaces.filter(p => p >= 1);
           
-          // Show comma for integer part (every 3 digits from right)
+ // Show comma for integer part (every 3 digits from right)
           const shouldShowComma = !isDecimal && index > 0 && (integerPlaces.length - index) % 3 === 0;
           
-          // Show decimal point before first decimal place
+ // Show decimal point before first decimal place
           const shouldShowDecimal = isDecimal && index === integerPlaces.length;
 
           return (

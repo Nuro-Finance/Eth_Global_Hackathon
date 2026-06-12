@@ -15,13 +15,13 @@ export function RegisterLayout() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
 
-  // OTP step state
+ // OTP step state
   const [otpCode, setOtpCode] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [info, setInfo] = useState<string | null>(null);
   const cooldownRef = useRef<number | null>(null);
 
-  // ── countdown for "Resend code" button ─────────────────────────────
+ // ── countdown for "Resend code" button ─────────────────────────────
   useEffect(() => {
     if (resendCooldown <= 0) {
       if (cooldownRef.current !== null) {
@@ -46,7 +46,7 @@ export function RegisterLayout() {
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
-  // ── Step 1 → Step 2: register, send OTP ────────────────────────────
+ // ── Step 1 → Step 2: register, send OTP ────────────────────────────
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -71,7 +71,7 @@ export function RegisterLayout() {
         setError(data.error ?? "Registration failed.");
         return;
       }
-      // Defensive: if backend ever flips back to immediate-JWT, accept it.
+ // Defensive: if backend ever flips back to immediate-JWT, accept it.
       setStep("success");
       setTimeout(() => router.push(`/${locale}/login`), 1500);
     } catch {
@@ -81,7 +81,7 @@ export function RegisterLayout() {
     }
   };
 
-  // ── Step 2 → Step 3: verify OTP, sign in ───────────────────────────
+ // ── Step 2 → Step 3: verify OTP, sign in ───────────────────────────
   const onVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -104,15 +104,15 @@ export function RegisterLayout() {
         return;
       }
       setStep("success");
-      // Now that the account is verified + JWT was issued by the BE, ask
-      // NextAuth to mint a session cookie too so the dashboard pages work.
+ // Now that the account is verified + JWT was issued by the BE, ask
+ // NextAuth to mint a session cookie too so the dashboard pages work.
       const loginResult = await signIn("credentials", {
         redirect: false,
         email: form.email,
         password: form.password,
       });
       if (loginResult?.error) {
-        // Fall back to manual login page
+ // Fall back to manual login page
         setTimeout(() => router.push(`/${locale}/login`), 1200);
         return;
       }

@@ -34,7 +34,7 @@ function ProgressHandler({ children }: { children: React.ReactNode }) {
   const { stop } = useProgress();
 
   useEffect(() => {
-    // Stop progress when pathname changes (route navigation completed)
+ // Stop progress when pathname changes (route navigation completed)
     stop();
   }, [pathname, stop]);
 

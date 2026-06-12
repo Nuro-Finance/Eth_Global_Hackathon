@@ -45,7 +45,7 @@ const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(
       onChange?.(newDate);
     };
 
-    // Update internal state when external value changes
+ // Update internal state when external value changes
     React.useEffect(() => {
       setDate(value);
     }, [value]);

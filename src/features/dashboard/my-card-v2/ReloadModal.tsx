@@ -140,9 +140,9 @@ function useLiveSwapQuote(symbol: string, amount: string, chainName: string, cha
     const ctrl = new AbortController();
     setLoading(true);
     const h = setTimeout(() => {
-      // The aggregator accepts 'native' as the EVM-native sentinel (ETH/
-      // MATIC/BNB/AVAX/S/HYPE) and treats catalog symbols (SOL/PENGU/BONK
-      // /WIF/POPCAT/MOODENG/JUP) as Solana SPL when chainId === -1.
+ // The aggregator accepts 'native' as the EVM-native sentinel (ETH/
+ // MATIC/BNB/AVAX/S/HYPE) and treats catalog symbols (SOL/PENGU/BONK
+ // /WIF/POPCAT/MOODENG/JUP) as Solana SPL when chainId === -1.
       const isEvmNative = ["ETH", "MATIC", "BNB", "AVAX", "S", "HYPE"].includes(symbol) && chainId !== -1;
       const sellTokenParam = isEvmNative ? "native" : symbol;
       const url = `/api/quote/best?chainId=${chainId}&sellToken=${encodeURIComponent(sellTokenParam)}&amount=${encodeURIComponent(amount)}`;
@@ -171,8 +171,8 @@ export default function ReloadModal({ open, onClose }: Props) {
   const [copied, setCopied]           = useState(false);
   const [search, setSearch]           = useState("");
 
-  // Session 23 Thread D — fetch live allowlist from backend. Drives the
-  // memecoin tab in the token picker + lets us know whether memecoinEnabled.
+ // Session 23 Thread D — fetch live allowlist from backend. Drives the
+ // memecoin tab in the token picker + lets us know whether memecoinEnabled.
   const [supportedTokens, setSupportedTokens] = useState<{
     memecoins: Array<{ symbol: string; name: string; chainName: string; chainId: number; comingSoon?: boolean }>;
     bluechips: Array<{ symbol: string; name: string; chainName: string; chainId: number }>;
@@ -192,11 +192,11 @@ export default function ReloadModal({ open, onClose }: Props) {
   const FEE_PCT    = 0.05;
   const amountNum  = parseFloat(amount) || 0;
   const fee        = isStable ? amountNum * FEE_PCT : 0;
-  // Stables: classic fee math. Swaps: live quote USDC output. 0x quote already
-  // factors spread + slippage — no additional Nuro fee on top.
+ // Stables: classic fee math. Swaps: live quote USDC output. 0x quote already
+ // factors spread + slippage — no additional Nuro fee on top.
   const youReceive = isStable ? (amountNum - fee) : (liveQuote?.buyAmountUsd ?? 0);
 
-  // Token catalog pulled together for the category picker dropdown
+ // Token catalog pulled together for the category picker dropdown
   const memecoinEnabled = supportedTokens?.meta?.memecoinEnabled ?? false;
   const liveMemes: TokenOption[] = (supportedTokens?.memecoins ?? []).map(m => ({
     symbol: m.symbol,
@@ -219,17 +219,17 @@ export default function ReloadModal({ open, onClose }: Props) {
 
   const currentAddress = addresses?.[selectedChain.depositKey] ?? null;
 
-  // Phase 3b — Solana sign-and-swap executor. Active when chain=Solana
-  // AND the user picked a non-stable token. Stables on Solana still use
-  // the QR/CCTP direct-deposit path (no swap needed).
+ // Phase 3b — Solana sign-and-swap executor. Active when chain=Solana
+ // AND the user picked a non-stable token. Stables on Solana still use
+ // the QR/CCTP direct-deposit path (no swap needed).
   const isSolanaSwap = selectedChain.depositKey === "solana" && !isStable;
   const swapExec = useJupiterSwapExecutor();
 
-  // Privy-driven wallet connect. When the user lacks a Solana wallet (no
-  // signer, no pubkey), clicking the CTA needs to trigger Privy's connect
-  // flow — embedded-wallet create for users-without-wallets, external
-  // wallet link (Phantom etc.) for users-with-wallets. Pattern mirrors
-  // features/dashboard/wallet-1/index.tsx handleConnectWallet.
+ // Privy-driven wallet connect. When the user lacks a Solana wallet (no
+ // signer, no pubkey), clicking the CTA needs to trigger Privy's connect
+ // flow — embedded-wallet create for users-without-wallets, external
+ // wallet link (Phantom etc.) for users-with-wallets. Pattern mirrors
+ // features/dashboard/wallet-1/index.tsx handleConnectWallet.
   const privy = usePrivy();
   const { connectWallet } = useConnectWallet();
   const { createWallet } = useCreateWallet();
@@ -240,13 +240,13 @@ export default function ReloadModal({ open, onClose }: Props) {
         privy.login({ loginMethods: ["wallet"] } as any);
         return;
       }
-      // Try to create an embedded Solana wallet first (covers users who
-      // signed in with Google before our embeddedWallets.solana.
-      // createOnLogin config landed). If that throws (already has one),
-      // fall back to the linkWallet flow.
+ // Try to create an embedded Solana wallet first (covers users who
+ // signed in with Google before our embeddedWallets.solana.
+ // createOnLogin config landed). If that throws (already has one),
+ // fall back to the linkWallet flow.
       try {
-        // @ts-expect-error — createWallet Solana variant is available in
-        // Privy v3 Solana-extras but the shared type def sometimes lags.
+ // @ts-expect-error — createWallet Solana variant is available in
+ // Privy v3 Solana-extras but the shared type def sometimes lags.
         await createWallet({ chainType: "solana" });
       } catch {
         connectWallet({ description: "Connect a Solana wallet for the swap" });
@@ -255,29 +255,29 @@ export default function ReloadModal({ open, onClose }: Props) {
       console.warn("[ReloadModal] connect Solana wallet failed:", e);
     }
   }, [privy, connectWallet, createWallet]);
-  // Pass our Solana deposit address as the destinationTokenAccount so the
-  // swap output (USDC) lands in the CCTP-monitored reserve in the same
-  // signature. NOTE: `currentAddress` for solana is the OWNER pubkey of
-  // the deposit account, not the USDC ATA. Phase 3c will derive the ATA
-  // server-side and surface it; for Phase 3b we leave it undefined so
-  // the swap output stays in the user's own ATA (still spendable; just
-  // not auto-bridged yet).
+ // Pass our Solana deposit address as the destinationTokenAccount so the
+ // swap output (USDC) lands in the CCTP-monitored reserve in the same
+ // signature. NOTE: `currentAddress` for solana is the OWNER pubkey of
+ // the deposit account, not the USDC ATA. Phase 3c will derive the ATA
+ // server-side and surface it; for Phase 3b we leave it undefined so
+ // the swap output stays in the user's own ATA (still spendable; just
+ // not auto-bridged yet).
   const onSolanaSignAndSwap = async () => {
     await swapExec.execute({
       sellToken: selectedToken,
       amount,
-      // destinationTokenAccount: <Phase 3c — Nuro deposit USDC ATA>
+ // destinationTokenAccount: <Phase 3c — Nuro deposit USDC ATA>
     });
   };
-  // Reset executor state whenever the modal opens or the user changes
-  // token/amount/chain — stale "confirmed" pills shouldn't follow the
-  // user across separate swap attempts.
+ // Reset executor state whenever the modal opens or the user changes
+ // token/amount/chain — stale "confirmed" pills shouldn't follow the
+ // user across separate swap attempts.
   useEffect(() => {
     swapExec.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, selectedToken, selectedChain.id, amount]);
 
-  // Reset on close
+ // Reset on close
   useEffect(() => {
     if (!open) {
       setTimeout(() => {
@@ -288,7 +288,7 @@ export default function ReloadModal({ open, onClose }: Props) {
       }, 300);
       return;
     }
-    // Fetch addresses on open
+ // Fetch addresses on open
     setLoading(true);
     setError(null);
     getToken().then(token => {
@@ -310,16 +310,16 @@ export default function ReloadModal({ open, onClose }: Props) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Session 23 — dynamic chain filter based on selected token. Stables
-  // work on every chain (bridge path), but natives/bluechips/memecoins
-  // only work where we have an allowlist entry. Without this filter, a
-  // user could pick PEPE + Avalanche and get a silent "Quote unavailable".
+ // Session 23 — dynamic chain filter based on selected token. Stables
+ // work on every chain (bridge path), but natives/bluechips/memecoins
+ // only work where we have an allowlist entry. Without this filter, a
+ // user could pick PEPE + Avalanche and get a silent "Quote unavailable".
   const allowedChainsForToken: Set<string> | null = (() => {
     if (STABLE_SYMBOLS.has(selectedToken)) return null; // null = all chains OK
     const allowed = new Set<string>();
     const cgMap: Record<string, string> = {
-      // chain-name mismatch bridge (backend uses "WorldChain" in NATIVE_TOKENS,
-      // but our local CHAINS uses "World Chain"). Map backend → local.
+ // chain-name mismatch bridge (backend uses "WorldChain" in NATIVE_TOKENS,
+ // but our local CHAINS uses "World Chain"). Map backend → local.
       "World Chain": "World Chain",
       "WorldChain": "World Chain",
     };
@@ -331,19 +331,19 @@ export default function ReloadModal({ open, onClose }: Props) {
   })();
 
   const filteredChains = CHAINS.filter(c => {
-    // Search filter
+ // Search filter
     const matchesSearch =
       c.name.toLowerCase().includes(search.toLowerCase()) ||
       c.symbol.toLowerCase().includes(search.toLowerCase());
     if (!matchesSearch) return false;
-    // Token-compatibility filter — stables accept any chain, otherwise
-    // restrict to the set derived from /supported-tokens
+ // Token-compatibility filter — stables accept any chain, otherwise
+ // restrict to the set derived from /supported-tokens
     if (allowedChainsForToken === null) return true;
     return allowedChainsForToken.has(c.name);
   });
 
-  // Keep selected chain valid: if user switches to a token that doesn't
-  // support the current chain, auto-switch to the first allowed one.
+ // Keep selected chain valid: if user switches to a token that doesn't
+ // support the current chain, auto-switch to the first allowed one.
   useEffect(() => {
     if (allowedChainsForToken === null) return; // stables — any chain is fine
     if (allowedChainsForToken.has(selectedChain.name)) return; // current is OK
@@ -461,7 +461,7 @@ export default function ReloadModal({ open, onClose }: Props) {
                                       key={`${token.category}-${token.symbol}`}
                                       onClick={() => {
                                         setSelectedToken(token.symbol);
-                                        // Auto-switch chain for tokens locked to one chain
+ // Auto-switch chain for tokens locked to one chain
                                         if (token.autoChainName) {
                                           const next = CHAINS.find(c => c.name === token.autoChainName);
                                           if (next) setSelectedChain(next);
@@ -637,9 +637,9 @@ export default function ReloadModal({ open, onClose }: Props) {
                         onClick={() => {
                           if (isSolanaSwap) {
                             if (!swapExec.canExecute) {
-                              // User lacks a connected Solana wallet — open
-                              // Privy connect/create flow instead of being
-                              // a dead button (S30 UX bug Richard flagged).
+ // User lacks a connected Solana wallet — open
+ // Privy connect/create flow instead of being
+ // a dead button (S30 UX bug flagged).
                               void handleConnectSolana();
                               return;
                             }
@@ -651,8 +651,8 @@ export default function ReloadModal({ open, onClose }: Props) {
                         disabled={
                           isSolanaSwap
                             ? // In the Solana branch: disable only during
-                              // an in-flight swap. "No wallet" + "no amount"
-                              // states are now clickable-but-guided.
+ // an in-flight swap. "No wallet" + "no amount"
+ // states are now clickable-but-guided.
                               ["fetching-quote", "awaiting-signature", "broadcasting", "confirming"].includes(swapExec.status) ||
                               (swapExec.canExecute && amountNum <= 0)
                             : !canReload

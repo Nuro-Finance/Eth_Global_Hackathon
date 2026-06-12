@@ -2,30 +2,30 @@
  * AGENT_TOOL_REGISTRY — canonical list of capabilities the per-card agent
  * chat can invoke via Anthropic function-calling.
  *
- * Marathon 12 Day 1 (2026-05-30). Triggered by Richard's bug 2026-05-29:
- *   "I asked my card if it could freeze itself — it lied and said yes —
- *    then it did nothing."
+ * Marathon 12 Day 1 (2026-05-30). Triggered by bug 2026-05-29:
+ * "I asked my card if it could freeze itself — it lied and said yes —
+ * then it did nothing."
  *
  * The mechanism:
- *   1. Chat handler in nuro-routes.ts passes `toolsForAnthropic()` in the
- *      Anthropic Messages API request
- *   2. Model emits `tool_use` blocks when it decides to invoke an action
- *   3. Chat handler looks up the tool by name in this registry
- *   4. self-serve / read-only tier → execute now, append tool_result, loop
- *      confirms-on-execute  → emit confirm event, pause until user clicks
- *   5. After the final assistant turn, the chat response includes any
- *      `stateChange` patches the executed tools returned. The chat UI
- *      dispatches them to Redux + invalidates React Query so every visible
- *      card surface flips state in the same frame as the agent reply.
+ * 1. Chat handler in nuro-routes.ts passes `toolsForAnthropic()` in the
+ * Anthropic Messages API request
+ * 2. Model emits `tool_use` blocks when it decides to invoke an action
+ * 3. Chat handler looks up the tool by name in this registry
+ * 4. self-serve / read-only tier → execute now, append tool_result, loop
+ * confirms-on-execute → emit confirm event, pause until user clicks
+ * 5. After the final assistant turn, the chat response includes any
+ * `stateChange` patches the executed tools returned. The chat UI
+ * dispatches them to Redux + invalidates React Query so every visible
+ * card surface flips state in the same frame as the agent reply.
  *
- * Locks from Richard 2026-05-29:
+ * Locks from 2026-05-29:
  * - Agent reply must describe WHAT ACTUALLY HAPPENED, not aspirational
- *   "I'll freeze that" without a tool_use. System prompt enforces this.
+ * "I'll freeze that" without a tool_use. System prompt enforces this.
  * - Every state-mutating tool MUST return a `stateChange` patch. Without
- *   it the tool is half-done — backend updated, UI lies.
+ * it the tool is half-done — backend updated, UI lies.
  * - Confirms-on-execute is liability armor: every click is a legal record
- *   of explicit user authorization, logged with timestamps. Destroys
- *   "I didn't authorize that" claims.
+ * of explicit user authorization, logged with timestamps. Destroys
+ * "I didn't authorize that" claims.
  *
  * Day 1 ships `freeze_card` only. Day 2 adds the read-only tools
  * (get_balance, get_daily_limit, get_recent_transactions) and the
@@ -48,16 +48,16 @@ export interface AgentToolResult {
   ok: boolean;
   result?: unknown;
   error?: string;
-  /**
-   * UI-state-sync lock (Richard's lock 2026-05-29): tools that mutate state
-   * MUST return a patch. The chat handler bubbles this into the response
-   * payload; the chat UI dispatches it to Redux + invalidates React Query so
-   * every visible surface of the affected entity flips state in the same
-   * animation frame as the agent's reply. The tool is NOT complete until
-   * the UI reflects the change.
-   *
-   * Read-only tools (get_balance, get_daily_limit) omit this field.
-   */
+ /**
+ * UI-state-sync lock ( lock 2026-05-29): tools that mutate state
+ * MUST return a patch. The chat handler bubbles this into the response
+ * payload; the chat UI dispatches it to Redux + invalidates React Query so
+ * every visible surface of the affected entity flips state in the same
+ * animation frame as the agent's reply. The tool is NOT complete until
+ * the UI reflects the change.
+ *
+ * Read-only tools (get_balance, get_daily_limit) omit this field.
+ */
   stateChange?: {
     entity: 'card' | 'agent' | 'vault' | 'wallet';
     id: string;
@@ -89,15 +89,15 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
     tier: 'self-serve',
     execute: async (_args, ctx) => {
       try {
-        // Update DB. Mirrors the PATCH /cards/:id handler at line 1060 of
-        // nuro-routes.ts, scoped narrowly to is_locked. We DO NOT update
-        // any other field — defense in depth against the model emitting
-        // surprise arguments we'd otherwise have to validate.
+ // Update DB. Mirrors the PATCH /cards/:id handler at line 1060 of
+ // nuro-routes.ts, scoped narrowly to is_locked. We DO NOT update
+ // any other field — defense in depth against the model emitting
+ // surprise arguments we'd otherwise have to validate.
         const result = await ctx.db.query(
-          // NOTE: cards table doesn't have an updated_at column on this
-          // schema (confirmed by walk 2026-05-30 — initial agent_tool
-          // commit assumed it did and errored). Match the shape of the
-          // existing PATCH /cards/:id handler at nuro-routes.ts:1060.
+ // NOTE: cards table doesn't have an updated_at column on this
+ // schema (confirmed by walk 2026-05-30 — initial agent_tool
+ // commit assumed it did and errored). Match the shape of the
+ // existing PATCH /cards/:id handler at nuro-routes.ts:1060.
           `UPDATE cards SET is_locked = true
             WHERE id = $1 AND user_id = $2
             RETURNING id, card_last_4, issuer_card_id`,
@@ -108,10 +108,10 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
         }
         const card = result.rows[0];
 
-        // Sync with Issuer. DB is the truth-of-record for UI display, but
-        // the Issuer enforces the actual transaction block. If Issuer sync
-        // fails, the UI shows Frozen (true) but the Issuer might still
-        // authorize an in-flight txn until next sweep. Log + continue.
+ // Sync with Issuer. DB is the truth-of-record for UI display, but
+ // the Issuer enforces the actual transaction block. If Issuer sync
+ // fails, the UI shows Frozen (true) but the Issuer might still
+ // authorize an in-flight txn until next sweep. Log + continue.
         if (card.issuer_card_id) {
           try {
             await issuerFreezeCard(card.issuer_card_id, true);
@@ -120,9 +120,9 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
               `[agent-tool freeze_card] Issuer sync failed for ${card.issuer_card_id}:`,
               err?.message,
             );
-            // Tool still reports ok=true because the user-visible DB state
-            // matches their intent. The Issuer-sync failure surfaces in
-            // execution_log for ops follow-up.
+ // Tool still reports ok=true because the user-visible DB state
+ // matches their intent. The Issuer-sync failure surfaces in
+ // execution_log for ops follow-up.
             await ctx.db.query(
               `INSERT INTO execution_log
                 (id, entity_type, entity_id, action, status, tx_hash, detail, error_message, created_at)
@@ -134,10 +134,10 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
           }
         }
 
-        // Log the successful freeze for the M12 audit trail. Agent Smith
-        // (workstream C) will cross-reference this against agent reply text
-        // to detect lies (replies that claim a freeze with no execution_log
-        // entry are violations).
+ // Log the successful freeze for the M12 audit trail. Agent Smith
+ // (workstream C) will cross-reference this against agent reply text
+ // to detect lies (replies that claim a freeze with no execution_log
+ // entry are violations).
         await ctx.db.query(
           `INSERT INTO execution_log
             (id, entity_type, entity_id, action, status, tx_hash, detail, error_message, created_at)
@@ -172,8 +172,8 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
     execute: async (_args, ctx) => {
       try {
         const result = await ctx.db.query(
-          // NOTE: cards.updated_at doesn't exist on this schema — matches
-          // existing PATCH /cards/:id handler shape (nuro-routes.ts:1060).
+ // NOTE: cards.updated_at doesn't exist on this schema — matches
+ // existing PATCH /cards/:id handler shape (nuro-routes.ts:1060).
           `UPDATE cards SET is_locked = false
             WHERE id = $1 AND user_id = $2
             RETURNING id, card_last_4, issuer_card_id`,
@@ -422,9 +422,9 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
     execute: async (args, ctx) => {
       try {
         const color = String(args?.color ?? '').toLowerCase().trim();
-        // Map color name → gradient string. Must match the swatches in
-        // src/lib/cardSkins.ts CARD_SKINS array, otherwise the resolver
-        // (resolveNuroCardFaceIdFromGradient) won't find the right PNG.
+ // Map color name → gradient string. Must match the swatches in
+ // src/lib/cardSkins.ts CARD_SKINS array, otherwise the resolver
+ // (resolveNuroCardFaceIdFromGradient) won't find the right PNG.
         const gradientMap: Record<string, string> = {
           black: 'linear-gradient(135deg, #1a1a1a 0%, #333333 100%)',
           blue: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
@@ -503,12 +503,12 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
       }
     },
   },
-  // ─────────────────────────────────────────────────────────────────────
-  // M12 Day 2 batch B (2026-05-30) — 4 read-only spend-analytics tools
-  // Ride the trust-contract win. No new migrations, no state mutation,
-  // no Issuer dependency. Pure read-only queries against card_transactions
-  // expose richer spend insight without architectural risk.
-  // ─────────────────────────────────────────────────────────────────────
+ // ─────────────────────────────────────────────────────────────────────
+ // M12 Day 2 batch B (2026-05-30) — 4 read-only spend-analytics tools
+ // Ride the trust-contract win. No new migrations, no state mutation,
+ // no Issuer dependency. Pure read-only queries against card_transactions
+ // expose richer spend insight without architectural risk.
+ // ─────────────────────────────────────────────────────────────────────
   {
     name: 'search_transactions',
     description:
@@ -590,7 +590,7 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
         const period = ['day', 'week', 'month', 'quarter', 'year', 'all'].includes(String(args?.period))
           ? String(args.period)
           : 'month';
-        // Map period → SQL interval clause for the WHERE filter.
+ // Map period → SQL interval clause for the WHERE filter.
         const sinceClauseMap: Record<string, string> = {
           day:    `COALESCE(date, created_at) >= CURRENT_DATE`,
           week:   `COALESCE(date, created_at) >= CURRENT_DATE - INTERVAL '7 days'`,
@@ -760,16 +760,16 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
       }
     },
   },
-  // Day 2 GATED + Day 3 additions (see Marathon 12 — Build Plan Day 1.md):
-  //   - get_daily_limit      (read-only, GATED on Issuer enforcement check Mon AM)
-  //   - get_remaining_today  (read-only, derived from card_transactions + limit)
-  //   - request_withdrawal   (confirms-on-execute, asks destination first)
-  //   - request_limit_increase (confirms-on-execute, GATED on Issuer)
-  //   - transfer_card_to_vault (confirms-on-execute)
-  //   - transfer_vault_to_card (self-serve, reversible)
-  //   - transfer_to_user     (confirms-on-execute)
-  //   - report_lost_or_stolen (confirms-on-execute)
-  //   - set_spend_alert      (self-serve, gated on migration 055 card_spend_alerts)
+ // Day 2 GATED + Day 3 additions (see Marathon 12 — Build Plan Day 1.md):
+ // - get_daily_limit (read-only, GATED on Issuer enforcement check Mon AM)
+ // - get_remaining_today (read-only, derived from card_transactions + limit)
+ // - request_withdrawal (confirms-on-execute, asks destination first)
+ // - request_limit_increase (confirms-on-execute, GATED on Issuer)
+ // - transfer_card_to_vault (confirms-on-execute)
+ // - transfer_vault_to_card (self-serve, reversible)
+ // - transfer_to_user (confirms-on-execute)
+ // - report_lost_or_stolen (confirms-on-execute)
+ // - set_spend_alert (self-serve, gated on migration 055 card_spend_alerts)
 ];
 
 export function getToolByName(name: string): AgentToolDefinition | undefined {

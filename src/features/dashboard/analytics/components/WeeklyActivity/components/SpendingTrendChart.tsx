@@ -23,14 +23,14 @@ export function SpendingTrendChart({
 }: SpendingTrendChartProps) {
   const t = useTranslations("Analytics");
 
-  // Build a smooth WAVY DOWN trend for chart by interpolating and adding small sine perturbation
+ // Build a smooth WAVY DOWN trend for chart by interpolating and adding small sine perturbation
   const amounts = data.map((d) => d.amount);
   const totalAmount = amounts.reduce((s, v) => s + v, 0);
   const maxAmt = Math.max(...amounts);
   const minAmt = Math.min(...amounts);
   const n = data.length;
 
-  // subtle amplitude relative to range
+ // subtle amplitude relative to range
   const amplitude = Math.max(1, Math.round((maxAmt - minAmt) * 0.08));
   const frequency = (Math.PI * 2) / Math.max(1, n - 1);
   const phase = -Math.PI / 8;
@@ -44,7 +44,7 @@ export function SpendingTrendChart({
     };
   });
 
-  // Percent change from start to end in the synthetic trend
+ // Percent change from start to end in the synthetic trend
   const start = chartData[0]?.value || maxAmt || 1;
   const end = chartData[chartData.length - 1]?.value || minAmt || 1;
   const percentChange =

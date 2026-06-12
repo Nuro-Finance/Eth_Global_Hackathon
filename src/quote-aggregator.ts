@@ -3,18 +3,18 @@
 // Session 30 Phase 2 — unified entry point for swap-quote previews. Before
 // this, FE components had to know which backend endpoint to call based on
 // chain:
-//   - Ethereum/Base/Arbitrum/… → /quote/swap    (0x)
-//   - Solana (chainId -1)      → /quote/swap-solana (Jupiter)
+// - Ethereum/Base/Arbitrum/… → /quote/swap (0x)
+// - Solana (chainId -1) → /quote/swap-solana (Jupiter)
 //
 // This module hides that dispatch. Callers submit a provider-agnostic
 // QuoteRequest; we run every applicable source and return the best result
 // plus runner-up alternatives. The FE can then:
-//   (a) show a single "you'll receive: $X" number, or
-//   (b) surface "routed via Jupiter · 2.1% better than 0x" badges.
+// (a) show a single "you'll receive: $X" number, or
+// (b) surface "routed via Jupiter · 2.1% better than 0x" badges.
 //
 // Today's sources:
-//   - zerox   — our existing previewSwapQuote() in swap.ts
-//   - jupiter — getJupiterQuoteCached() in jupiter-client.ts
+// - zerox — our existing previewSwapQuote() in swap.ts
+// - jupiter — getJupiterQuoteCached() in jupiter-client.ts
 //
 // Same-chain parallel fan-out (0x + 1inch + Uniswap-direct for EVM, for
 // example) is the natural next expansion — this module's shape is ready
@@ -67,12 +67,12 @@ export interface UnifiedQuote {
 }
 
 export interface AggregatedQuote extends UnifiedQuote {
-  /** Quotes from other sources that DID succeed but lost on buyAmountUsd.
-   *  Lets the UI surface savings-vs-worst or "same price on {other}". */
+ /** Quotes from other sources that DID succeed but lost on buyAmountUsd.
+ * Lets the UI surface savings-vs-worst or "same price on {other}". */
   alternatives: UnifiedQuote[]
-  /** Sources that were probed but failed or timed out. For debug + UX hints. */
+ /** Sources that were probed but failed or timed out. For debug + UX hints. */
   failedSources: Array<{ source: QuoteSource; reason: string }>
-  /** Fan-out latency — useful for server-side SLA tracking. */
+ /** Fan-out latency — useful for server-side SLA tracking. */
   elapsedMs: number
 }
 
@@ -126,8 +126,8 @@ async function probeZeroX(req: QuoteRequest): Promise<UnifiedQuote | null> {
 async function probeJupiter(req: QuoteRequest): Promise<UnifiedQuote | null> {
   if (req.chainId !== -1) return null // Jupiter is Solana-only
 
-  // Phase 2.5 — refresh the DB-backed allowlist before lookups so admin
-  // enable/disable propagates without restart.
+ // Phase 2.5 — refresh the DB-backed allowlist before lookups so admin
+ // enable/disable propagates without restart.
   await ensureSolanaAllowlistFresh()
 
   const st = req.sellToken.trim()
@@ -141,7 +141,7 @@ async function probeJupiter(req: QuoteRequest): Promise<UnifiedQuote | null> {
   const buyByMint = findSolanaTokenByMint(buyTokenParam)
   const outputMint = buyBySymbol?.mint || buyByMint?.mint || USDC_SOLANA_MINT
 
-  // Human → raw with BigInt math (meme decimals can be 5 → easy overflow).
+ // Human → raw with BigInt math (meme decimals can be 5 → easy overflow).
   const parts = req.amount.split('.')
   const whole = parts[0] || '0'
   const frac = (parts[1] || '').padEnd(tokenInfo.decimals, '0').slice(0, tokenInfo.decimals)
@@ -208,8 +208,8 @@ async function probeOneInch(req: QuoteRequest): Promise<UnifiedQuote | null> {
     minBuyAmountUsd: quote.minBuyAmountUsd,
     meetsThreshold: quote.buyAmountUsd >= CONFIG.SWAP_MIN_USD,
     slippageBps: quote.slippageBps,
-    // 1inch's "protocols" list doubles as routeLabels for UX parity
-    // with Jupiter's routeLabels surface.
+ // 1inch's "protocols" list doubles as routeLabels for UX parity
+ // with Jupiter's routeLabels surface.
     routeLabels: quote.routeProtocols.slice(0, 5),
     minSwapUsd: CONFIG.SWAP_MIN_USD,
     fetchedAtMs: Date.now(),

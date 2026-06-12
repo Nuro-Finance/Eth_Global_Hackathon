@@ -30,7 +30,7 @@ export default function QuickTransferSheet({
   const locale = useLocale();
   const [open, setOpen] = useState(false);
 
-  // Determine sheet side based on locale (RTL for Arabic)
+ // Determine sheet side based on locale (RTL for Arabic)
   const sheetSide: "left" | "right" = locale === "ar" ? "left" : "right";
 
   const { register, handleSubmit, errors, setValue, watchedDate, reset } =

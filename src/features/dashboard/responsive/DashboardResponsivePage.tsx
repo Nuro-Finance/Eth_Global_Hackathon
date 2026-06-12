@@ -10,15 +10,15 @@ import {
 } from "./constants";
 
 type DashboardResponsivePageProps = {
-  /** xl (≥1280px) */
+ /** xl (≥1280px) */
   xl: ReactNode;
-  /** md3 (1024–1279px) */
+ /** md3 (1024–1279px) */
   md3: ReactNode;
-  /** md2 (960–1023px) */
+ /** md2 (960–1023px) */
   md2: ReactNode;
-  /** md1 (768–959px) */
+ /** md1 (768–959px) */
   md1: ReactNode;
-  /** sm (&lt;768px) */
+ /** sm (&lt;768px) */
   sm: ReactNode;
   className?: string;
 };

@@ -1,24 +1,24 @@
 -- Migration 051: per-card agent chat (a.k.a. Nuro Finance Financial text box).
 -- Ratified spec at AFI/Neural Net/Claude Memory/Per-Card Agent System Spec.md
--- + Inbox ticket #15 (Richard confirmed all 5 Qs on 2026-05-25).
+-- + Inbox ticket #15 ( confirmed all 5 Qs on 2026-05-25).
 --
 -- Schema:
---   card_agent_personas    Per-card persona config (Formal Banker / Friendly
---                          Concierge / Terse CFO). One row per card. The
---                          card_id FK ties this 1:1 with the cards table.
---   card_agent_messages    Conversation log. Persistent across sessions.
---                          Stores both user messages and agent responses.
---                          Indexed on card_id + created_at for fast paged reads.
+-- card_agent_personas Per-card persona config (Formal Banker / Friendly
+-- Concierge / Terse CFO). One row per card. The
+-- card_id FK ties this 1:1 with the cards table.
+-- card_agent_messages Conversation log. Persistent across sessions.
+-- Stores both user messages and agent responses.
+-- Indexed on card_id + created_at for fast paged reads.
 --
 -- Spec decisions reflected in schema:
---   * Q3 Voice: persistent memory across sessions. Messages persist by default.
---     User can clear via card settings (DELETE WHERE card_id = ? scoped action).
---   * Q5 Council: persona is picked per-card during Card Triplet creation.
---     Defaults set here mirror the system-prompt branches in the chat endpoint.
---   * Q4 Pricing: usage tracking lives in a separate billing table (TBD,
---     migration 052 will add token-cost accounting). For now we just log
---     prompt_tokens + completion_tokens here so a future aggregation can
---     enforce the $5/day cap without a schema change.
+-- * Q3 Voice: persistent memory across sessions. Messages persist by default.
+-- User can clear via card settings (DELETE WHERE card_id = ? scoped action).
+-- * Q5 Council: persona is picked per-card during Card Triplet creation.
+-- Defaults set here mirror the system-prompt branches in the chat endpoint.
+-- * Q4 Pricing: usage tracking lives in a separate billing table (TBD,
+-- migration 052 will add token-cost accounting). For now we just log
+-- prompt_tokens + completion_tokens here so a future aggregation can
+-- enforce the $5/day cap without a schema change.
 
 -- ─── card_agent_personas ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS card_agent_personas (
@@ -77,16 +77,16 @@ BEGIN
   VALUES (
     NEW.id,
     CASE
-      -- Business card → terse CFO
+ -- Business card → terse CFO
       WHEN COALESCE(LOWER(NEW.card_type), '') LIKE '%business%'
         OR COALESCE(LOWER(NEW.card_type), '') LIKE '%corporate%'
         OR COALESCE(LOWER(NEW.card_type), '') LIKE '%llc%'
         OR COALESCE(LOWER(NEW.card_type), '') LIKE '%inc%'
       THEN 'cfo'
-      -- Named-merchant card (Amazon Orders, Spotify, etc) → friendly concierge
+ -- Named-merchant card (Amazon Orders, Spotify, etc) → friendly concierge
       WHEN COALESCE(LOWER(NEW.card_type), '') ~ '(amazon|spotify|netflix|uber|orders|subscription|monthly)'
       THEN 'concierge'
-      -- Generic personal default → formal banker
+ -- Generic personal default → formal banker
       ELSE 'banker'
     END
   )

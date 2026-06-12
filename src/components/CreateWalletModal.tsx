@@ -26,7 +26,7 @@ interface CreateWalletModalProps {
   hideTitle?: boolean;
   motionKey?: string | number;
   children?: ReactNode;
-  /** When false, removes the bottom scroll fade so short “success” layouts are not clipped. */
+ /** When false, removes the bottom scroll fade so short “success” layouts are not clipped. */
   contentFadeMask?: boolean;
 }
 
@@ -51,7 +51,7 @@ export function CreateWalletModal({
         overlayClassName={FULL_MODAL_OVERLAY_CLASS}
         className="create-wallet-full-dialog z-[110] flex min-h-0 flex-col gap-0 !overflow-visible p-[12px] w-[calc(100vw-2rem)] max-w-3xl !rounded-[56px] backdrop-blur-md shadow-xl"
         style={{
-          // Fixed-height modal (not content-sized): slightly taller than current baseline.
+ // Fixed-height modal (not content-sized): slightly taller than current baseline.
           height: "min(70vh, 34rem)",
           maxHeight: "min(70vh, 34rem)",
           backgroundColor: 'rgba(255, 255, 255, 0.02)',

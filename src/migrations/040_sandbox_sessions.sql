@@ -20,45 +20,45 @@ BEGIN;
 
 CREATE TABLE IF NOT EXISTS sandbox_sessions (
     id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    -- Lifecycle: spawning → ready → torn_down (or → errored on spawn fail).
-    -- Cleanup cron only acts on 'ready' rows; 'torn_down' is terminal.
+ -- Lifecycle: spawning → ready → torn_down (or → errored on spawn fail).
+ -- Cleanup cron only acts on 'ready' rows; 'torn_down' is terminal.
     status             VARCHAR(16) NOT NULL DEFAULT 'spawning'
                        CHECK (status IN ('spawning','ready','torn_down','errored')),
-    -- Operator who spawned the session. 'admin' / 'mythos' / agent_id.
-    -- Useful for audit + per-operator quotas (future).
+ -- Operator who spawned the session. 'admin' / 'Nuro / agent_id.
+ -- Useful for audit + per-operator quotas (future).
     created_by         VARCHAR(64) NOT NULL,
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    -- Hard expiry. Cleanup cron tears down any 'ready' session past this.
-    -- Default 4h via app code; overridable per-spawn via ttlSeconds.
+ -- Hard expiry. Cleanup cron tears down any 'ready' session past this.
+ -- Default 4h via app code; overridable per-spawn via ttlSeconds.
     expires_at         TIMESTAMPTZ NOT NULL,
-    -- Idle TTL — when last_active_at is older than ttl_idle_seconds, the
-    -- session is treated as abandoned and torn down even if expires_at
-    -- hasn't hit. Default 50% of TTL.
+ -- Idle TTL — when last_active_at is older than ttl_idle_seconds, the
+ -- session is treated as abandoned and torn down even if expires_at
+ -- hasn't hit. Default 50% of TTL.
     last_active_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     ttl_idle_seconds   INTEGER NOT NULL DEFAULT 7200,
-    -- Anvil fork process — port + PID for orchestrator to manage.
-    -- pid IS NULL during 'spawning'; populated on 'ready'.
+ -- Anvil fork process — port + PID for orchestrator to manage.
+ -- pid IS NULL during 'spawning'; populated on 'ready'.
     anvil_port         INTEGER,
     anvil_pid          INTEGER,
-    -- Fork target — defaults Base mainnet at latest block.
+ -- Fork target — defaults Base mainnet at latest block.
     fork_chain_id      INTEGER NOT NULL DEFAULT 8453,
     fork_block         BIGINT,  -- NULL = latest block at spawn time
-    -- DB scratch schema name. Always 'sandbox_<id-without-dashes>' to keep
-    -- naming predictable for ops debugging.
+ -- DB scratch schema name. Always 'sandbox_<id-without-dashes>' to keep
+ -- naming predictable for ops debugging.
     db_schema_name     VARCHAR(80) NOT NULL,
-    -- Pinned wall-clock time (ms since epoch). NULL = use real Date.now().
-    -- Advance via POST /api/sandbox/:id/advance.
+ -- Pinned wall-clock time (ms since epoch). NULL = use real Date.now.
+ -- Advance via POST /api/sandbox/:id/advance.
     pinned_time_ms     BIGINT,
-    -- Pinned native-token prices, stored as { coinId: usdPrice }. NULL or
-    -- empty {} means defer to live nativeUsdPrice() cache.
+ -- Pinned native-token prices, stored as { coinId: usdPrice }. NULL or
+ -- empty {} means defer to live nativeUsdPrice cache.
     pinned_prices      JSONB DEFAULT '{}'::jsonb,
-    -- Free-form note from the operator at spawn time. Helps "which sandbox
-    -- was the deposit-flow test in?" forensics.
+ -- Free-form note from the operator at spawn time. Helps "which sandbox
+ -- was the deposit-flow test in?" forensics.
     note               TEXT,
-    -- Set to the diagnostic message on 'errored' status (spawn failed,
-    -- anvil bin missing, port collision, etc.). NULL otherwise.
+ -- Set to the diagnostic message on 'errored' status (spawn failed,
+ -- anvil bin missing, port collision, etc.). NULL otherwise.
     error_message      TEXT,
-    -- When status flipped to 'torn_down'. NULL while alive.
+ -- When status flipped to 'torn_down'. NULL while alive.
     torn_down_at       TIMESTAMPTZ
 );
 

@@ -46,7 +46,7 @@ const CountrySelect = React.forwardRef<HTMLDivElement, CountrySelectProps>(
       Country | undefined
     >(value);
 
-    // Filter countries based on search
+ // Filter countries based on search
     const filteredCountries = React.useMemo(() => {
       if (!searchQuery) return countries;
       return countries.filter((country) => {
@@ -60,7 +60,7 @@ const CountrySelect = React.forwardRef<HTMLDivElement, CountrySelectProps>(
       });
     }, [countries, searchQuery]);
 
-    // Handle country selection
+ // Handle country selection
     const handleCountrySelect = (country: Country) => {
       setSelectedCountry(country);
       setIsOpen(false);
@@ -68,7 +68,7 @@ const CountrySelect = React.forwardRef<HTMLDivElement, CountrySelectProps>(
       onChange?.(country);
     };
 
-    // Get country flag component - same rectangle style as PhoneInput
+ // Get country flag component - same rectangle style as PhoneInput
     const getCountryFlag = (country: Country) => {
       const Flag = flags[country];
       return Flag ? (
@@ -82,7 +82,7 @@ const CountrySelect = React.forwardRef<HTMLDivElement, CountrySelectProps>(
       );
     };
 
-    // Get country name
+ // Get country name
     const getCountryName = (country: Country) => {
       try {
         return (
@@ -94,7 +94,7 @@ const CountrySelect = React.forwardRef<HTMLDivElement, CountrySelectProps>(
       }
     };
 
-    // Update internal state when external value changes
+ // Update internal state when external value changes
     React.useEffect(() => {
       setSelectedCountry(value);
     }, [value]);

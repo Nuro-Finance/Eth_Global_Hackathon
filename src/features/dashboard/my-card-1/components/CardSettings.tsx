@@ -43,7 +43,7 @@ function ColorSwatch({
   color: string;
   isSelected: boolean;
   onClick: () => void;
-  /** `light` = white check (dark/colored swatches); `dark` = black check (white swatch) */
+ /** `light` = white check (dark/colored swatches); `dark` = black check (white swatch) */
   checkTone?: "light" | "dark";
 }) {
   return (
@@ -89,12 +89,12 @@ export function CardSettings({
 
   const token = (session as any)?.accessToken;
 
-  // Sync cardId from prop when it changes
+ // Sync cardId from prop when it changes
   useEffect(() => {
     if (externalCardId) setCardId(externalCardId);
   }, [externalCardId]);
 
-  // Fetch card settings (alert, threshold) for the current card
+ // Fetch card settings (alert, threshold) for the current card
   useEffect(() => {
     if (!token || !cardId) return;
     fetch(`/api/cards/${cardId}`, { headers: { Authorization: `Bearer ${token}` } })

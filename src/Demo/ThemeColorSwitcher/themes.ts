@@ -8,12 +8,12 @@ export interface ThemeColors {
     id: string;
     preview: string; // Primary color for preview
 
-    // Brand Image Filters
+ // Brand Image Filters
     brandHueRotate: string;
     brandSaturate: string;
     brandBrightness: string;
 
-    // Brand Colors (these change with theme)
+ // Brand Colors (these change with theme)
     brandPrimary: string;
     brandPrimaryLight: string;
     brandSurface: string;
@@ -22,15 +22,15 @@ export interface ThemeColors {
     nuroBrand: string;
     accent: string;
 
-    // Button Colors
+ // Button Colors
     buttonText: string;
 
-    // Card accent colors (brand-related)
+ // Card accent colors (brand-related)
     cardAccent: string;
     cardAccentMuted: string;
 }
 
-// 2026-05-25 — Richard's call: hide Nuro (purple), Golden, Silver (white) until
+// 2026-05-25 — call: hide Nuro (purple), Golden, Silver (white) until
 // minor styling hiccups on those 3 non-Obsidian themes are resolved in a future
 // sprint. Only Blue (Obsidian) ships visible for now. Theme definitions PRESERVED
 // below as `_hiddenThemes` for trivial re-enable when fixes land — spread back
@@ -65,7 +65,7 @@ export const themes: ThemeColors[] = [
 
 /**
  * Hidden themes — spread these back into `themes` above (in the desired display
- * order) when the styling hiccups Richard noted on 2026-05-25 are fixed.
+ * order) when the styling hiccups noted on 2026-05-25 are fixed.
  */
 export const _hiddenThemes: ThemeColors[] = [
     {

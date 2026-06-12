@@ -21,7 +21,7 @@ export function useUserMenuItems() {
   const { privyEnabled } = usePrivyRuntime();
   const isDesignMode = DESIGN_MODE;
 
-  // ===== DESIGN MODE BYPASS: INSTANT RETURN =====
+ // ===== DESIGN MODE BYPASS: INSTANT RETURN =====
   if (isDesignMode) {
     const handleMockLogout = async () => {
       await dispatch(logoutUser());
@@ -68,7 +68,7 @@ export function useUserMenuItems() {
   const { logout } = usePrivy();
 
   const handleLogout = async () => {
-    // 1. Log out from Privy if enabled
+ // 1. Log out from Privy if enabled
     if (privyEnabled) {
       try {
         await logout();
@@ -77,7 +77,7 @@ export function useUserMenuItems() {
       }
     }
 
-    // 2. Clear local Redux/Storage session
+ // 2. Clear local Redux/Storage session
     await dispatch(logoutUser());
     router.push("/login");
   };

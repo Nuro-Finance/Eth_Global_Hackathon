@@ -48,12 +48,12 @@ export default function DashboardLayout({
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const lastPointerRef = useRef({ x: 0, y: 0 });
 
-  /** Fresh document / refresh: allow the chat BYOK intro modal once before dismiss for this visit. */
+ /** Fresh document / refresh: allow the chat BYOK intro modal once before dismiss for this visit. */
   useEffect(() => {
     try {
       sessionStorage.removeItem("nuro.chat.byok.dismissedThisLayoutVisit");
     } catch {
-      /* private mode / disabled storage */
+ /* private mode / disabled storage */
     }
   }, []);
 
@@ -150,7 +150,7 @@ export default function DashboardLayout({
     setMounted(true);
   }, []);
 
-  /** sm (&lt;768): rail only — collapsed by default, expand blocked */
+ /** sm (&lt;768): rail only — collapsed by default, expand blocked */
   useEffect(() => {
     const mq = window.matchMedia(`(max-width: ${DASHBOARD_SM_MAX_PX}px)`);
     const sync = () => {
@@ -173,7 +173,7 @@ export default function DashboardLayout({
     [],
   );
 
-  /** Scrollport loses width to the bar; header does not — expand page content to match wallet. */
+ /** Scrollport loses width to the bar; header does not — expand page content to match wallet. */
   useEffect(() => {
     const el = mainScrollRef.current;
     if (!el) return;
@@ -215,7 +215,7 @@ export default function DashboardLayout({
     );
   }
 
-  // MATHEMATICAL MIRROR CONSTANTS
+ // MATHEMATICAL MIRROR CONSTANTS
   const sidebarExpanded = isSmViewport ? false : isSidebarExpanded;
   const sidebarWidth = sidebarExpanded ? 240 : 64;
   const contentOffset = 16 + sidebarWidth; // Exact Sidebar Edge (shell + nav)
@@ -235,7 +235,7 @@ export default function DashboardLayout({
             padding: 0 !important;
             scrollbar-gutter: auto !important;
           }
-          /* Scrollport pinned viewport-right; 32px pad is on .dashboard-main-scroll-pad only */
+ /* Scrollport pinned viewport-right; 32px pad is on .dashboard-main-scroll-pad only */
           .dashboard-main-scroll {
             position: absolute !important;
             top: 0 !important;
@@ -254,7 +254,7 @@ export default function DashboardLayout({
 
         {/* 
             VERTICAL NAV ANCHOR 
-        */}
+ */}
         <aside
           className="fixed left-4 top-4 bottom-4 z-[50] transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] overflow-hidden"
           style={{ width: `${sidebarWidth}px` }}
@@ -269,7 +269,7 @@ export default function DashboardLayout({
         {/* 
             HORIZONTAL NAV ANCHOR 
             Removed initial p-4 shell to align flush with content baseline.
-        */}
+ */}
         {/* Solid plate ABOVE the toolbar (covers the mt-4 gap) */}
         <div
           className="fixed top-0 right-0 z-[39] h-4 pointer-events-none bg-[var(--color-bg-primary)]"
@@ -319,7 +319,7 @@ export default function DashboardLayout({
 
         {/* 
             THE CONTENT MIRROR 
-        */}
+ */}
         <main
           className={cn(
             "fixed top-0 bottom-0 right-0 z-[10] overflow-hidden transition-[left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]",

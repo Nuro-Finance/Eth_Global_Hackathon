@@ -3,9 +3,9 @@
  *
  * Phase 2 .self_learn — proxy to the middleware report generation endpoint.
  *
- *   POST  → generate a new report. Body: { cadence, customDescription?, kind? }
- *          Returns: { id, title, body_markdown, cadence, kind, signals_count }
- *   GET   → list past reports (newest first, lightweight rows).
+ * POST → generate a new report. Body: { cadence, customDescription?, kind? }
+ * Returns: { id, title, body_markdown, cadence, kind, signals_count }
+ * GET → list past reports (newest first, lightweight rows).
  *
  * Schema: migration 052_self_learn_signals.sql (self_learn_reports table)
  * Backend: nuro-routes.ts POST + GET /users/me/reports

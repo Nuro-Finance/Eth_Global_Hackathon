@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
   rounded?: boolean;
   fullWidth?: boolean;
-  /** No inner overflow wrapper (avoids vertical scrollbar toggling and shifting layout). */
+ /** No inner overflow wrapper (avoids vertical scrollbar toggling and shifting layout). */
   bare?: boolean;
 }
 

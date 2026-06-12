@@ -71,7 +71,7 @@ export function useTransactionsState({ t, externalDateRange }: UseTransactionsSt
 
     const useDesignSample = shouldUseDesignSampleData();
 
-    // Initialize with mock data only when dev preview and design sample flag are on
+ // Initialize with mock data only when dev preview and design sample flag are on
     const [transactions, setTransactions] = useState<Transaction[]>(
         isDevPreviewAvailable() && shouldUseDesignSampleData() ? MOCK_TRANSACTIONS.map(mapBackendTransaction) : [],
     );

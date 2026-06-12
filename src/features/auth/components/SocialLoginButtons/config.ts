@@ -6,7 +6,7 @@ export interface SocialProvider {
     id: string;
     name: string;
     icon: ComponentType<{ className?: string }>;
-    /** Extra classes on the icon (e.g. `text-*`). Omit for multicolor SVGs like Google. */
+ /** Extra classes on the icon (e.g. `text-*`). Omit for multicolor SVGs like Google. */
     iconClassName?: string;
 }
 

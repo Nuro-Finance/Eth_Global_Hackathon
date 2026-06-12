@@ -11,8 +11,8 @@
 // runtime: ['list', 'settle', 'supported', 'useFacilitator', 'verify'].
 //
 // Full upstream types live at:
-//   node_modules/x402/dist/cjs/types/index.d.ts
-//   node_modules/x402/dist/cjs/verify/index.d.ts
+// node_modules/x402/dist/cjs/types/index.d.ts
+// node_modules/x402/dist/cjs/verify/index.d.ts
 // They're reachable when moduleResolution is upgraded to node16+.
 
 declare module 'x402/types' {
@@ -60,8 +60,8 @@ declare module 'x402/types' {
   export interface SettleResponse {
     success: boolean
     errorReason?: string
-    /** Some facilitator implementations return `txHash`; others `transaction`.
-     *  Both surfaces appear in the wild — we read whichever is set. */
+ /** Some facilitator implementations return `txHash`; others `transaction`.
+ * Both surfaces appear in the wild — we read whichever is set. */
     txHash?: string
     transaction?: string
     network?: string
@@ -70,10 +70,10 @@ declare module 'x402/types' {
 }
 
 declare module '@coinbase/x402' {
-  /** Pre-built FacilitatorConfig shape for Coinbase's mainnet-capable
-   *  facilitator. Reads CDP_API_KEY_ID + CDP_API_KEY_SECRET from
-   *  process.env on each call to construct a JWT bearer header. Also
-   *  exposed for explicit-creds construction via createFacilitatorConfig. */
+ /** Pre-built FacilitatorConfig shape for Coinbase's mainnet-capable
+ * facilitator. Reads CDP_API_KEY_ID + CDP_API_KEY_SECRET from
+ * process.env on each call to construct a JWT bearer header. Also
+ * exposed for explicit-creds construction via createFacilitatorConfig. */
   export const facilitator: {
     url: string
     createAuthHeaders: () => Promise<{

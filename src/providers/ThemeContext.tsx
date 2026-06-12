@@ -33,7 +33,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     try {
       localStorage.setItem("theme", "dark");
     } catch {
-      /* private mode / quota — silent */
+ /* private mode / quota — silent */
     }
   }, []);
 
@@ -41,7 +41,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     theme: "dark",
     resolvedTheme: "dark",
     setTheme: () => {
-      /* no-op: theme is locked to dark */
+ /* no-op: theme is locked to dark */
     },
   };
 

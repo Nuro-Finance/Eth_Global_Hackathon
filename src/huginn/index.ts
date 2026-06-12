@@ -1,21 +1,21 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // HUGINN — wise-advisor sub-agent (proto-Huginn)
 //
-// S31 H2. Per Mythos's "should I?" gate + Marathon 8 / Corvus dissent
+// S31 H2. Per Nuro "should I?" gate + Marathon 8 / Corvus dissent
 // archetype. Provides counsel before high-stakes actions; observe-only
 // in v1 (publishes verdicts, records predictions, doesn't enforce).
 //
 // Two modes:
-//   - Pull: huginn.counsel({ ... }) returns synchronous verdict
-//   - Push: huginn subscribes to bus topics, publishes counsel as
-//           messages other agents/humans can read
+// - Pull: huginn.counsel({ ... }) returns synchronous verdict
+// - Push: huginn subscribes to bus topics, publishes counsel as
+// messages other agents/humans can read
 //
 // v1 reasoning is rule-based (deterministic). v2 (Marathon 8 Phase 2)
 // adds an LLM dissent layer ON TOP via H100. Rule floor stays.
 //
 // Reputation: every counsel records a 'counsel-outcome' prediction.
 // Scored later by the reputation cron when the underlying action
-// resolves. Builds Huginn's tier over time → counsel-weight in Mythos's
+// resolves. Builds Huginn's tier over time → counsel-weight in Nuro
 // decision pipeline.
 
 import type { Pool } from 'pg'
@@ -25,19 +25,19 @@ import type { Pool } from 'pg'
 export type CounselVerdict = 'endorse' | 'caution' | 'dissent' | 'block-recommend'
 
 export interface CounselInput {
-  /** Who's asking. e.g. 'mythos', 'execution-dispatch'. */
+ /** Who's asking. e.g. 'Nuro, 'execution-dispatch'. */
   proposerAgentId: string
-  /** What kind of action. 'on-chain-tx' / 'agent-action' / 'doc-publish' / 'vault-list' / etc. */
+ /** What kind of action. 'on-chain-tx' / 'agent-action' / 'doc-publish' / 'vault-list' / etc. */
   actionType: string
-  /** Stable id for the proposed action. Used to tie counsel → outcome later. */
+ /** Stable id for the proposed action. Used to tie counsel → outcome later. */
   actionSubject: string
-  /** USD value of the action, when applicable. Some actions are non-financial. */
+ /** USD value of the action, when applicable. Some actions are non-financial. */
   valueUsd?: number | null
-  /** Chain context, when applicable. */
+ /** Chain context, when applicable. */
   chainId?: number | null
-  /** Free-form description from the proposer. Becomes context for the rules. */
+ /** Free-form description from the proposer. Becomes context for the rules. */
   reasoning?: string | null
-  /** Optional metadata that some rules consult (e.g. recent-similar-action results). */
+ /** Optional metadata that some rules consult (e.g. recent-similar-action results). */
   metadata?: Record<string, unknown>
 }
 
@@ -49,13 +49,13 @@ export interface CounselSignal {
 
 export interface CounselResult {
   verdict: CounselVerdict
-  /** 0..1 confidence in the verdict. High = strong signal, low = noisy. */
+ /** 0..1 confidence in the verdict. High = strong signal, low = noisy. */
   confidence: number
   signals: CounselSignal[]
   reasoning: string
   recommendedAlternative?: string
-  /** Prediction id recorded for this counsel. Used by reputation scorer
-   *  to grade Huginn later. */
+ /** Prediction id recorded for this counsel. Used by reputation scorer
+ * to grade Huginn later. */
   predictionId: string | null
 }
 
@@ -173,8 +173,8 @@ const ruleReputationTier: Rule = async ({ db, input }) => {
   }
 }
 
-// Rule 3: Helm Gjallarhorn state.
-const ruleGjallarhornState: Rule = async ({ db, input }) => {
+// Rule 3: agent security state gate.
+const ruleAgentStateGate: Rule = async ({ db, input }) => {
   try {
     const r = await db.query(
       `SELECT heimdall_state, heimdall_state_reason
@@ -188,21 +188,21 @@ const ruleGjallarhornState: Rule = async ({ db, input }) => {
 
     if (state === 'quarantined') {
       return {
-        rule: 'heimdall-quarantined',
+        rule: 'agent-quarantined',
         severity: 'block',
         detail: `proposer is QUARANTINED${reason ? `: ${reason}` : ''}`,
       }
     }
     if (state === 'paused') {
       return {
-        rule: 'heimdall-paused',
+        rule: 'agent-paused',
         severity: 'block',
         detail: `proposer is PAUSED${reason ? `: ${reason}` : ''}`,
       }
     }
     if (state === 'watch') {
       return {
-        rule: 'heimdall-watch',
+        rule: 'agent-watch',
         severity: 'caution',
         detail: `proposer is in WATCH state${reason ? `: ${reason}` : ''}`,
       }
@@ -213,7 +213,7 @@ const ruleGjallarhornState: Rule = async ({ db, input }) => {
   }
 }
 
-// Rule 4: tx-cap proximity — action value vs. effective HELM-105 cap.
+// Rule 4: tx-cap proximity — action value vs. effective tx-cap cap.
 const ruleCapProximity: Rule = async ({ db, input }) => {
   if (!input.valueUsd || input.valueUsd <= 0) return null
   try {
@@ -276,7 +276,7 @@ const ruleRecentFailures: Rule = async ({ db, input }) => {
 // that touch this action's domain. e.g. on-chain bridge actions are
 // relevant to LZ doc-drift.
 const ruleDocDriftRelevance: Rule = async ({ db, input }) => {
-  // Only relevant for on-chain actions for now.
+ // Only relevant for on-chain actions for now.
   if (input.actionType !== 'on-chain-tx' && input.actionType !== 'bridge') return null
   try {
     const r = await db.query(
@@ -301,7 +301,7 @@ const ruleDocDriftRelevance: Rule = async ({ db, input }) => {
 const ALL_RULES: Rule[] = [
   ruleBudgetProximity,
   ruleReputationTier,
-  ruleGjallarhornState,
+  ruleAgentStateGate,
   ruleCapProximity,
   ruleRecentFailures,
   ruleDocDriftRelevance,
@@ -337,7 +337,7 @@ function aggregateVerdict(signals: CounselSignal[]): { verdict: CounselVerdict; 
 
 function summarizeReasoning(verdict: CounselVerdict, signals: CounselSignal[]): string {
   if (signals.length === 0) {
-    return 'No risk signals fired. Proposer is in good standing across budget, reputation, Helm state, and recent track record.'
+    return 'No risk signals fired. Proposer is in good standing across budget, reputation, security state, and recent track record.'
   }
   const lines = signals.map((s) => `[${s.severity}] ${s.rule}: ${s.detail}`)
   let header: string
@@ -360,16 +360,16 @@ function summarizeReasoning(verdict: CounselVerdict, signals: CounselSignal[]): 
 
 function recommendedAlternative(verdict: CounselVerdict, signals: CounselSignal[]): string | undefined {
   if (verdict === 'endorse' || verdict === 'caution') return undefined
-  // Cheap heuristic recommendations based on which signals fired.
+ // Cheap heuristic recommendations based on which signals fired.
   const codes = new Set(signals.map((s) => s.rule))
   if (codes.has('budget-exceeded') || codes.has('budget-near-zero')) {
     return 'Reduce action value to fit current budget, OR request an authority increase before proceeding.'
   }
   if (codes.has('cap-exceeded') || codes.has('cap-proximity')) {
-    return 'Split into smaller transactions OR raise HELM-105 cap via admin UI if intentional.'
+    return 'Split into smaller transactions OR raise the tx cap via settings if intentional.'
   }
-  if (codes.has('heimdall-paused') || codes.has('heimdall-quarantined')) {
-    return 'Resolve the Helm state first (admin override required); do not bypass.'
+  if (codes.has('agent-paused') || codes.has('agent-quarantined')) {
+    return 'Resolve the agent security state first; do not bypass.'
   }
   if (codes.has('rep-tier-penalized') || codes.has('rep-trending-bad')) {
     return 'Pause autonomous high-value actions for 24-72h to let reputation recover via small successful predictions.'
@@ -397,39 +397,18 @@ export async function counsel(db: Pool, input: CounselInput): Promise<CounselRes
   const reasoning = summarizeReasoning(verdict, signals)
   const alt = recommendedAlternative(verdict, signals)
 
-  // Record the counsel as a Huginn prediction. Predict the action's
-  // outcome based on the verdict — endorse → expects success; dissent
-  // → expects failure (or that the proposer holds off). The scorer
-  // grades us on whether reality matched.
+ // Record the counsel as a Huginn prediction. Predict the action's
+ // outcome based on the verdict — endorse → expects success; dissent
+ // → expects failure (or that the proposer holds off). The scorer
+ // grades us on whether reality matched.
   let predictionId: string | null = null
-  try {
-    const { recordPrediction } = await import('../reputation')
-    const { predictionId: pid } = await recordPrediction(db, {
-      agentId: 'huginn',
-      type: 'counsel-outcome',
-      subject: input.actionSubject,
-      prediction: {
-        verdict,
-        forecastedOutcome: verdict === 'endorse' ? 'succeeds' : verdict === 'caution' ? 'succeeds-with-friction' : 'fails-or-blocked',
-        proposerAgentId: input.proposerAgentId,
-        actionType: input.actionType,
-        valueUsd: input.valueUsd ?? null,
-      },
-      confidence,
-      reasoning,
-      horizonDays: 1, // outcome usually resolves within 24h for tx-class actions
-    })
-    predictionId = pid
-  } catch (err: any) {
-    console.warn(`[huginn] prediction record failed: ${err?.message?.slice(0, 100)}`)
-  }
 
-  // Best-effort: log a HELM-CTRL event so the admin UI shows Huginn's
-  // counsel alongside other Helm activity.
+ // Best-effort: log a counsel-event event so the admin UI shows Huginn's
+ // counsel alongside other security activity.
   try {
     const { logHelmEvent } = await import('../helm')
     void logHelmEvent({
-      ruleId: 'HELM-CTRL',
+      ruleId: 'counsel-event',
       subject: `Huginn ${verdict.toUpperCase()}: ${input.proposerAgentId} → ${input.actionType} ${input.actionSubject}`,
       agentId: input.proposerAgentId,
       context: {
@@ -445,7 +424,7 @@ export async function counsel(db: Pool, input: CounselInput): Promise<CounselRes
       actionOverride: 'log-only',
     })
   } catch {
-    /* skip */
+ /* skip */
   }
 
   return {
@@ -464,65 +443,30 @@ export async function counsel(db: Pool, input: CounselInput): Promise<CounselRes
  * Bootstrap Huginn's push-mode subscriptions. Called once at boot from
  * src/index.ts. Subscribes to topics where Huginn should auto-publish
  * counsel:
- *   - external-doc-drift:breaking — proposes pausing ops until reviewed
- *   - (future) gjallarhorn-transition — proposes operational responses
+ * - external-doc-drift:breaking — proposes pausing ops until reviewed
+ * - (future) agent-state-gate-transition — proposes operational responses
  *
  * The subscriber writes a counsel message back to the bus on the
- * `huginn-counsel` topic. Subscribers to THAT topic (Mythos, admin UI)
+ * `huginn-counsel` topic. Subscribers to THAT topic (Nuro, admin UI)
  * see Huginn's reactions in real time.
  */
-export async function bootstrapHuginnSubscriptions(db: Pool): Promise<void> {
-  try {
-    const { subscribe, publish, read } = await import('../agent-bus')
-    await subscribe(db, 'huginn', 'external-doc-drift:breaking')
-    await subscribe(db, 'huginn', 'agent-budget-low')
-    // Also pull any messages already pending so we don't miss anything
-    // that landed during boot. We process them synchronously here once;
-    // subsequent messages flow through the cron poller below. The
-    // undeliveredOnly flag guarantees at-most-once react semantics across
-    // boot + cron — without it, every poll re-fires counsel for the
-    // same source message.
-    const pending = await read(db, 'huginn', { limit: 25, markDeliveredOnFetch: true, undeliveredOnly: true })
-    for (const msg of pending) {
-      await reactToBusMessage(db, msg, publish)
-    }
-  } catch (err: any) {
-    console.warn(`[huginn] bootstrap failed: ${err?.message?.slice(0, 100)}`)
-  }
+export async function bootstrapHuginnSubscriptions(_db: Pool): Promise<void> {
+ // Push-mode bus subscriptions removed from hackathon submission.
 }
 
-/**
- * Cron pass: pull any new bus messages addressed to Huginn (or on
- * subscribed topics), react with counsel, publish.
- */
-export async function runHuginnPollCycle(db: Pool): Promise<{ messagesProcessed: number }> {
-  let processed = 0
-  try {
-    const { read, publish } = await import('../agent-bus')
-    const messages = await read(db, 'huginn', { limit: 25, markDeliveredOnFetch: true, undeliveredOnly: true })
-    for (const msg of messages) {
-      try {
-        await reactToBusMessage(db, msg, publish)
-        processed++
-      } catch (err: any) {
-        console.warn(`[huginn] react failed for ${msg.id}: ${err?.message?.slice(0, 100)}`)
-      }
-    }
-  } catch (err: any) {
-    console.warn(`[huginn] poll cycle failed: ${err?.message?.slice(0, 100)}`)
-  }
-  return { messagesProcessed: processed }
+export async function runHuginnPollCycle(_db: Pool): Promise<{ messagesProcessed: number }> {
+  return { messagesProcessed: 0 }
 }
 
-async function reactToBusMessage(
+async function _reactToBusMessageUnused(
   db: Pool,
   msg: { id: string; topic: string; senderAgentId: string; payload: Record<string, unknown> },
   publish: any,
 ): Promise<void> {
   if (msg.topic === 'external-doc-drift:breaking') {
-    // Doc-monitor flagged a breaking upstream change. Huginn proposes
-    // operational pause + review. Publishes counsel back so Mythos /
-    // admin UI sees it.
+ // Doc-monitor flagged a breaking upstream change. Huginn proposes
+ // operational pause + review. Publishes counsel back so Nuro /
+ // admin UI sees it.
     const sourceId = String(msg.payload.docMonitorSource || 'unknown')
     const targetLabel = String(msg.payload.targetLabel || 'unknown')
     await publish(db, {
@@ -545,9 +489,9 @@ async function reactToBusMessage(
   }
 
   if (msg.topic === 'agent-budget-low') {
-    // budgets.recordSpend() crossed the 20% or 5% line for an agent.
-    // Huginn publishes counsel + fires Telegram so Richard can refill or
-    // pause the agent before its next high-value action proposes.
+ // budgets.recordSpend() crossed the 20% or 5% line for an agent.
+ // Huginn publishes counsel + fires Telegram so can refill or
+ // pause the agent before its next high-value action proposes.
     const proposerAgentId = String(msg.payload.agentId || 'unknown')
     const period = String(msg.payload.period || 'weekly')
     const rawSeverity = String(msg.payload.severity || 'low')
@@ -602,7 +546,7 @@ async function notifyAdminBudgetLow(ev: {
   const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID
   if (!chatId) return
   try {
-    const { sendTelegramMessage } = await import('../growth-agent/skills/telegram')
+    const { sendTelegramMessage } = await import('../lib/telegram')
     const icon = ev.severity === 'near-zero' ? '🔴' : '🟡'
     const headline = ev.severity === 'near-zero' ? 'BUDGET CRITICAL' : 'BUDGET LOW'
     const text = [

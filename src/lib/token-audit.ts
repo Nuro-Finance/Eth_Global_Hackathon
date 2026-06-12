@@ -2,17 +2,17 @@
  * ─── TOKEN AUDIT HELPERS — GoPlus + TokenSniffer ────────────────────────────
  *
  * Session 26 — pair with the erc20_allowlist admin UI so that before
- * Richard flips a memecoin to enabled=true, he sees a one-shot security
+ * flips a memecoin to enabled=true, he sees a one-shot security
  * summary: honeypot detection, buy/sell tax, proxy status, trading
  * cooldown, holder concentration.
  *
  * GoPlus Token Security API (free, no key required):
- *   https://api.gopluslabs.io/api/v1/token_security/{chainId}?contract_addresses={addr}
+ * https://api.gopluslabs.io/api/v1/token_security/{chainId}?contract_addresses={addr}
  *
  * TokenSniffer (free tier, 10 req/min without key):
- *   https://tokensniffer.com/api/v2/tokens/{chainId}/{address}?apikey=...
- *   We skip TokenSniffer for now — requires account signup. GoPlus alone
- *   covers the honeypot+tax+proxy risk signals we care about.
+ * https://tokensniffer.com/api/v2/tokens/{chainId}/{address}?apikey=...
+ * We skip TokenSniffer for now — requires account signup. GoPlus alone
+ * covers the honeypot+tax+proxy risk signals we care about.
  *
  * Output schema is flattened to just the fields admin actually reads —
  * raw GoPlus response has 40+ fields, we surface ~12 that actually flag
@@ -26,7 +26,7 @@ export interface TokenAuditResult {
   address: string
   fetched_at: string
   source: 'goplus'
-  // ─── Risk signals (true = bad) ────────────────────────────
+ // ─── Risk signals (true = bad) ────────────────────────────
   is_honeypot: boolean | null
   is_proxy: boolean | null
   is_mintable: boolean | null
@@ -35,20 +35,20 @@ export interface TokenAuditResult {
   transfer_pausable: boolean | null
   trading_cooldown: boolean | null
   external_call: boolean | null
-  // ─── Fee signals (string "0.01" style — GoPlus quirk) ────
+ // ─── Fee signals (string "0.01" style — GoPlus quirk) ────
   buy_tax: string | null
   sell_tax: string | null
-  // ─── Informational ───────────────────────────────────────
+ // ─── Informational ───────────────────────────────────────
   is_open_source: boolean | null
   is_in_dex: boolean | null
   holder_count: number | null
   total_supply: string | null
   token_symbol: string | null
   token_name: string | null
-  // ─── Overall verdict (our synthesis) ─────────────────────
+ // ─── Overall verdict (our synthesis) ─────────────────────
   verdict: 'safe' | 'caution' | 'high_risk' | 'unknown'
   verdict_reasons: string[]
-  // Raw GoPlus response for deep-dive
+ // Raw GoPlus response for deep-dive
   raw: any
 }
 
@@ -60,7 +60,7 @@ export async function fetchTokenAudit(
   chainId: number,
   address: string
 ): Promise<TokenAuditResult | null> {
-  // GoPlus uses a specific chain_id set. Most EVM chains covered.
+ // GoPlus uses a specific chain_id set. Most EVM chains covered.
   const supportedChains = [1, 10, 25, 56, 100, 137, 250, 25, 128, 199, 321, 324, 534352, 42161, 43114, 59144, 8453, 11155111]
   if (!supportedChains.includes(chainId)) {
     return {
@@ -123,7 +123,7 @@ export async function fetchTokenAudit(
       }
     }
 
-    // GoPlus returns flags as "0"/"1" strings. Coerce to booleans.
+ // GoPlus returns flags as "0"/"1" strings. Coerce to booleans.
     const flag = (v: any): boolean | null => {
       if (v === '1' || v === 1 || v === true) return true
       if (v === '0' || v === 0 || v === false) return false

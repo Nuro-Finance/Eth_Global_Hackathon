@@ -10,11 +10,11 @@ declare module 'x402-fetch' {
   type X402Network = string
   type Hex = `0x${string}`
 
-  /** Returns Promise<Signer> — the EVM path resolves synchronously internally
-   *  but is wrapped in Promise.resolve so SVM (Solana) can be async. Callers
-   *  MUST await before passing to wrapFetchWithPayment, otherwise the duck-type
-   *  check inside x402-fetch fails and throws "Invalid evm wallet client
-   *  provided" the moment a real 402 challenge arrives. */
+ /** Returns Promise<Signer> — the EVM path resolves synchronously internally
+ * but is wrapped in Promise.resolve so SVM (Solana) can be async. Callers
+ * MUST await before passing to wrapFetchWithPayment, otherwise the duck-type
+ * check inside x402-fetch fails and throws "Invalid evm wallet client
+ * provided" the moment a real 402 challenge arrives. */
   export function createSigner(network: string, privateKey: Hex): Promise<SignerLike>
   export function decodeXPaymentResponse(header: string): {
     success: boolean

@@ -33,7 +33,7 @@ export function useKycPolling() {
           intervalRef.current = setInterval(checkStatus, 8000);
         }
       } catch {
-        // silently ignore
+ // silently ignore
       }
     };
 

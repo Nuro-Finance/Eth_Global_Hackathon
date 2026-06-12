@@ -56,18 +56,18 @@ describe("checkDepositDedup", () => {
     });
 
     it("stale-retries a failed row >1h old", async () => {
-        // Note: the 60-min DEDUP_WINDOW in the SQL filter means only rows within
-        // 60 min of NOW are returned — so a "stale failed" row for retry must be
-        // exactly at the window boundary. We simulate the row being 59 min old
-        // but the retry threshold being 60 min — a realistic mid-window case
-        // where the retry branch fires inline. In practice, a truly stale row
-        // (>60 min) won't be returned by the query at all → no match → proceed.
+ // Note: the 60-min DEDUP_WINDOW in the SQL filter means only rows within
+ // 60 min of NOW are returned — so a "stale failed" row for retry must be
+ // exactly at the window boundary. We simulate the row being 59 min old
+ // but the retry threshold being 60 min — a realistic mid-window case
+ // where the retry branch fires inline. In practice, a truly stale row
+ // (>60 min) won't be returned by the query at all → no match → proceed.
         queryMock.mockResolvedValueOnce({
             rows: [{ id: "tx-failed-stale", status: "failed", timestamp: NOW - 61 * 60 * 1000 }],
         });
         const result = await checkDepositDedup(BASE_PARAMS);
-        // Even if the SQL window excludes this in real queries, the helper
-        // correctly returns stale-retry given the row data.
+ // Even if the SQL window excludes this in real queries, the helper
+ // correctly returns stale-retry given the row data.
         expect(result.action).toBe("stale-retry");
         if (result.action === "stale-retry") {
             expect(result.staleTxId).toBe("tx-failed-stale");

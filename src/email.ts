@@ -7,10 +7,10 @@
  * notification fan-out) keeps working and only the literal SMTP delivery
  * is skipped. To activate:
  *
- *   1. Sign up at resend.com (free tier covers 3K emails / month).
- *   2. Verify a sender domain (or use the resend.dev sandbox for demo).
- *   3. Add `RESEND_API_KEY=re_...` and `EMAIL_FROM=alerts@<your-domain>`
- *      to the VPS env. PM2 reload picks them up on next restart.
+ * 1. Sign up at resend.com (free tier covers 3K emails / month).
+ * 2. Verify a sender domain (or use the resend.dev sandbox for demo).
+ * 3. Add `RESEND_API_KEY=re_...` and `EMAIL_FROM=alerts@<your-domain>`
+ * to the VPS env. PM2 reload picks them up on next restart.
  *
  * No new deps — uses axios which is already a transitive dep.
  */
@@ -22,13 +22,13 @@ const RESEND_API_URL = 'https://api.resend.com/emails'
 interface SendEmailInput {
   to: string
   subject: string
-  /** Plaintext body. HTML version derived by replacing newlines with <br>. */
+ /** Plaintext body. HTML version derived by replacing newlines with <br>. */
   text: string
 }
 
 interface SendEmailResult {
   ok: boolean
-  /** Provider message id when ok; error string when not. */
+ /** Provider message id when ok; error string when not. */
   detail: string
 }
 

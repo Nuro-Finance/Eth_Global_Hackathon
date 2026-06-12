@@ -81,7 +81,7 @@ export interface CreditCardProps {
   id?: string;
   isAgency?: boolean;
   onClick?: () => void;
-  // Animation props (optional - for CardStack usage)
+ // Animation props (optional - for CardStack usage)
   animated?: boolean;
   isFront?: boolean;
   isAnimating?: boolean;
@@ -90,11 +90,11 @@ export interface CreditCardProps {
   isRtl?: boolean;
   onSwap?: () => void;
   className?: string; // Add className
-  /** Renders dim + lock/Frozen chip on the card plane (inherits 3D tilt). */
+ /** Renders dim + lock/Frozen chip on the card plane (inherits 3D tilt). */
   isFrozen?: boolean;
-  /** Fixed thumbnail size (78×49) for chat-active list chip. */
+ /** Fixed thumbnail size (78×49) for chat-active list chip. */
   compact?: boolean;
-  /** Fill parent slot (`w-full h-full`) instead of responsive breakpoints. */
+ /** Fill parent slot (`w-full h-full`) instead of responsive breakpoints. */
   fill?: boolean;
 }
 
@@ -109,7 +109,7 @@ export default function CreditCard({
   id = "VISA",
   isAgency = false,
   onClick,
-  // Animation props
+ // Animation props
   animated = false,
   isFront = true,
   isAnimating = false,
@@ -125,7 +125,7 @@ export default function CreditCard({
   const [isHovered, setIsHovered] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // — 3D tilt state for parallax —
+ // — 3D tilt state for parallax —
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const glareX = useMotionValue(50);
@@ -154,7 +154,7 @@ export default function CreditCard({
     glareX.set(((e.clientX - rect.left) / rect.width) * 100);
     glareY.set(((e.clientY - rect.top) / rect.height) * 100);
 
-    // Ensure highlight stays active while moving or entered
+ // Ensure highlight stays active while moving or entered
     if (glareOpacity.get() !== 1) glareOpacity.set(1);
     if (!isHovered) setIsHovered(true);
   }, [rawX, rawY, glareX, glareY, glareOpacity, isHovered]);
@@ -228,13 +228,13 @@ export default function CreditCard({
     </div>
   );
 
-  // Merge the base rotation from CardStack with our hover rotation
-  // If not animated (CardStack bypass), just use hover rotation.
+ // Merge the base rotation from CardStack with our hover rotation
+ // If not animated (CardStack bypass), just use hover rotation.
   const animatedRotateX = cardPosition ? cardPosition.rotateX : 0;
   const animatedRotateY = cardPosition ? cardPosition.rotateY : 0;
   const animatedRotateZ = cardPosition ? cardPosition.rotateZ : 0;
 
-  // We wrap the card in our parallax motion.div
+ // We wrap the card in our parallax motion.div
   const contentNode = (
     <motion.div
       ref={cardRef}
@@ -317,10 +317,10 @@ export default function CreditCard({
     </motion.div>
   );
 
-  // Return with animation wrapper for CardStack usage
+ // Return with animation wrapper for CardStack usage
   if (animated && cardVariants && cardPosition) {
-    // During animation, front card going up should stay on top
-    // After animation completes, z-index follows cardPosition
+ // During animation, front card going up should stay on top
+ // After animation completes, z-index follows cardPosition
     const animationZIndex = isAnimating && isFront ? 100 : cardPosition.zIndex;
 
     return (

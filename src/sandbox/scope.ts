@@ -5,15 +5,15 @@
 // touching every call site.
 //
 // Pattern:
-//   1. routes.ts /api/sandbox/:id/exec acquires a dedicated pg client,
-//      issues `SET search_path TO sandbox_<id>, public` on that client,
-//      bundles into a SandboxContext, and wraps the existing route
-//      execution with `runInSandbox(context, () => ...)`.
-//   2. Existing code calls `sandboxAware*()` helpers in this module
-//      where it would otherwise use raw `pool.query` / `Date.now()` /
-//      `RPC_URLS[chainId]` / `nativeUsdPrice(chainId)`.
-//   3. Helpers check AsyncLocalStorage; if a context is active, return
-//      the sandbox-scoped resource. If not, fall back to production.
+// 1. routes.ts /api/sandbox/:id/exec acquires a dedicated pg client,
+// issues `SET search_path TO sandbox_<id>, public` on that client,
+// bundles into a SandboxContext, and wraps the existing route
+// execution with `runInSandbox(context, () => ...)`.
+// 2. Existing code calls `sandboxAware*()` helpers in this module
+// where it would otherwise use raw `pool.query` / `Date.now()` /
+// `RPC_URLS[chainId]` / `nativeUsdPrice(chainId)`.
+// 3. Helpers check AsyncLocalStorage; if a context is active, return
+// the sandbox-scoped resource. If not, fall back to production.
 //
 // Migration: existing code paths NOT yet using `sandboxAware*` helpers
 // will read/write production resources even inside an exec-call. That's
@@ -33,24 +33,24 @@ import type { PoolClient } from 'pg'
 // ── Context shape ───────────────────────────────────────────────────────────
 
 export interface SandboxContext {
-  /** Session UUID. Used for log attribution + cross-checks. */
+ /** Session UUID. Used for log attribution + cross-checks. */
   sessionId: string
-  /** Schema name in Postgres (sandbox_<hex>). */
+ /** Schema name in Postgres (sandbox_<hex>). */
   schemaName: string
-  /** Forked Anvil RPC URL — http://127.0.0.1:<port>. Replaces RPC_URLS lookup
-   *  for this session's chainId only. */
+ /** Forked Anvil RPC URL — http://127.0.0.1:<port>. Replaces RPC_URLS lookup
+ * for this session's chainId only. */
   rpcUrl: string
-  /** Chain id the fork mirrors. Other chains fall through to production. */
+ /** Chain id the fork mirrors. Other chains fall through to production. */
   forkChainId: number
-  /** Pinned wall-clock time (ms). NULL = use real Date.now(). */
+ /** Pinned wall-clock time (ms). NULL = use real Date.now(). */
   pinnedTimeMs: number | null
-  /** Pinned native-token prices keyed by CoinGecko coin id (matches
-   *  native-price.nativeCoinIdForChain output). */
+ /** Pinned native-token prices keyed by CoinGecko coin id (matches
+ * native-price.nativeCoinIdForChain output). */
   pinnedPrices: Record<string, number>
-  /** Dedicated pg client with `SET search_path TO <schema>, public` active.
-   *  All sandbox-scoped DB ops use this client to keep the search_path
-   *  pinned across queries (a pooled connection-per-query pattern would
-   *  reset search_path between queries). */
+ /** Dedicated pg client with `SET search_path TO <schema>, public` active.
+ * All sandbox-scoped DB ops use this client to keep the search_path
+ * pinned across queries (a pooled connection-per-query pattern would
+ * reset search_path between queries). */
   client: PoolClient
 }
 
@@ -86,8 +86,8 @@ export function getSandboxContext(): SandboxContext | undefined {
  * active, else real Date.now().
  *
  * Usage in code paths that need time-pinning:
- *   import { sandboxAwareNow } from './sandbox/scope'
- *   const now = sandboxAwareNow()
+ * import { sandboxAwareNow } from './sandbox/scope'
+ * const now = sandboxAwareNow()
  *
  * Most code paths can leave Date.now() alone — only paths whose tests
  * depend on time advancement (CCTP attestation polling, epoch-locked
@@ -105,12 +105,12 @@ export function sandboxAwareNow(): number {
  * returns the default (production) URL.
  *
  * Pass-through pattern: existing code does
- *   const url = RPC_URLS[chainId]
- *   const provider = new ethers.providers.JsonRpcProvider(url)
+ * const url = RPC_URLS[chainId]
+ * const provider = new ethers.providers.JsonRpcProvider(url)
  *
  * Sandbox-aware code does
- *   const url = sandboxAwareRpcUrl(chainId, RPC_URLS[chainId])
- *   const provider = new ethers.providers.JsonRpcProvider(url)
+ * const url = sandboxAwareRpcUrl(chainId, RPC_URLS[chainId])
+ * const provider = new ethers.providers.JsonRpcProvider(url)
  *
  * Returns undefined only when defaultUrl is undefined.
  */
@@ -129,8 +129,8 @@ export function sandboxAwareRpcUrl(
  * (which the caller computed via nativeUsdPrice() or its own feed).
  *
  * Use:
- *   const livePrice = await nativeUsdPrice(chainId)
- *   const finalPrice = sandboxAwareNativePrice(chainId, livePrice)
+ * const livePrice = await nativeUsdPrice(chainId)
+ * const finalPrice = sandboxAwareNativePrice(chainId, livePrice)
  */
 export function sandboxAwareNativePrice(
   chainId: number,
@@ -138,9 +138,9 @@ export function sandboxAwareNativePrice(
 ): number | null {
   const ctx = _als.getStore()
   if (!ctx) return defaultPrice
-  // Translate chainId → CoinGecko coin id via the existing mapping.
-  // Lazy require to keep this module's import surface tiny.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+ // Translate chainId → CoinGecko coin id via the existing mapping.
+ // Lazy require to keep this module's import surface tiny.
+ // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { nativeCoinIdForChain } = require('../native-price') as typeof import('../native-price')
   const coinId = nativeCoinIdForChain(chainId)
   if (coinId && coinId in ctx.pinnedPrices) {
@@ -154,15 +154,15 @@ export function sandboxAwareNativePrice(
  * undefined when not in a sandbox.
  *
  * Sandbox-aware DB pattern:
- *   const client = getSandboxClient()
- *   if (client) {
- *     await client.query('INSERT INTO hl_vault_positions ...')
- *   } else {
- *     await pool.query('INSERT INTO hl_vault_positions ...')
- *   }
+ * const client = getSandboxClient()
+ * if (client) {
+ * await client.query('INSERT INTO hl_vault_positions ...')
+ * } else {
+ * await pool.query('INSERT INTO hl_vault_positions ...')
+ * }
  *
  * Or via the wrapper:
- *   await sandboxAwareQuery(pool, 'INSERT ...', [args])
+ * await sandboxAwareQuery(pool, 'INSERT ...', [args])
  */
 export function getSandboxClient(): PoolClient | undefined {
   return _als.getStore()?.client
@@ -181,8 +181,8 @@ export async function sandboxAwareQuery<T extends import('pg').QueryResultRow = 
 ): Promise<import('pg').QueryResult<T>> {
   const client = getSandboxClient()
   if (client) {
-    // Cast — PoolClient.query signature is functionally the same as
-    // Pool.query for our usage (text, params).
+ // Cast — PoolClient.query signature is functionally the same as
+ // Pool.query for our usage (text, params).
     return params == null
       ? (client.query(text) as Promise<import('pg').QueryResult<T>>)
       : (client.query(text, params) as Promise<import('pg').QueryResult<T>>)

@@ -43,7 +43,7 @@ export const loginUser = createAsyncThunk(
       if (!res.ok) {
         throw new Error(data.error || 'Invalid credentials');
       }
-      // Store token and user for persistence
+ // Store token and user for persistence
       localStorage.setItem('auth_token', data.accessToken);
       const user: User = {
         id: data.user.id,
@@ -93,23 +93,23 @@ const authSlice = createSlice({
       state.error = null;
     },
     updateUser: (state, action: PayloadAction<Partial<User>>) => {
-      // 2026-05-25 fix: previously this was a NO-OP when state.user was null,
-      // which meant BackendUserSync's /api/users/me response never landed in
-      // Redux on hard-refresh in flows where Privy wasn't authenticated
-      // (Google OAuth path with Privy disabled). Sidebar would forever show
-      // "Guest Account" even though the NextAuth session cookie was valid
-      // and the backend was returning real user data.
-      //
-      // Now: hydrate state.user from the patch when null. Mark authenticated
-      // if the patch carries identifying fields. The patch shape is
-      // Partial<User> so we cast through unknown and only flip
-      // isAuthenticated when we have enough to render a real user.
+ // 2026-05-25 fix: previously this was a NO-OP when state.user was null,
+ // which meant BackendUserSync's /api/users/me response never landed in
+ // Redux on hard-refresh in flows where Privy wasn't authenticated
+ // (Google OAuth path with Privy disabled). Sidebar would forever show
+ // "Guest Account" even though the NextAuth session cookie was valid
+ // and the backend was returning real user data.
+ //
+ // Now: hydrate state.user from the patch when null. Mark authenticated
+ // if the patch carries identifying fields. The patch shape is
+ // Partial<User> so we cast through unknown and only flip
+ // isAuthenticated when we have enough to render a real user.
       if (state.user) {
         state.user = { ...state.user, ...action.payload };
       } else if (action.payload.name || action.payload.email || action.payload.id) {
-        // Build a minimal User from the patch — fields not provided default
-        // to safe placeholders. role defaults to 'user' since BackendUserSync
-        // doesn't currently return role.
+ // Build a minimal User from the patch — fields not provided default
+ // to safe placeholders. role defaults to 'user' since BackendUserSync
+ // doesn't currently return role.
         state.user = {
           id: action.payload.id ?? "",
           email: action.payload.email ?? "",
@@ -130,7 +130,7 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Login
+ // Login
       .addCase(loginUser.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -147,13 +147,13 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.user = null;
       })
-      // Logout
+ // Logout
       .addCase(logoutUser.fulfilled, (state) => {
         state.user = null;
         state.isAuthenticated = false;
         state.error = null;
       })
-      // Check auth status
+ // Check auth status
       .addCase(checkAuthStatus.pending, (state) => {
         state.isLoading = true;
       })

@@ -5,8 +5,8 @@
  * ChatGPT custom GPT, etc.) hitting Nuro's MCP server via Bearer token.
  *
  * Key format: `nuro_mcp_<32-char-hex>`
- *   - `nuro_mcp_` prefix = quick identification + safe to log
- *   - 32 hex chars = 128 bits of entropy
+ * - `nuro_mcp_` prefix = quick identification + safe to log
+ * - 32 hex chars = 128 bits of entropy
  *
  * Storage model: only SHA-256 hash of the raw key lands in the DB. Raw key
  * is shown to the user ONCE at generation; lost = revoke + regenerate.
@@ -52,9 +52,9 @@ export interface McpAuthResult {
  * network issue, etc).
  *
  * The backend endpoint:
- *   POST /mcp/auth/resolve
- *   Body: { key_hash }
- *   Returns: { ok, user_id, key_id, key_name, scopes } OR { ok: false, error }
+ * POST /mcp/auth/resolve
+ * Body: { key_hash }
+ * Returns: { ok, user_id, key_id, key_name, scopes } OR { ok: false, error }
  *
  * We do the hashing client-side (here, in this Next.js process) so the raw
  * key never leaves this request handler's memory.

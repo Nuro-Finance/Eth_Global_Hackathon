@@ -3,16 +3,16 @@
  * ──────────────────────────────────────────────────────────────
  *
  * Problems this solves:
- *   1. Concurrent bridge calls fetch the same nonce → collisions
- *   2. Alchemy/cached RPCs return stale nonce values
- *   3. Multiple poll cycles detect the same deposit and bridge simultaneously
+ * 1. Concurrent bridge calls fetch the same nonce → collisions
+ * 2. Alchemy/cached RPCs return stale nonce values
+ * 3. Multiple poll cycles detect the same deposit and bridge simultaneously
  *
  * Architecture:
- *   - One NonceManager per chain (singleton pattern)
- *   - Nonces are fetched from public RPCs (not Alchemy) for accuracy
- *   - Sequential lock: only one transaction can be in-flight per chain
- *   - Automatic retry with fresh nonce on NONCE_EXPIRED errors
- *   - Bridge lock prevents overlapping deposit processing
+ * - One NonceManager per chain (singleton pattern)
+ * - Nonces are fetched from public RPCs (not Alchemy) for accuracy
+ * - Sequential lock: only one transaction can be in-flight per chain
+ * - Automatic retry with fresh nonce on NONCE_EXPIRED errors
+ * - Bridge lock prevents overlapping deposit processing
  */
 
 import { ethers } from 'ethers'
@@ -21,9 +21,9 @@ import { ethers } from 'ethers'
 
 const PUBLIC_RPCS: Record<number, string> = {
   1:     'https://ethereum-rpc.publicnode.com',
-  // Base uses 'base-rpc' — NOT 'base-mainnet-rpc'. Different from Ethereum's
-  // mainnet/testnet split. Wrong URL causes ethers "could not detect network"
-  // on every Base-route bridge. Fixed 2026-04-17 live during investor prep.
+ // Base uses 'base-rpc' — NOT 'base-mainnet-rpc'. Different from Ethereum's
+ // mainnet/testnet split. Wrong URL causes ethers "could not detect network"
+ // on every Base-route bridge. Fixed 2026-04-17 live during investor prep.
   8453:  'https://base-rpc.publicnode.com',
   42161: 'https://arbitrum-one-rpc.publicnode.com',
   10:    'https://optimism-rpc.publicnode.com',
@@ -156,7 +156,7 @@ export function isDepositProcessing(chainId: number, address: string): boolean {
   const startedAt = processingDeposits.get(key)
   if (!startedAt) return false
 
-  // Auto-clear stale locks (> 30 min) — prevents infinite stuck deposits
+ // Auto-clear stale locks (> 30 min) — prevents infinite stuck deposits
   const STALE_THRESHOLD_MS = 30 * 60 * 1000
   if (Date.now() - startedAt > STALE_THRESHOLD_MS) {
     console.warn(`[nonce-manager] Clearing stale deposit lock: ${key} (started ${Math.round((Date.now() - startedAt) / 60000)}min ago)`)
@@ -242,7 +242,7 @@ export async function safeExecute(
       console.log(`[nonce-manager] ${description} — confirmed: ${receipt.transactionHash}`)
       return receipt
     } catch (err: any) {
-      // Retry once with fresh nonce on NONCE_EXPIRED
+ // Retry once with fresh nonce on NONCE_EXPIRED
       if (err.code === 'NONCE_EXPIRED' || err.message?.includes('nonce')) {
         console.warn(`[nonce-manager] Nonce stale, retrying ${description} with fresh nonce`)
         const freshNonce = await wallet.provider.getTransactionCount(wallet.address, 'latest')

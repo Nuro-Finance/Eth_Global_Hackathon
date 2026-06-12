@@ -13,7 +13,7 @@ interface SubmitButtonProps {
   isSent?: boolean;
   onCountdownEnd?: () => void;
   countdownDuration?: number;
-  /** Label for the sent-state CTA before the countdown, e.g. "Back to Sign In" or "Back to settings". */
+ /** Label for the sent-state CTA before the countdown, e.g. "Back to Sign In" or "Back to settings". */
   sentBackLabel?: string;
   label?: string;
   onClick?: () => void;
@@ -35,7 +35,7 @@ export function SubmitButton({
   const [countdown, setCountdown] = React.useState(countdownDuration);
   const calledRef = React.useRef(false);
 
-  // Reset state when isSent changes
+ // Reset state when isSent changes
   React.useEffect(() => {
     if (!isSent) {
       setCountdown(countdownDuration);
@@ -43,7 +43,7 @@ export function SubmitButton({
     }
   }, [isSent, countdownDuration]);
 
-  // Countdown timer — only runs when isSent is true
+ // Countdown timer — only runs when isSent is true
   React.useEffect(() => {
     if (!isSent) return;
     if (countdown <= 0) {

@@ -112,7 +112,7 @@ export default function SidebarProof({
 }: {
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
-  /** sm: rail only — hide toggle, parent blocks expand */
+ /** sm: rail only — hide toggle, parent blocks expand */
   expandLocked?: boolean;
 }) {
   const [openSections, setOpenSections] = useState<string[]>(['MAIN', 'CARDS', 'WALLET']);
@@ -131,7 +131,7 @@ export default function SidebarProof({
     );
   };
 
-  // Exact path detection
+ // Exact path detection
   const locale = pathname.split("/")[1] || "en";
   const cleanPath = pathname.replace(`/${locale}`, "") || "/dashboard";
   const tooltipSide = locale === "ar" ? "left" : "right";
@@ -155,33 +155,33 @@ export default function SidebarProof({
       label: "WALLET",
       items: [
         { id: 'my-wallet', label: 'My Wallet', icon: <Wallet />, href: '/dashboard/my-wallet' },
-        // 2026-05-25 staging-only carve-out: Agent Wallet + Bank Vault don't
-        // meet our FE standards yet — design team is going to redo them.
-        // Visible on staging (NEXT_PUBLIC_DESIGN_PENDING_VISIBLE=true) so the
-        // design team can see + iterate, hidden on prod by default. Routes
-        // (/dashboard/agent-wallet + /dashboard/vault) still resolve so direct
-        // URLs work in either env.
+ // 2026-05-25 staging-only carve-out: Agent Wallet + Bank Vault don't
+ // meet our FE standards yet — design team is going to redo them.
+ // Visible on staging (NEXT_PUBLIC_DESIGN_PENDING_VISIBLE=true) so the
+ // design team can see + iterate, hidden on prod by default. Routes
+ // (/dashboard/agent-wallet + /dashboard/vault) still resolve so direct
+ // URLs work in either env.
         ...(process.env.NEXT_PUBLIC_DESIGN_PENDING_VISIBLE === 'true' ? [
           { id: 'agent-wallet', label: 'Agent Wallet', icon: <Bot />, href: '/dashboard/agent-wallet' },
           { id: 'bank-vault', label: 'Bank Vault', icon: <Landmark />, href: '/dashboard/vault' },
         ] : []),
       ]
     },
-    // YIELD section intentionally HIDDEN (Marathon 11 demo prep). Routes still
-    // exist (Chris drop 5.23.26 Phase 1 added yield-agents / arena / markets pages)
-    // but the sidebar entries are off until product is ready to surface them.
-    // Re-enable: paste the block below back in this `sections` array AND add
-    // 'YIELD' back to openSections useState (line 103) + the section-collapse
-    // includes check (line 214).
-    //
-    // {
-    //   label: "YIELD",
-    //   items: [
-    //     { id: 'yield-agents', label: 'Yield Agents', icon: <TrendingUp />, href: '/dashboard/yield-agents' },
-    //     { id: 'arena', label: 'Prize Pool', icon: <Award className="w-5 h-5" />, href: '/dashboard/arena' },
-    //     { id: 'markets', label: 'Polymarket', icon: <PolymarketNavIcon className="!h-[25.3px] !w-[25.3px] shrink-0" />, href: '/dashboard/markets' },
-    //   ]
-    // }
+ // YIELD section intentionally HIDDEN (Marathon 11 demo prep). Routes still
+ // exist (Chris drop 5.23.26 Phase 1 added yield-agents / arena / markets pages)
+ // but the sidebar entries are off until product is ready to surface them.
+ // Re-enable: paste the block below back in this `sections` array AND add
+ // 'YIELD' back to openSections useState (line 103) + the section-collapse
+ // includes check (line 214).
+ //
+ // {
+ // label: "YIELD",
+ // items: [
+ // { id: 'yield-agents', label: 'Yield Agents', icon: <TrendingUp />, href: '/dashboard/yield-agents' },
+ // { id: 'arena', label: 'Prize Pool', icon: <Award className="w-5 h-5" />, href: '/dashboard/arena' },
+ // { id: 'markets', label: 'Polymarket', icon: <PolymarketNavIcon className="!h-[25.3px] !w-[25.3px] shrink-0" />, href: '/dashboard/markets' },
+ // ]
+ // }
   ];
 
   return (
@@ -279,7 +279,7 @@ export default function SidebarProof({
 
               {/* Section Items: Collapsible Section with Soft Transition */}
               <CollapsibleSection
-                // Collapsed nav must always show all icons, regardless of drawer open/closed state.
+ // Collapsed nav must always show all icons, regardless of drawer open/closed state.
                 isExpanded={expanded ? openSections.includes(section.label) : true}
                 items={section.items}
                 cleanPath={cleanPath}

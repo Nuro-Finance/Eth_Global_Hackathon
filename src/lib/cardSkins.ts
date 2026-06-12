@@ -109,12 +109,12 @@ export function resolveNuroCardFaceIdFromGradient(
   if (isWhiteCardSkinGradient(g)) return "white";
 
   const u = g.toLowerCase();
-  // These hex stops match the curated “Card Theme” gradients in `CardSettings`.
+ // These hex stops match the curated “Card Theme” gradients in `CardSettings`.
   if (includesAny(u, ["#1e3a8a", "#3b82f6"])) return "blue";
   if (includesAny(u, ["#064e3b", "#10b981"])) return "green";
   if (includesAny(u, ["#4c1d95", "#8b5cf6"])) return "purple";
 
-  // Unknown / legacy gradients fall back to the default black face.
+ // Unknown / legacy gradients fall back to the default black face.
   return "black";
 }
 

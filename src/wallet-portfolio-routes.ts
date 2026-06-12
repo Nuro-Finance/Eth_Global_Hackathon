@@ -5,13 +5,13 @@
  * on-chain truth for the connected wallet address.
  *
  * Endpoints:
- *   GET /wallet-portfolio?address=0x...&chains=1,8453,42161,137
- *        → Native + ERC-20 balances via Alchemy, enriched with CoinGecko
- *          USD prices. Returns totalUsd, delta24h, chains[], tokens[].
+ * GET /wallet-portfolio?address=0x...&chains=1,8453,42161,137
+ * → Native + ERC-20 balances via Alchemy, enriched with CoinGecko
+ * USD prices. Returns totalUsd, delta24h, chains[], tokens[].
  *
- *   GET /wallet-activity?address=0x...&limit=50
- *        → Normalized asset transfer history via Alchemy getAssetTransfers.
- *          Merges outgoing + incoming per chain, sorts by block desc.
+ * GET /wallet-activity?address=0x...&limit=50
+ * → Normalized asset transfer history via Alchemy getAssetTransfers.
+ * Merges outgoing + incoming per chain, sorts by block desc.
  *
  * Auth: none. All data is public on-chain — we only proxy Alchemy so the
  * API key (extracted from RPC_URL_POLYGON on boot) stays server-side.
@@ -31,7 +31,7 @@ import axios from 'axios'
 // ──────────────────────────────────────────────────────────────────────────
 
 function extractAlchemyKey(): string | null {
-  // Parse the key out of any of our RPC_URL_* env vars that point at alchemy.
+ // Parse the key out of any of our RPC_URL_* env vars that point at alchemy.
   const candidates = [
     process.env.RPC_URL_POLYGON,
     process.env.RPC_URL_ETHEREUM,
@@ -54,10 +54,10 @@ const ALCHEMY_BASE_BY_CHAIN: Record<number, string> = {
   42161: 'arb-mainnet.g.alchemy.com',
   137: 'polygon-mainnet.g.alchemy.com',
   10: 'opt-mainnet.g.alchemy.com',
-  // Day-5: extended to match the 7-chain wagmi config so the portfolio
-  // panel actually surfaces small balances on the chains a user might
-  // demo-deposit on (Avalanche, BSC). Alchemy supports both via the
-  // standard host pattern; native AVAX + BNB pricing is via CoinGecko.
+ // Day-5: extended to match the 7-chain wagmi config so the portfolio
+ // panel actually surfaces small balances on the chains a user might
+ // demo-deposit on (Avalanche, BSC). Alchemy supports both via the
+ // standard host pattern; native AVAX + BNB pricing is via CoinGecko.
   43114: 'avax-mainnet.g.alchemy.com',
   56: 'bnb-mainnet.g.alchemy.com',
 }
@@ -156,7 +156,7 @@ async function fetchNativeBalance(chainId: number, address: string): Promise<big
 async function fetchErc20Balances(chainId: number, address: string): Promise<TokenBalance[]> {
   const res = await alchemyRpc<TokenBalancesResult>(chainId, 'alchemy_getTokenBalances', [address])
   if (!res) return []
-  // Filter out zero balances (Alchemy returns everything we've ever held; most are 0)
+ // Filter out zero balances (Alchemy returns everything we've ever held; most are 0)
   return res.tokenBalances.filter((t) => {
     if (!t.tokenBalance) return false
     try {
@@ -198,7 +198,7 @@ async function fetchCoinGeckoNativePrices(_ids: string[]): Promise<Record<string
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${GLOBAL_NATIVE_IDS.join(',')}&vs_currencies=usd&include_24hr_change=true`
     const res = await axios.get<Record<string, CoinGeckoPrice>>(url, { timeout: 6_000 })
     cacheSet(CG_NATIVE_CACHE_KEY, res.data, CG_NATIVE_TTL_MS)
-    // Also retain a "last known good" long-TTL copy for rate-limit fallbacks.
+ // Also retain a "last known good" long-TTL copy for rate-limit fallbacks.
     cacheSet(CG_NATIVE_CACHE_KEY + ':stale', res.data, CG_NATIVE_STALE_TTL_MS)
     return res.data
   } catch (err: any) {
@@ -218,9 +218,9 @@ async function fetchCoinGeckoTokenPrices(
   const cached = cacheGet<Record<string, CoinGeckoPrice>>(cacheKey)
   if (cached) return cached
 
-  // CoinGecko URL hard-caps at ~100 contracts per call and rejects bad
-  // formats with 400. Chunk aggressively to bound the blast radius of
-  // one malformed address poisoning the whole batch.
+ // CoinGecko URL hard-caps at ~100 contracts per call and rejects bad
+ // formats with 400. Chunk aggressively to bound the blast radius of
+ // one malformed address poisoning the whole batch.
   const CHUNK = 20
   const merged: Record<string, CoinGeckoPrice> = {}
   for (let i = 0; i < uniq.length; i += CHUNK) {
@@ -230,8 +230,8 @@ async function fetchCoinGeckoTokenPrices(
       const res = await axios.get<Record<string, CoinGeckoPrice>>(url, { timeout: 6_000 })
       Object.assign(merged, res.data)
     } catch (err: any) {
-      // Swallow individual-chunk failures — partial pricing is better than
-      // none. Log once per chunk for observability.
+ // Swallow individual-chunk failures — partial pricing is better than
+ // none. Log once per chunk for observability.
       console.warn(`[wallet-portfolio] CoinGecko ${platform} chunk ${i}-${i + slice.length} fail:`, err.message)
     }
   }
@@ -297,7 +297,7 @@ async function buildPortfolio(address: string, chainIds: number[]): Promise<Wall
         const nativeHuman = Number(nativeRaw) / 1e18
         const tokens: WalletToken[] = []
 
-        // Native slot
+ // Native slot
         if (nativeHuman > 0) {
           tokens.push({
             chainId,
@@ -316,7 +316,7 @@ async function buildPortfolio(address: string, chainIds: number[]): Promise<Wall
           })
         }
 
-        // ERC-20 slots — cap at 25 per chain to keep Alchemy CU in check
+ // ERC-20 slots — cap at 25 per chain to keep Alchemy CU in check
         const capped = erc20s.slice(0, 25)
         const metas = await Promise.all(capped.map((t) => fetchTokenMetadata(chainId, t.contractAddress)))
         for (let i = 0; i < capped.length; i++) {
@@ -353,11 +353,11 @@ async function buildPortfolio(address: string, chainIds: number[]): Promise<Wall
 
   const allTokens: WalletToken[] = perChain.flatMap((c) => c.tokens)
 
-  // Price native
+ // Price native
   const nativeIdsNeeded = Array.from(new Set(allTokens.filter((t) => t.isNative).map((t) => CHAIN_META[t.chainId]!.coingeckoNativeId)))
   const nativePrices = await fetchCoinGeckoNativePrices(nativeIdsNeeded)
 
-  // Price ERC-20 per platform
+ // Price ERC-20 per platform
   const byPlatform: Record<string, string[]> = {}
   for (const t of allTokens) {
     if (t.isNative || !t.contract) continue
@@ -373,7 +373,7 @@ async function buildPortfolio(address: string, chainIds: number[]): Promise<Wall
     })
   )
 
-  // Apply prices
+ // Apply prices
   for (const t of allTokens) {
     if (t.isNative) {
       const id = CHAIN_META[t.chainId]?.coingeckoNativeId
@@ -394,10 +394,10 @@ async function buildPortfolio(address: string, chainIds: number[]): Promise<Wall
     }
   }
 
-  // Sort by USD desc
+ // Sort by USD desc
   allTokens.sort((a, b) => b.usdValue - a.usdValue)
 
-  // Totals + per-chain summary
+ // Totals + per-chain summary
   const totalUsd = allTokens.reduce((s, t) => s + t.usdValue, 0)
   let weighted = 0
   let weightSum = 0
@@ -472,8 +472,8 @@ async function fetchTransfersOneDirection(
   maxCount: number
 ): Promise<AlchemyTransfer[]> {
   const filterKey = direction === 'from' ? 'fromAddress' : 'toAddress'
-  // Alchemy only supports the `internal` category on Ethereum mainnet +
-  // Polygon; L2s (Base, Arbitrum, etc.) reject it with an error message.
+ // Alchemy only supports the `internal` category on Ethereum mainnet +
+ // Polygon; L2s (Base, Arbitrum, etc.) reject it with an error message.
   const supportsInternal = chainId === 1 || chainId === 137
   const category = supportsInternal
     ? ['external', 'internal', 'erc20']
@@ -585,9 +585,9 @@ async function solanaRpc<T>(method: string, params: unknown[]): Promise<T | null
 async function fetchSolanaPrices(mints: string[]): Promise<Map<string, number>> {
   const prices = new Map<string, number>()
   if (mints.length === 0) return prices
-  // CoinGecko contract-address endpoint for Solana platform
+ // CoinGecko contract-address endpoint for Solana platform
   try {
-    // Chunk to 50 addresses per request to stay under 414 URI limits
+ // Chunk to 50 addresses per request to stay under 414 URI limits
     const chunks: string[][] = []
     for (let i = 0; i < mints.length; i += 50) chunks.push(mints.slice(i, i + 50))
     for (const chunk of chunks) {
@@ -599,7 +599,7 @@ async function fetchSolanaPrices(mints: string[]): Promise<Map<string, number>> 
           if (typeof usd === 'number') prices.set(mint.toLowerCase(), usd)
         }
       } catch {
-        // Per-chunk tolerance — one 429 shouldn't kill the whole response
+ // Per-chunk tolerance — one 429 shouldn't kill the whole response
       }
     }
   } catch (err: any) {
@@ -621,12 +621,12 @@ async function fetchNativeSolPrice(): Promise<number> {
 }
 
 async function buildSolanaPortfolio(address: string): Promise<SolanaPortfolioResponse> {
-  // 1. Native SOL balance — lamports
+ // 1. Native SOL balance — lamports
   const balanceResult = await solanaRpc<{ value: number }>('getBalance', [address])
   const lamports = balanceResult?.value ?? 0
   const sol = lamports / 1e9
 
-  // 2. SPL token accounts — parsed
+ // 2. SPL token accounts — parsed
   const splResult = await solanaRpc<{
     value: Array<{ account: { data: { parsed: { info: { mint: string; tokenAmount: { uiAmount: number; decimals: number } } } } } }>
   }>('getTokenAccountsByOwner', [
@@ -644,13 +644,13 @@ async function buildSolanaPortfolio(address: string): Promise<SolanaPortfolioRes
     }
   }).filter(t => t.mint && t.balance > 0)
 
-  // 3. Price lookup
+ // 3. Price lookup
   const [mintPrices, solPrice] = await Promise.all([
     fetchSolanaPrices(rawTokens.map(t => t.mint.toLowerCase())),
     fetchNativeSolPrice(),
   ])
 
-  // 4. Compose response with symbols (we only know well-known mints by heart)
+ // 4. Compose response with symbols (we only know well-known mints by heart)
   const KNOWN_MINTS: Record<string, string> = {
     'epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v': 'USDC',
     'es9vmfrzacermjfrf4h2fyd4kconky11mcce8benwnyb': 'USDT',
@@ -660,9 +660,9 @@ async function buildSolanaPortfolio(address: string): Promise<SolanaPortfolioRes
     'mspltokenmintuaseas5wucvdxymeyhomhaqgpcfrk': 'MSOL',
   }
 
-  // Stablecoins anchor to $1 regardless of CoinGecko hit — they occasionally
-  // 404 or return null for specific mints and we shouldn't zero out a user's
-  // real balance because of a feed glitch.
+ // Stablecoins anchor to $1 regardless of CoinGecko hit — they occasionally
+ // 404 or return null for specific mints and we shouldn't zero out a user's
+ // real balance because of a feed glitch.
   const STABLECOIN_MINTS: Record<string, number> = {
     'epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v': 1.0,  // USDC
     'es9vmfrzacermjfrf4h2fyd4kconky11mcce8benwnyb': 1.0,  // USDT
@@ -731,16 +731,16 @@ export function createWalletPortfolioRouter(): Router {
     }
   })
 
-  // Session 27 — Solana wallet portfolio. Standalone endpoint (not merged into
-  // /wallet-portfolio because Solana addresses are base58 not 0x + different
-  // RPC). Uses public Solana RPC or SOLANA_RPC_URL env. SPL token enumeration
-  // via getParsedTokenAccountsByOwner; prices via CoinGecko platform='solana'.
+ // Session 27 — Solana wallet portfolio. Standalone endpoint (not merged into
+ // /wallet-portfolio because Solana addresses are base58 not 0x + different
+ // RPC). Uses public Solana RPC or SOLANA_RPC_URL env. SPL token enumeration
+ // via getParsedTokenAccountsByOwner; prices via CoinGecko platform='solana'.
   router.get('/wallet-portfolio-solana', async (req: Request, res: Response) => {
     const ip = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() || req.ip || 'unknown'
     if (isRateLimited(ip)) return res.status(429).json({ error: 'rate limit — wait a few seconds' })
 
     const address = String(req.query.address || '').trim()
-    // Base58 validation — Solana addresses are 32-44 chars, no 0, O, I, l
+ // Base58 validation — Solana addresses are 32-44 chars, no 0, O, I, l
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
       return res.status(400).json({ error: 'address must be a base58 Solana public key (32-44 chars)' })
     }

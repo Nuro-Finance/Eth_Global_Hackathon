@@ -155,7 +155,7 @@ export default function MyCardFirstTimeUserPage() {
     };
   }, [isFrozen]);
 
-  // Persist freeze toggle to backend
+ // Persist freeze toggle to backend
   const handleToggleFreeze = React.useCallback(() => {
     const next = !isFrozen;
     setIsFrozen(next);

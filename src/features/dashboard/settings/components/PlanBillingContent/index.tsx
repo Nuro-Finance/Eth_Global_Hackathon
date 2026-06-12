@@ -38,18 +38,18 @@ export default function PlanBillingContent() {
   const [managingPortal, setManagingPortal] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Check URL params for Stripe redirect results
+ // Check URL params for Stripe redirect results
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("success") === "true") {
       setSuccessMsg("Plan upgraded successfully! It may take a moment to reflect.");
-      // Refresh subscription data
+ // Refresh subscription data
       if (token) {
         const h = { Authorization: `Bearer ${token}` };
         fetch("/api/subscriptions/me", { headers: h }).then(r => r.ok ? r.json() : null).then(d => d && setSub(d)).catch(() => {});
         fetch("/api/billing/history", { headers: h }).then(r => r.ok ? r.json() : []).then(setHistory).catch(() => {});
       }
-      // Clean URL
+ // Clean URL
       window.history.replaceState({}, "", window.location.pathname);
       setTimeout(() => setSuccessMsg(null), 5000);
     }

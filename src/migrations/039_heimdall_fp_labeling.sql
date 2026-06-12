@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- 039 — Heimdall events: per-rule false-positive labeling (S32)
+-- 039 — security events: per-rule false-positive labeling (S32)
 --
 -- Lets the operator mark a heimdall_events row as a false positive directly
 -- from the admin UI. This feeds rule-sensitivity tuning: per-rule FP rate
@@ -11,14 +11,14 @@
 -- + the surrounding context to propose rule-tuning patches.
 --
 -- Schema additions:
---   false_positive  — boolean. NULL = unlabeled (default), true = FP,
---                     false = confirmed real-positive. Three-state by
---                     intent: most events go unlabeled.
---   fp_marked_by    — operator id ('richard' / 'mythos' / etc.). Audit
---                     trail; not constrained to a FK because operators
---                     aren't a first-class table yet.
---   fp_marked_at    — when the label was applied. Lets us detect
---                     re-labels (toggle history would be a future table).
+-- false_positive — boolean. NULL = unlabeled (default), true = FP,
+-- false = confirmed real-positive. Three-state by
+-- intent: most events go unlabeled.
+-- fp_marked_by — operator id (' / 'Nuro / etc.). Audit
+-- trail; not constrained to a FK because operators
+-- aren't a first-class table yet.
+-- fp_marked_at — when the label was applied. Lets us detect
+-- re-labels (toggle history would be a future table).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 BEGIN;

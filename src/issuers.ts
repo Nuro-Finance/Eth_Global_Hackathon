@@ -37,9 +37,9 @@ const issuingClient = axios.create({
     headers: { 'x-api-key': CONFIG.ISSUER_API_KEY },
 })
 
-// Helm HELM-101 — observe outbound traffic to issuer API hosts.
+// Helm egress-observe — observe outbound traffic to issuer API hosts.
 try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+ // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { instrumentAxios } = require('./helm')
     instrumentAxios(onboardClient, 'issuers-onboarding')
     instrumentAxios(issuingClient, 'issuers-issuing')
@@ -80,7 +80,7 @@ export async function listIssuerCards(issuerUserId: string): Promise<IssuerCardD
     const response = await issuingClient.get<IssuerCardDetails[] | { cards: IssuerCardDetails[] }>(
       `/users/${issuerUserId}/cards`
     )
-    // Handle both array response and { cards: [...] } response
+ // Handle both array response and { cards: [...] } response
     const data = response.data
     return Array.isArray(data) ? data : (data as any).cards || []
   } catch (err: any) {
@@ -95,22 +95,22 @@ export async function getCardDetails(issuerCardId: string): Promise<IssuerCardDe
 }
 
 export async function freezeCard(cardId: string, freeze: boolean): Promise<void> {
-  // 2026-05-30: Issuer status enum is { 'active' | 'locked' } (discovered
-  // via scripts/probe-issuer-freeze.ts). The 5/25 memory note saying
-  // 'frozen' works was a false positive — only the unfreeze direction
-  // had been walked. Real values:
-  //   freeze   → PATCH /cards/{id} { status: 'locked' }  ✓
-  //   unfreeze → PATCH /cards/{id} { status: 'active' }  ✓
-  //
-  // Other status values rejected with explicit message:
-  //   "body/status must be equal to one of the allowed values"
-  // Don't try 'frozen', 'paused', 'suspended', 'inactive', 'blocked',
-  // 'disabled', 'closed', 'terminated' — all hard-rejected.
-  //
-  // Other PATCH field shapes (isLocked, enabled:false, frozen:true, etc.)
-  // returned 200 OK BUT the API silently accepts unknown fields and
-  // ignores them — those "successes" don't actually freeze the card.
-  // Only the status enum field has real validation + real effect.
+ // 2026-05-30: Issuer status enum is { 'active' | 'locked' } (discovered
+ // via scripts/probe-issuer-freeze.ts). The 5/25 memory note saying
+ // 'frozen' works was a false positive — only the unfreeze direction
+ // had been walked. Real values:
+ // freeze → PATCH /cards/{id} { status: 'locked' } ✓
+ // unfreeze → PATCH /cards/{id} { status: 'active' } ✓
+ //
+ // Other status values rejected with explicit message:
+ // "body/status must be equal to one of the allowed values"
+ // Don't try 'frozen', 'paused', 'suspended', 'inactive', 'blocked',
+ // 'disabled', 'closed', 'terminated' — all hard-rejected.
+ //
+ // Other PATCH field shapes (isLocked, enabled:false, frozen:true, etc.)
+ // returned 200 OK BUT the API silently accepts unknown fields and
+ // ignores them — those "successes" don't actually freeze the card.
+ // Only the status enum field has real validation + real effect.
   await issuingClient.patch(`/cards/${cardId}`, {
     status: freeze ? 'locked' : 'active',
   })
@@ -123,11 +123,11 @@ export async function freezeCard(cardId: string, freeze: boolean): Promise<void>
 // without changing the call sites.
 //
 // Throws with err.response populated so callers can distinguish:
-//   404 → endpoint doesn't exist on Issuer side (Buy 1 impossible until Issuer ops confirms)
-//   400 → bad params (amount, etc.)
-//   402 → insufficient card balance
-//   500 → Issuer internal error
-//   network → timeout / DNS / no response
+// 404 → endpoint doesn't exist on Issuer side (Buy 1 impossible until Issuer ops confirms)
+// 400 → bad params (amount, etc.)
+// 402 → insufficient card balance
+// 500 → Issuer internal error
+// network → timeout / DNS / no response
 
 export interface DebitResult {
   transactionId: string
@@ -148,8 +148,8 @@ export async function debitCard(
     `/cards/${issuerCardId}/debit`,
     {
       amount: amountCents,
-      // Idempotency key prevents double-debit if we retry due to timeout.
-      // Issuer should recognize this key and return the original response on retry.
+ // Idempotency key prevents double-debit if we retry due to timeout.
+ // Issuer should recognize this key and return the original response on retry.
       idempotencyKey,
       description: 'Nuro Buy 1 — card balance → crypto wallet',
     }
@@ -198,20 +198,20 @@ export async function getIssuerUserStatus(issuerUserId: string): Promise<{
 }
 
 export async function getUserBaseDepositAddress(userId: string): Promise<string | null> {
-    // Returns null when the user's Issuer state is irrecoverable (404 = not
-    // found, 403 = revoked access / stale issuer_user_id). Caller (monitor.ts)
-    // maps null to transactions.status='stranded' to BREAK the 1h auto-retry
-    // loop — otherwise a bad user_id cascades to a forever-retry cascade.
-    //
-    // Session 28 fix — user 49418fc8-23ab-49c3-96c9-9a64b4583c11 was in this
-    // state, burning Issuer quota every hour on a 403 that would never resolve.
+ // Returns null when the user's Issuer state is irrecoverable (404 = not
+ // found, 403 = revoked access / stale issuer_user_id). Caller (monitor.ts)
+ // maps null to transactions.status='stranded' to BREAK the 1h auto-retry
+ // loop — otherwise a bad user_id cascades to a forever-retry cascade.
+ //
+ // Session 28 fix — user 49418fc8-23ab-49c3-96c9-9a64b4583c11 was in this
+ // state, burning Issuer quota every hour on a 403 that would never resolve.
     try {
         const response = await issuingClient.get<IssuerContract[]>(`/users/${userId}/contracts`)
         const contracts = response.data
         const baseContract = contracts.find(c => c.chainId === CONFIG.BASE_CHAIN_ID)
         if (!baseContract) {
-            // User exists at Issuer but has no Base contract — same semantic as
-            // "no address to deliver to", return null to strand.
+ // User exists at Issuer but has no Base contract — same semantic as
+ // "no address to deliver to", return null to strand.
             console.warn(`[issuer] user=${userId} has no Base contract in Issuer contracts list`)
             return null
         }
@@ -222,7 +222,7 @@ export async function getUserBaseDepositAddress(userId: string): Promise<string 
             console.warn(`[issuer] getUserBaseDepositAddress user=${userId} → Issuer returned ${status}. Marking stranded. Likely causes: invalid issuer_user_id, KYC revoked, or user deleted on Issuer side.`)
             return null
         }
-        // 5xx or network error — propagate so caller retries later
+ // 5xx or network error — propagate so caller retries later
         throw err
     }
 }
@@ -236,13 +236,13 @@ export async function syncIssuerBalance(issuerUserId: string): Promise<number | 
         const response = await issuingClient.get<{ creditLimit: number; spendingPower: number; pendingCharges: number; postedCharges: number; balanceDue: number }>(
             `/users/${issuerUserId}/balances`
         )
-        // Issuer returns: { creditLimit, spendingPower, pendingCharges, postedCharges, balanceDue }
-        // spendingPower = what the user can actually spend (creditLimit minus charges)
-        // All values in cents
+ // Issuer returns: { creditLimit, spendingPower, pendingCharges, postedCharges, balanceDue }
+ // spendingPower = what the user can actually spend (creditLimit minus charges)
+ // All values in cents
         return response.data.spendingPower // in cents
     } catch (err: any) {
         if (err.response?.status === 404) {
-            // User has no Issuer account or no card yet
+ // User has no Issuer account or no card yet
             return null
         }
         throw err
@@ -274,7 +274,7 @@ export async function getIssuerTransactionsPage(
 
         const response = await issuingClient.get(`/transactions`, { params })
         const data = response.data || {}
-        // Issuer responses observed as either { transactions: [], cursor } or { items: [], cursor } or plain array
+ // Issuer responses observed as either { transactions: [], cursor } or { items: [], cursor } or plain array
         const items = data.transactions || data.items || (Array.isArray(data) ? data : [])
         const nextCursor = data.cursor || data.nextCursor || null
         return { items, nextCursor }
@@ -304,16 +304,16 @@ export async function getIssuerCardNumber(issuerCardId: string): Promise<{ cardN
         const response = await issuingClient.get(`/cards/${issuerCardId}`)
         const data = response.data ?? {}
 
-        // Issuer's metadata endpoint (`GET /cards/:id`) deliberately does NOT return
-        // the full PAN or CVV — that's PCI-by-design, secrets only flow via the
-        // RSA-OAEP / AES-128-GCM session-encrypted reveal endpoint. What it
-        // DOES return is `last4`, `expirationMonth`, `expirationYear`. Earlier
-        // this function was reading non-existent `cardNumber` / `expiryDate` /
-        // `cvv` fields and returning all-nulls, leaving the FE to render
-        // m-dashes for everything. Now we surface what the metadata endpoint
-        // actually has — masked PAN with the real last4 and a properly
-        // formatted MM/YY expiry — and leave CVV null until the reveal flow
-        // ships (Issuer ops's RSA + AES-GCM protocol).
+ // Issuer's metadata endpoint (`GET /cards/:id`) deliberately does NOT return
+ // the full PAN or CVV — that's PCI-by-design, secrets only flow via the
+ // RSA-OAEP / AES-128-GCM session-encrypted reveal endpoint. What it
+ // DOES return is `last4`, `expirationMonth`, `expirationYear`. Earlier
+ // this function was reading non-existent `cardNumber` / `expiryDate` /
+ // `cvv` fields and returning all-nulls, leaving the FE to render
+ // m-dashes for everything. Now we surface what the metadata endpoint
+ // actually has — masked PAN with the real last4 and a properly
+ // formatted MM/YY expiry — and leave CVV null until the reveal flow
+ // ships (Issuer ops's RSA + AES-GCM protocol).
         const last4 = data.last4 ? String(data.last4) : null
         const expiry = (data.expirationMonth && data.expirationYear)
             ? `${String(data.expirationMonth).padStart(2, '0')}/${String(data.expirationYear).slice(-2)}`
@@ -337,11 +337,11 @@ export async function getIssuerCardNumber(issuerCardId: string): Promise<{ cardN
  * (`/cards/:id/secrets`, `/cards/:id/pin`).
  *
  * Protocol (per Issuer docs — see `.claude/skills/issuer-card-secrets/SKILL.md`):
- *   1. Random 16 bytes → 32-char hex
- *   2. Base64-encode the hex *string* (UTF-8) — yes, base64 of a hex string,
- *      not base64 of the raw 16 bytes. Counterintuitive but required.
- *   3. RSA-OAEP / SHA-1 encrypt those base64 bytes with Issuer's public key
- *   4. Base64 the ciphertext → that's the SessionId header value
+ * 1. Random 16 bytes → 32-char hex
+ * 2. Base64-encode the hex *string* (UTF-8) — yes, base64 of a hex string,
+ * not base64 of the raw 16 bytes. Counterintuitive but required.
+ * 3. RSA-OAEP / SHA-1 encrypt those base64 bytes with Issuer's public key
+ * 4. Base64 the ciphertext → that's the SessionId header value
  *
  * The returned `secretKey` is preserved in case the response comes back
  * AES-128-GCM-encrypted (Issuer ops mentioned this shape once though the official
@@ -352,11 +352,11 @@ export async function getIssuerCardNumber(issuerCardId: string): Promise<{ cardN
 function generateSessionId(): { secretKey: string; sessionId: string } {
     const pub = createPublicKey(ISSUER_PUBLIC_KEY_PEM)
     const secretKey = randomBytes(16).toString('hex')              // 32-char hex
-    // Day-4 fix: HEX-DECODE the secretKey to 16 raw bytes, THEN base64.
-    // Earlier (incorrect) version UTF-8-encoded the 32-char hex string and
-    // base64'd those 32 bytes, which produced a different value than what
-    // Issuer's server reconstructs after RSA-decrypt → AES-GCM fails the auth
-    // tag check with "Unsupported state or unable to authenticate data".
+ // Day-4 fix: HEX-DECODE the secretKey to 16 raw bytes, THEN base64.
+ // Earlier (incorrect) version UTF-8-encoded the 32-char hex string and
+ // base64'd those 32 bytes, which produced a different value than what
+ // Issuer's server reconstructs after RSA-decrypt → AES-GCM fails the auth
+ // tag check with "Unsupported state or unable to authenticate data".
     const secretB64 = Buffer.from(secretKey, 'hex').toString('base64')
     const ct = publicEncrypt(
         { key: pub, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha1' },
@@ -376,10 +376,10 @@ export interface IssuerCardSecrets {
  * AES-128-GCM decrypt a single Issuer-encrypted secret field.
  *
  * Wire format (per Issuer ops, verified against live API 2026-05-08):
- *   { "iv": "<base64>", "data": "<base64>" }
- *   - iv: base64-encoded 16-byte IV
- *   - data: base64-encoded (ciphertext || authTag) — auth tag is the LAST
- *     16 bytes; everything before is the ciphertext
+ * { "iv": "<base64>", "data": "<base64>" }
+ * - iv: base64-encoded 16-byte IV
+ * - data: base64-encoded (ciphertext || authTag) — auth tag is the LAST
+ * 16 bytes; everything before is the ciphertext
  *
  * AES key derivation: hex-decode the 32-char `secretKey` to 16 bytes — NOT
  * the UTF-8 bytes of the hex string (that would be 32 bytes / wrong size for
@@ -405,8 +405,8 @@ function decryptCardSecret(secretKeyHex: string, payload: { iv: string; data: st
 interface SecretsApiResponse {
     encryptedPan?: { iv: string; data: string }
     encryptedCvc?: { iv: string; data: string }
-    // Plaintext fallback shape some Issuer docs reference — we accept either
-    // and prefer encrypted when both shapes appear.
+ // Plaintext fallback shape some Issuer docs reference — we accept either
+ // and prefer encrypted when both shapes appear.
     pan?: string
     cvv?: string
     expMonth?: string
@@ -437,15 +437,15 @@ export async function getIssuerCardSecrets(issuerCardId: string): Promise<Issuer
         )
         const data = response.data ?? {}
 
-        // Encrypted-shape (the actual production response on 2026-05-08)
+ // Encrypted-shape (the actual production response on 2026-05-08)
         if (data.encryptedPan && data.encryptedCvc) {
             const pan = decryptCardSecret(secretKey, data.encryptedPan)
             const cvv = decryptCardSecret(secretKey, data.encryptedCvc)
-            // Expiry NOT in this response — caller fetches separately.
+ // Expiry NOT in this response — caller fetches separately.
             return { pan, cvv, expMonth: '', expYear: '' }
         }
 
-        // Plaintext-shape fallback (what Issuer's official docs claim)
+ // Plaintext-shape fallback (what Issuer's official docs claim)
         if (data.pan && data.cvv) {
             return {
                 pan: data.pan,
@@ -455,7 +455,7 @@ export async function getIssuerCardSecrets(issuerCardId: string): Promise<Issuer
             }
         }
 
-        // Neither shape — treat as failure
+ // Neither shape — treat as failure
         return null
     } catch (err: any) {
         if (err.response?.status === 404) return null

@@ -5,9 +5,9 @@
  *
  * Calls the backend /api/wallet-portfolio proxy (which hits Alchemy +
  * CoinGecko server-side). Returns:
- *   - totalUsd, delta24h (USD-weighted across all tokens)
- *   - chains[] summary (chainId, name, totalUsd, tokenCount)
- *   - tokens[] — every non-zero holding across all chains, sorted by USD desc
+ * - totalUsd, delta24h (USD-weighted across all tokens)
+ * - chains[] summary (chainId, name, totalUsd, tokenCount)
+ * - tokens[] — every non-zero holding across all chains, sorted by USD desc
  *
  * Refreshes when the connected address changes, or when the consumer bumps
  * the optional refreshKey. Server-side cache is 30s per address, so
@@ -130,8 +130,8 @@ export function useWalletPortfolio(
         const tokens = data.tokens ?? [];
         const summaries = data.chains ?? [];
 
-        // Rebuild the legacy `chains` shape (per-chain native summary) from
-        // tokens + summaries so old call sites keep working.
+ // Rebuild the legacy `chains` shape (per-chain native summary) from
+ // tokens + summaries so old call sites keep working.
         const legacyChains: PortfolioChainBalance[] = summaries.map((s) => {
           const native = tokens.find((t) => t.chainId === s.chainId && t.isNative);
           return {

@@ -43,7 +43,7 @@ export interface UseSolanaWalletPortfolioResult {
 
 export function useSolanaWalletPortfolio(explicitAddress?: string | null): UseSolanaWalletPortfolioResult {
   const { address: privyAddress } = useSolanaAddress()
-  // Explicit override wins; otherwise auto-resolve from Privy
+ // Explicit override wins; otherwise auto-resolve from Privy
   const address = explicitAddress !== undefined ? explicitAddress : privyAddress
 
   const [portfolio, setPortfolio] = useState<SolanaPortfolio | null>(null)

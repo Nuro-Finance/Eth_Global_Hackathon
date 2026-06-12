@@ -45,9 +45,9 @@ export function Providers({
 }: {
   children: React.ReactNode;
 }) {
-  // Session 23 Marathon 7 — wagmi + react-query wired for wallet-prompt UX.
-  // Lazy-init QueryClient so it's a stable singleton per mount (Next.js SSR
-  // pattern). wagmiConfig imported from @/lib/wagmi.config.
+ // Session 23 Marathon 7 — wagmi + react-query wired for wallet-prompt UX.
+ // Lazy-init QueryClient so it's a stable singleton per mount (Next.js SSR
+ // pattern). wagmiConfig imported from @/lib/wagmi.config.
   const [queryClient] = useState(() => new QueryClient());
   return (
     <ThemeProvider>
@@ -68,15 +68,15 @@ export function Providers({
                     accentColor: "#05fb81", // Nuro Primary Green
                     logo: "/Nuro Horizontal Logo.svg",
                     showWalletLoginFirst: true,
-                    // 2026-05-25 Connect Wallet — final fix.
-                    // Per Privy v3.22 types (verified against installed
-                    // node_modules), `walletList` lives at appearance, not
-                    // at top-level externalWallets. The earlier `externalWallets`
-                    // block was wrong shape and `as any` masked the bug.
-                    // Without a walletList anywhere, useConnectWallet() opens
-                    // an EMPTY modal and silently closes — that was the 2-day
-                    // dead-click. detected_ethereum_wallets auto-detects
-                    // MetaMask / Brave / Rabby / any injected EVM wallet.
+ // 2026-05-25 Connect Wallet — final fix.
+ // Per Privy v3.22 types (verified against installed
+ // node_modules), `walletList` lives at appearance, not
+ // at top-level externalWallets. The earlier `externalWallets`
+ // block was wrong shape and `as any` masked the bug.
+ // Without a walletList anywhere, useConnectWallet() opens
+ // an EMPTY modal and silently closes — that was the 2-day
+ // dead-click. detected_ethereum_wallets auto-detects
+ // MetaMask / Brave / Rabby / any injected EVM wallet.
                     walletList: [
                       "detected_ethereum_wallets",
                       "metamask",
@@ -87,9 +87,9 @@ export function Providers({
                     ],
                   },
                   loginMethods: ["wallet", "email", "google"],
-                  // No embedded wallets on login — shells sign up with email/Google only.
-                  // External connect (walletList + useConnectWallet) unchanged.
-                  // Embedded create only via explicit flows (e.g. Create Nuro Wallet modal).
+ // No embedded wallets on login — shells sign up with email/Google only.
+ // External connect (walletList + useConnectWallet) unchanged.
+ // Embedded create only via explicit flows (e.g. Create Nuro Wallet modal).
                   embeddedWallets: {
                     ethereum: {
                       createOnLogin: "off",

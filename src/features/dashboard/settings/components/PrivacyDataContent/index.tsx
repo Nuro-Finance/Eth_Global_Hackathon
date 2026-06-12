@@ -74,7 +74,7 @@ const ConfirmDeleteModal = ({
     currency: "USD",
   }).format(balance);
 
-  // Countdown logic for the final completion state
+ // Countdown logic for the final completion state
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (open && step === 2 && !isProcessing && countdown > 0) {
@@ -116,7 +116,7 @@ const ConfirmDeleteModal = ({
     setError("");
     setStep(2);
     setIsProcessing(true);
-    // Simulate blockchain confirmation delay
+ // Simulate blockchain confirmation delay
     setTimeout(() => setIsProcessing(false), 15000);
   };
 

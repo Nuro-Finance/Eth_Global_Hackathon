@@ -22,8 +22,8 @@ export default function AuthLoginRedirectShim({
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  // Next 15+: params is a Promise; we only need it to unblock the render.
-  // The redirect is synchronous below based on a static pattern.
+ // Next 15+: params is a Promise; we only need it to unblock the render.
+ // The redirect is synchronous below based on a static pattern.
   void params;
   redirect("/en/login");
 }

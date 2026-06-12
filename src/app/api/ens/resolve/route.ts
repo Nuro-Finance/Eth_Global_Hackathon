@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
       headers: { Authorization: auth },
     });
     const data = await res.json().catch(() => ({}));
-    // Forward the 5-min browser cache hint from backend if present.
+ // Forward the 5-min browser cache hint from backend if present.
     const cc = res.headers.get("cache-control");
     const nextRes = NextResponse.json(data, { status: res.status });
     if (cc) nextRes.headers.set("cache-control", cc);

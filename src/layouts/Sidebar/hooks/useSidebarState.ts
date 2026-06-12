@@ -24,14 +24,14 @@ export function useSidebarState({
     const locale = pathname.split("/")[1] || "en";
     const isRTL = locale === "ar";
 
-    // Track previous pathname to detect actual navigation
+ // Track previous pathname to detect actual navigation
     const prevPathnameRef = useRef(pathname);
 
     const toggleCollapsed = useCallback(() => {
         setCollapsed((prev) => !prev);
     }, []);
 
-    // Listen for global toggle events from header hamburger
+ // Listen for global toggle events from header hamburger
     useEffect(() => {
         const handleToggle = () => {
             setCollapsed((prev) => !prev);
@@ -43,7 +43,7 @@ export function useSidebarState({
         };
     }, []);
 
-    // Close mobile menu only when pathname actually changes (not on initial mount)
+ // Close mobile menu only when pathname actually changes (not on initial mount)
     useEffect(() => {
         if (prevPathnameRef.current !== pathname) {
             prevPathnameRef.current = pathname;
@@ -51,7 +51,7 @@ export function useSidebarState({
         }
     }, [pathname, onMobileMenuClose]);
 
-    // Update CSS custom property when collapsed state changes
+ // Update CSS custom property when collapsed state changes
     useEffect(() => {
         const sidebarWidth = collapsed
             ? SIDEBAR_WIDTH.COLLAPSED

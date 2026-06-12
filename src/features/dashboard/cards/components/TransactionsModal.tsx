@@ -69,12 +69,12 @@ const SCROLL_BOTTOM_MASK_STYLE = {
  *
  * **Contract for parity elsewhere**
  * - Same glass shell, overlay preset, title row, and inner scroll region behavior
- *   (including per-open shell height lock so the frame does not resize when
- *   filters or search change).
+ * (including per-open shell height lock so the frame does not resize when
+ * filters or search change).
  * - Render transactions via `TransactionsTable` with `variant="modal"` only, so
- *   filters, search, pagination, and `DesktopTable` layout stay consistent.
+ * filters, search, pagination, and `DesktopTable` layout stay consistent.
  * - Follow the same design tokens and motion as implemented here; do not
- *   one-off duplicate styling in alternate entry points.
+ * one-off duplicate styling in alternate entry points.
  *
  * Current call sites import this module directly; new surfaces should do the same.
  */
@@ -90,7 +90,7 @@ export function TransactionsModal({
   const scrollRegionRef = useRef<HTMLDivElement>(null);
   const scrollInnerMeasureRef = useRef<HTMLDivElement>(null);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
-  /** Once per open: freeze outer shell height so filters/search cannot shrink or grow the frame. */
+ /** Once per open: freeze outer shell height so filters/search cannot shrink or grow the frame. */
   const [lockedShellHeightPx, setLockedShellHeightPx] = useState<number | null>(null);
 
   const syncScrollFade = useCallback(() => {

@@ -11,7 +11,7 @@ export interface ProfileField {
 }
 
 export const PROFILE_FIELDS: ProfileField[][] = [
-    // Row 1 - Name fields
+ // Row 1 - Name fields
     [
         {
             id: "firstName",
@@ -28,7 +28,7 @@ export const PROFILE_FIELDS: ProfileField[][] = [
             colSpan: 1,
         },
     ],
-    // Row 2 - Email + Phone
+ // Row 2 - Email + Phone
     [
         {
             id: "email",
@@ -45,7 +45,7 @@ export const PROFILE_FIELDS: ProfileField[][] = [
             colSpan: 1,
         },
     ],
-    // Row 3 - Country and Birthday
+ // Row 3 - Country and Birthday
     [
         {
             id: "country",

@@ -36,7 +36,7 @@ export function writeDevPopulatedPreview(populated: boolean): void {
     window.localStorage.removeItem(LEGACY_NEW_USER_KEY);
     window.localStorage.removeItem("dev_preview_my_wallet_connected");
   } catch {
-    /* ignore */
+ /* ignore */
   }
   window.dispatchEvent(new Event(NURO_DEV_PREVIEW_CHANGED_EVENT));
 }

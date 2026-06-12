@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 
 interface HeaderActionsProps {
   className?: string;
-  /** Dev only: ON = populated demo data app-wide */
+ /** Dev only: ON = populated demo data app-wide */
   devPopulatedPreview?: boolean;
   onToggleDevPopulatedPreview?: () => void;
 }
@@ -23,7 +23,7 @@ export function HeaderActions({
   const t = useTranslations("Header");
 
   const handleSearch = () => {
-    // TODO: Implement search functionality
+ // TODO: Implement search functionality
     console.log("Search clicked");
   };
 

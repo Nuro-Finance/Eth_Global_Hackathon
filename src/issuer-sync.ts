@@ -26,9 +26,9 @@ export interface SyncSkipDiagnostic {
     | 'no_issuer_card_id'
     | 'card_not_linked'
     | 'no_issuer_transaction_id'
-  /** Truncated raw Issuer item (first 1KB JSON) — enough to diagnose, not enough to bloat. */
+ /** Truncated raw Issuer item (first 1KB JSON) — enough to diagnose, not enough to bloat. */
   raw?: any
-  /** Extra context, e.g. the cardId that wasn't found. */
+ /** Extra context, e.g. the cardId that wasn't found. */
   detail?: string
 }
 
@@ -39,12 +39,12 @@ export interface SyncResult {
   skipped: number
   pages: number
   error?: string
-  /**
-   * Per-item skip diagnostics. Populated only when `withDiagnostics: true` is
-   * passed to syncIssuerTransactions — the cron path leaves it undefined to
-   * keep memory bounded under load. Admin/debug endpoints opt in to surface
-   * which Issuer items were rejected and why.
-   */
+ /**
+ * Per-item skip diagnostics. Populated only when `withDiagnostics: true` is
+ * passed to syncIssuerTransactions — the cron path leaves it undefined to
+ * keep memory bounded under load. Admin/debug endpoints opt in to surface
+ * which Issuer items were rejected and why.
+ */
   diagnostics?: SyncSkipDiagnostic[]
 }
 
@@ -54,10 +54,10 @@ const MAX_PAGES = 20  // safety cap — 2000 events per sync run is plenty
 /**
  * Pull new Visa transactions for a user from Issuer and upsert into card_transactions.
  *
- * @param userId  Our internal user id (users.id)
- * @param opts.withDiagnostics  If true, populate result.diagnostics with one entry
- *                              per skipped Issuer item explaining why. Used by the admin
- *                              debug endpoint; cron-path leaves it off.
+ * @param userId Our internal user id (users.id)
+ * @param opts.withDiagnostics If true, populate result.diagnostics with one entry
+ * per skipped Issuer item explaining why. Used by the admin
+ * debug endpoint; cron-path leaves it off.
  */
 export async function syncIssuerTransactions(
   db: Pool,
@@ -68,7 +68,7 @@ export async function syncIssuerTransactions(
   const diagnostics: SyncSkipDiagnostic[] = []
   const recordSkip = (d: SyncSkipDiagnostic) => {
     if (opts.withDiagnostics) {
-      // Cap the diagnostics list so a noisy Issuer response can't blow up memory.
+ // Cap the diagnostics list so a noisy Issuer response can't blow up memory.
       if (diagnostics.length < 100) diagnostics.push(d)
     }
   }
@@ -82,7 +82,7 @@ export async function syncIssuerTransactions(
     }
   }
 
-  // Look up Issuer user id + since-cursor
+ // Look up Issuer user id + since-cursor
   const userRes = await db.query(
     `SELECT id, issuer_user_id, last_tx_synced_at
      FROM users WHERE id = $1`,
@@ -99,21 +99,21 @@ export async function syncIssuerTransactions(
     return result
   }
 
-  // S35 M11 Day-3 evening: 24h lookback buffer. Earlier today (post-incident
-  // fix) Richard noticed several Visa spends synced but Krispy Kreme didn't.
-  // Symptom matches the watermark-too-tight failure mode: Issuer posts the
-  // transaction with a `postedAt` that pre-dates when it actually appeared
-  // in their /transactions feed (delayed posting, pending→posted transitions,
-  // or clock skew between issuer/processor). When `postedAfter` is set to
-  // exactly `last_tx_synced_at`, any tx posted-dated to before that point
-  // gets filtered out forever.
-  //
-  // The fix: re-fetch the last 24h on every sync. Existing transactions are
-  // upserted into card_transactions via the unique index on
-  // issuer_transaction_id (migration 046 v2) — duplicates are no-ops.
-  // Cost: ~100 extra Issuer API calls per active user per day. Accuracy:
-  // catches any transaction that retroactively appears within 24h of its
-  // Issuer-claimed postedAt timestamp.
+ // S35 M11 Day-3 evening: 24h lookback buffer. Earlier today (post-incident
+ // fix) noticed several Visa spends synced but Krispy Kreme didn't.
+ // Symptom matches the watermark-too-tight failure mode: Issuer posts the
+ // transaction with a `postedAt` that pre-dates when it actually appeared
+ // in their /transactions feed (delayed posting, pending→posted transitions,
+ // or clock skew between issuer/processor). When `postedAfter` is set to
+ // exactly `last_tx_synced_at`, any tx posted-dated to before that point
+ // gets filtered out forever.
+ //
+ // The fix: re-fetch the last 24h on every sync. Existing transactions are
+ // upserted into card_transactions via the unique index on
+ // issuer_transaction_id (migration 046 v2) — duplicates are no-ops.
+ // Cost: ~100 extra Issuer API calls per active user per day. Accuracy:
+ // catches any transaction that retroactively appears within 24h of its
+ // Issuer-claimed postedAt timestamp.
   const LOOKBACK_MS = 24 * 60 * 60 * 1000  // 24h
   const postedAfter: string | undefined = opts.forceFullPull
     ? undefined
@@ -147,7 +147,7 @@ export async function syncIssuerTransactions(
           continue
         }
         const issuerTxType = (extracted.data?.type || '').toLowerCase()
-        // Skip collateral (monitor owns the deposit path)
+ // Skip collateral (monitor owns the deposit path)
         if (issuerTxType === 'collateral') {
           result.skipped++
           recordSkip({ reason: 'collateral_skipped', raw: truncate(evt) })
@@ -159,14 +159,14 @@ export async function syncIssuerTransactions(
           || extracted.data?.payment?.cardId
           || extracted.data?.cardId
 
-        // Day-4 fix: Issuer `payment`-type events (USDC-bridge top-ups credited
-        // to the user's card) are user-scoped, not card-scoped — their
-        // payload has `payment.userId` but no `payment.cardId`. Skipping
-        // them stranded all card-funding income forever (Richard's overview
-        // chart read $0 income because every top-up was being silently
-        // dropped). For these we fall back to the user's primary
-        // issuer-linked card. Spend / fee / cardId-bearing events keep the
-        // strict cardId match — only the no-cardId-payment case relaxes.
+ // Day-4 fix: Issuer `payment`-type events (USDC-bridge top-ups credited
+ // to the user's card) are user-scoped, not card-scoped — their
+ // payload has `payment.userId` but no `payment.cardId`. Skipping
+ // them stranded all card-funding income forever ( overview
+ // chart read $0 income because every top-up was being silently
+ // dropped). For these we fall back to the user's primary
+ // issuer-linked card. Spend / fee / cardId-bearing events keep the
+ // strict cardId match — only the no-cardId-payment case relaxes.
         let dbCardId: string | undefined
         if (issuerCardId) {
           const cardRes = await db.query(
@@ -186,11 +186,11 @@ export async function syncIssuerTransactions(
           }
           dbCardId = cardRes.rows[0].id
         } else if (issuerTxType === 'payment') {
-          // No cardId in payload — fall back to the user's primary
-          // issuer-linked card. ORDER BY created_at picks the first one if
-          // the user has multiple (rare). Phantom rows excluded by the
-          // issuer_card_id filter so credits don't accidentally land on
-          // demo-stack cards.
+ // No cardId in payload — fall back to the user's primary
+ // issuer-linked card. ORDER BY created_at picks the first one if
+ // the user has multiple (rare). Phantom rows excluded by the
+ // issuer_card_id filter so credits don't accidentally land on
+ // demo-stack cards.
           const cardRes = await db.query(
             `SELECT id FROM cards WHERE user_id = $1 AND issuer_card_id IS NOT NULL ORDER BY created_at LIMIT 1`,
             [userId]
@@ -207,8 +207,8 @@ export async function syncIssuerTransactions(
           continue
         }
 
-        // TS narrowing: every reachable path above either assigned dbCardId
-        // or `continue`'d.
+ // TS narrowing: every reachable path above either assigned dbCardId
+ // or `continue`'d.
         const row = mapIssuerSpendToCardTx(extracted.data, dbCardId as string, userId)
         if (!row.issuerTransactionId) {
           result.skipped++
@@ -225,7 +225,7 @@ export async function syncIssuerTransactions(
       cursor = page.nextCursor
     } while (cursor && pages < MAX_PAGES)
 
-    // Only advance the watermark once the full pagination succeeded.
+ // Only advance the watermark once the full pagination succeeded.
     await db.query(
       `UPDATE users SET last_tx_synced_at = now() WHERE id = $1`,
       [userId]
@@ -245,7 +245,7 @@ export async function syncIssuerTransactions(
  */
 function extractEventDataFromBareSpend(tx: any): { resource: string; action: string; data: any; eventId: string | null } | null {
   if (!tx || typeof tx !== 'object') return null
-  // Heuristic — a bare transaction has a type field matching our known set
+ // Heuristic — a bare transaction has a type field matching our known set
   const type = (tx.type || '').toLowerCase()
   if (!['spend', 'fee', 'payment', 'collateral'].includes(type)) return null
   return {
@@ -270,7 +270,7 @@ export async function upsertCardTransaction(
   row: CardTxInsert,
   viaSync: boolean
 ): Promise<UpsertOutcome> {
-  // Look up existing row for conflict-diff logging
+ // Look up existing row for conflict-diff logging
   const existingRes = await db.query(
     `SELECT id, status, amount, merchant_name, source_verified
      FROM card_transactions WHERE issuer_transaction_id = $1 LIMIT 1`,
@@ -287,7 +287,7 @@ export async function upsertCardTransaction(
       return 'skipped'
     }
 
-    // Detailed conflict logging — captures the delta
+ // Detailed conflict logging — captures the delta
     if (statusChanged || amountChanged) {
       try {
         await db.query(
@@ -303,7 +303,7 @@ export async function upsertCardTransaction(
           ]
         )
       } catch {
-        // Logging must not block the upsert
+ // Logging must not block the upsert
       }
     }
 
@@ -330,21 +330,21 @@ export async function upsertCardTransaction(
     return 'updated'
   }
 
-  // S35 M11 incident hardening: explicit `WHERE issuer_transaction_id IS NOT NULL`
-  // on the ON CONFLICT predicate. This makes the upsert work against EITHER a
-  // partial unique index (migration 016 shape: `... WHERE issuer_transaction_id
-  // IS NOT NULL`) OR a non-partial one (migration 046 shape) — Postgres arbiter
-  // inference accepts a non-partial index as a superset of any predicate.
-  // Without this, a fresh DB that ran only migration 016 fails every upsert
-  // with "no unique or exclusion constraint matching the ON CONFLICT
-  // specification" — the exact incident that bit us on Day-2.
-  //
-  // We deliberately do NOT coerce empty-string issuer_transaction_id to NULL
-  // here: that would create an asymmetry with the existing-row SELECT above
-  // (which still does `WHERE issuer_transaction_id = $1`), breaking dedup for
-  // any caller that somehow passed empty string. Both the sync path and the
-  // webhook path filter empty strings upstream, so this defensive note is the
-  // safety check.
+ // S35 M11 incident hardening: explicit `WHERE issuer_transaction_id IS NOT NULL`
+ // on the ON CONFLICT predicate. This makes the upsert work against EITHER a
+ // partial unique index (migration 016 shape: `... WHERE issuer_transaction_id
+ // IS NOT NULL`) OR a non-partial one (migration 046 shape) — Postgres arbiter
+ // inference accepts a non-partial index as a superset of any predicate.
+ // Without this, a fresh DB that ran only migration 016 fails every upsert
+ // with "no unique or exclusion constraint matching the ON CONFLICT
+ // specification" — the exact incident that bit us on Day-2.
+ //
+ // We deliberately do NOT coerce empty-string issuer_transaction_id to NULL
+ // here: that would create an asymmetry with the existing-row SELECT above
+ // (which still does `WHERE issuer_transaction_id = $1`), breaking dedup for
+ // any caller that somehow passed empty string. Both the sync path and the
+ // webhook path filter empty strings upstream, so this defensive note is the
+ // safety check.
   await db.query(
     `INSERT INTO card_transactions (
         id, card_id, user_id, name, type, amount, is_incoming, category, status,
@@ -367,21 +367,21 @@ export async function upsertCardTransaction(
     ]
   )
 
-  // Day-5 fix: spend-threshold alert on the production sync path. The direct
-  // POST /card-transactions handler in nuro-routes.ts:1540 already fires this
-  // alert, but real transactions arrive via Issuer webhook + sync, both of which
-  // route through THIS function — and previously skipped the check entirely.
-  // So the user's "Spend Threshold Alert" setting persisted but never
-  // produced an alert on a real charge. Best-effort; never blocks the upsert.
-  //
-  // Debits only — incoming top-ups (USDC bridge, payment events) shouldn't
-  // trigger spend alerts. row.amount is signed (negative for purchase/fee),
-  // so we compare against the absolute value.
+ // Day-5 fix: spend-threshold alert on the production sync path. The direct
+ // POST /card-transactions handler in nuro-routes.ts:1540 already fires this
+ // alert, but real transactions arrive via Issuer webhook + sync, both of which
+ // route through THIS function — and previously skipped the check entirely.
+ // So the user's "Spend Threshold Alert" setting persisted but never
+ // produced an alert on a real charge. Best-effort; never blocks the upsert.
+ //
+ // Debits only — incoming top-ups (USDC bridge, payment events) shouldn't
+ // trigger spend alerts. row.amount is signed (negative for purchase/fee),
+ // so we compare against the absolute value.
   if (!row.isIncoming) {
     try {
-      // Auto-upsert card_controls so the threshold check has a row to read.
-      // Mirrors the auto-upsert in POST /card-transactions; kept here for
-      // when the controls row hasn't been created yet (first transaction).
+ // Auto-upsert card_controls so the threshold check has a row to read.
+ // Mirrors the auto-upsert in POST /card-transactions; kept here for
+ // when the controls row hasn't been created yet (first transaction).
       await db.query(
         `INSERT INTO card_controls (card_id, user_id) VALUES ($1, $2) ON CONFLICT (card_id) DO NOTHING`,
         [row.cardId, row.userId]
@@ -403,10 +403,10 @@ export async function upsertCardTransaction(
           ]
         )
 
-        // Day-5: also email the registered account so the alert reaches the
-        // user even when they're not in the dashboard. Pulls email + last4
-        // in one query. sendThresholdAlertEmail no-ops when RESEND_API_KEY
-        // isn't set (dev / pre-config); audit row records both outcomes.
+ // Day-5: also email the registered account so the alert reaches the
+ // user even when they're not in the dashboard. Pulls email + last4
+ // in one query. sendThresholdAlertEmail no-ops when RESEND_API_KEY
+ // isn't set (dev / pre-config); audit row records both outcomes.
         try {
           const userInfo = await db.query(
             `SELECT u.email, c.card_last_4

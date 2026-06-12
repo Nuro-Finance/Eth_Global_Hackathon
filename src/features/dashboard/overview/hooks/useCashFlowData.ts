@@ -7,11 +7,11 @@
  * useTransactionsState hook (which fetches /api/transactions with auth).
  *
  * Output shape matches what HeroCashFlowPanel expects:
- *   {
- *     income:  { Daily: number[11], Weekly: number[11], Monthly: number[11] },
- *     expense: { Daily: number[11], Weekly: number[11], Monthly: number[11] },
- *     isLoading: boolean,
- *   }
+ * {
+ * income: { Daily: number[11], Weekly: number[11], Monthly: number[11] },
+ * expense: { Daily: number[11], Weekly: number[11], Monthly: number[11] },
+ * isLoading: boolean,
+ * }
  *
  * Buckets are anchored at "now" -- index 10 = current period, index 0 = 10
  * periods ago. Empty / missing periods => 0. Status filter: only "completed"
@@ -81,8 +81,8 @@ function bucketTransactions(
 
   for (const tx of transactions) {
     if (!matches(tx)) continue;
-    // Status filter: only "completed" counts. Pending / failed shouldn't move
-    // the chart (matches admin-console funnel logic).
+ // Status filter: only "completed" counts. Pending / failed shouldn't move
+ // the chart (matches ops tools funnel logic).
     if (tx.status && tx.status !== "completed") continue;
 
     const txDate = new Date(tx.date);
@@ -99,9 +99,9 @@ function bucketTransactions(
 }
 
 interface UseCashFlowDataOptions {
-  /** Optional translation function (passed through to useTransactionsState). */
+ /** Optional translation function (passed through to useTransactionsState). */
   t?: (key: string) => string;
-  /** Optional external date range passed to useTransactionsState. */
+ /** Optional external date range passed to useTransactionsState. */
   externalDateRange?: DateRange;
 }
 

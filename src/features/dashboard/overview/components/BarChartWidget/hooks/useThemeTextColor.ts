@@ -19,7 +19,7 @@ export function useThemeTextColor() {
 
         updateTextColor();
 
-        // Listen for theme changes
+ // Listen for theme changes
         const observer = new MutationObserver(updateTextColor);
         observer.observe(document.documentElement, {
             attributes: true,

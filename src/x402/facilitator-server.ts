@@ -4,30 +4,30 @@
 // Stands up `/facilitator/verify`, `/facilitator/settle`, `/facilitator/supported`
 // at api.nuro.finance, conformant to the x402 facilitator spec.
 //
-//   - Internal payers (HD-derived agent vaults — Mythos, Huginn, system,
-//     nuro-revenue): both verify AND settle are handled IN-HOUSE.
+// - Internal payers (HD-derived agent vaults — Nuro, Huginn, system,
+// nuro-revenue): both verify AND settle are handled IN-HOUSE.
 //
-//       /verify  → validates EIP-3009 authorization shape, expiry, recipient,
-//                  amount, nonce-dedup, EIP-712 signature recovery, AND that
-//                  the agent has enough budget remaining for the spend
-//                  (off-chain settle debits `agent_budgets`).
-//       /settle  → off-chain ledger move (recordSpend on sender, recordRefill
-//                  on recipient). Synthetic txHash `offchain:<ledger_id>` so
-//                  x402-fetch on the caller side accepts it transparently.
+// /verify → validates EIP-3009 authorization shape, expiry, recipient,
+// amount, nonce-dedup, EIP-712 signature recovery, AND that
+// the agent has enough budget remaining for the spend
+// (off-chain settle debits `agent_budgets`).
+// /settle → off-chain ledger move (recordSpend on sender, recordRefill
+// on recipient). Synthetic txHash `offchain:<ledger_id>` so
+// x402-fetch on the caller side accepts it transparently.
 //
-//   - External payers: FORWARD to the upstream facilitator. Mainnet routes
-//     to Coinbase CDP via @coinbase/x402 (when CDP creds set); testnet
-//     routes to public x402.org. Operator override via
-//     X402_UPSTREAM_FACILITATOR_URL.
+// - External payers: FORWARD to the upstream facilitator. Mainnet routes
+// to Coinbase CDP via @coinbase/x402 (when CDP creds set); testnet
+// routes to public x402.org. Operator override via
+// X402_UPSTREAM_FACILITATOR_URL.
 //
 // Phase 2 brought verify in-house for internal payers (S34, this commit).
 // Phase 3 — running mainnet on-chain settle for external payers — is the
 // multi-week lift that earns us facilitator-rails revenue from third-party
 // agents; deferred until traffic justifies the operational lift.
 //
-// Operator workflow to point Mythos's client at us:
-//   ssh nuro@vps "echo 'X402_FACILITATOR_URL=https://api.nuro.finance/facilitator' >> ~/Nuro-Finance/.env"
-//   pm2 restart nuro-api
+// Operator workflow to point Nuro client at us:
+// ssh nuro@vps "echo 'X402_FACILITATOR_URL=https://api.nuro.finance/facilitator' >> ~/Nuro-Finance/.env"
+// pm2 restart nuro-api
 //
 // Metrics live in execution_log entity_type='x402_facilitator' for
 // per-route attribution (verify_inhouse / settle_offchain / forward).
@@ -55,8 +55,8 @@ const SUPPORTED_NETWORKS_MAINNET = [
 // against etherscan if a new chain is added.
 //
 // USDC contracts:
-//   Base mainnet  0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 — "USD Coin" v2
-//   Base sepolia  0x036CbD53842c5426634e7929541eC2318f3dCF7e — "USDC" v2
+// Base mainnet 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 — "USD Coin" v2
+// Base sepolia 0x036CbD53842c5426634e7929541eC2318f3dCF7e — "USDC" v2
 const USDC_DOMAINS: Record<
   string,
   { name: string; version: string; chainId: number; verifyingContract: string }
@@ -138,8 +138,8 @@ export async function verifyInternalAuthorization(
     return { isValid: false, invalidReason: `unsupported network "${network}"` }
   }
 
-  // Asset must be the USDC contract for the network — refuse mistargeted
-  // authorizations (e.g. a sandbox-only token mistakenly hitting prod).
+ // Asset must be the USDC contract for the network — refuse mistargeted
+ // authorizations (e.g. a sandbox-only token mistakenly hitting prod).
   const expectedAsset = domain.verifyingContract.toLowerCase()
   const providedAsset = (paymentRequirements.asset || '').toLowerCase()
   if (providedAsset && providedAsset !== expectedAsset) {
@@ -149,7 +149,7 @@ export async function verifyInternalAuthorization(
     }
   }
 
-  // Expiry — EIP-3009 expresses validAfter/validBefore as unix-seconds strings.
+ // Expiry — EIP-3009 expresses validAfter/validBefore as unix-seconds strings.
   const now = Math.floor(Date.now() / 1000)
   const validAfter = Number(authorization.validAfter)
   const validBefore = Number(authorization.validBefore)
@@ -163,9 +163,9 @@ export async function verifyInternalAuthorization(
     return { isValid: false, invalidReason: `authorization expired (${validBefore} <= ${now})` }
   }
 
-  // Recipient must match payTo. Refuse "right signer, wrong recipient" —
-  // an attacker's signed authorization for a DIFFERENT payee can't be
-  // redirected to ours.
+ // Recipient must match payTo. Refuse "right signer, wrong recipient" —
+ // an attacker's signed authorization for a DIFFERENT payee can't be
+ // redirected to ours.
   const claimedPayTo = (paymentRequirements.payTo || '').toLowerCase()
   if (claimedPayTo && authorization.to.toLowerCase() !== claimedPayTo) {
     return {
@@ -174,7 +174,7 @@ export async function verifyInternalAuthorization(
     }
   }
 
-  // Amount: authorization must cover the requested charge.
+ // Amount: authorization must cover the requested charge.
   let value: bigint
   let required: bigint
   try {
@@ -190,8 +190,8 @@ export async function verifyInternalAuthorization(
     }
   }
 
-  // Nonce dedup. authNonce is recorded in detail JSON on both verify and
-  // settle log rows; a hit here means we've already accepted this nonce.
+ // Nonce dedup. authNonce is recorded in detail JSON on both verify and
+ // settle log rows; a hit here means we've already accepted this nonce.
   try {
     const dup = await db.query(
       `SELECT 1 FROM execution_log
@@ -205,17 +205,17 @@ export async function verifyInternalAuthorization(
       return { isValid: false, invalidReason: 'authorization nonce already used' }
     }
   } catch (err) {
-    // dedup query failure is non-fatal — log and proceed. The signature
-    // check below still gates malicious replay; budget cap gates
-    // accidental replay.
+ // dedup query failure is non-fatal — log and proceed. The signature
+ // check below still gates malicious replay; budget cap gates
+ // accidental replay.
     console.warn(
       `[facilitator] nonce dedup query failed (degrading): ${(err as Error)?.message?.slice(0, 120)}`,
     )
   }
 
-  // EIP-712 signature recovery — the signer of the typed data MUST be the
-  // claimed `from` address. ethers.utils.verifyTypedData performs the
-  // domain-separator + struct-hash + ecrecover dance internally.
+ // EIP-712 signature recovery — the signer of the typed data MUST be the
+ // claimed `from` address. ethers.utils.verifyTypedData performs the
+ // domain-separator + struct-hash + ecrecover dance internally.
   let recovered: string
   try {
     recovered = ethers.utils.verifyTypedData(
@@ -252,10 +252,10 @@ export async function verifyInternalAuthorization(
     }
   }
 
-  // Budget gate — the off-chain settle path will debit agent_budgets, so
-  // require sufficient remaining BEFORE we tell the caller we'll settle.
-  // Use MAX(usd_remaining) across active budgets to support multi-period
-  // budgets where any period can fund the spend.
+ // Budget gate — the off-chain settle path will debit agent_budgets, so
+ // require sufficient remaining BEFORE we tell the caller we'll settle.
+ // Use MAX(usd_remaining) across active budgets to support multi-period
+ // budgets where any period can fund the spend.
   const valueUsd = Number(value) / 1_000_000
   try {
     const budgetRow = await db.query(
@@ -273,9 +273,9 @@ export async function verifyInternalAuthorization(
       }
     }
   } catch (err) {
-    // Budget table read failure — fail closed for safety. A genuine outage
-    // means we can't validate the spend; better to refuse than to settle
-    // off-chain against an unknown budget state.
+ // Budget table read failure — fail closed for safety. A genuine outage
+ // means we can't validate the spend; better to refuse than to settle
+ // off-chain against an unknown budget state.
     return {
       isValid: false,
       invalidReason: `budget lookup failed: ${(err as Error)?.message?.slice(0, 120)}`,
@@ -286,45 +286,45 @@ export async function verifyInternalAuthorization(
 }
 
 /** Default upstream facilitator URLs. Operator can override the entire
- *  flow via X402_UPSTREAM_FACILITATOR_URL. */
+ * flow via X402_UPSTREAM_FACILITATOR_URL. */
 const UPSTREAM_TESTNET = 'https://x402.org/facilitator'
 
 function getUpstreamFacilitator(): { url: string; authHeaders: () => Promise<Record<string, string>> } {
-  // Operator override always wins.
+ // Operator override always wins.
   if (process.env.X402_UPSTREAM_FACILITATOR_URL) {
     return {
       url: process.env.X402_UPSTREAM_FACILITATOR_URL,
       authHeaders: async () => ({}),
     }
   }
-  // Mainnet default: Coinbase CDP. Requires CDP creds.
+ // Mainnet default: Coinbase CDP. Requires CDP creds.
   const isMainnet = (process.env.X402_SETTLEMENT_NETWORK || 'base') === 'base'
   if (isMainnet && process.env.CDP_API_KEY_ID && process.env.CDP_API_KEY_SECRET) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+ // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { facilitator } = require('@coinbase/x402') as typeof import('@coinbase/x402')
     return {
       url: facilitator.url,
       authHeaders: async () => {
         const all = await facilitator.createAuthHeaders()
-        // The combined headers — verify uses .verify, settle uses .settle.
-        // For the combined-route forward we union everything; upstream
-        // ignores keys it doesn't need.
+ // The combined headers — verify uses .verify, settle uses .settle.
+ // For the combined-route forward we union everything; upstream
+ // ignores keys it doesn't need.
         return { ...all.verify, ...all.settle }
       },
     }
   }
-  // Testnet default: public x402.org.
+ // Testnet default: public x402.org.
   return { url: UPSTREAM_TESTNET, authHeaders: async () => ({}) }
 }
 
 /**
  * Returns true if the given EVM address is one of our HD-derived agent
- * vaults. Pre-S33-X5 had only 'mythos' / 'system' / 'nuro-revenue';
+ * vaults. Pre-S33-X5 had only 'Nuro / 'system' / 'nuro-revenue';
  * future agents register here. Conservative — false negative just means
  * the call gets forwarded upstream, no harm done.
  */
 function isInternalAgentAddress(addr: string): { isInternal: boolean; agentId: string | null } {
-  const candidates = ['mythos', 'huginn', 'system', 'nuro-revenue']
+  const candidates = ['huginn', 'system', 'nuro-revenue']
   const target = addr.toLowerCase()
   for (const id of candidates) {
     const seed = ethers.utils.id(CONFIG.PRIVATE_KEY + id)
@@ -383,11 +383,11 @@ async function forwardToUpstream(
  * operators can tell internal-vs-forwarded ratios.
  */
 export function mountFacilitatorRoutes(router: Router, db: Pool): void {
-  // GET /facilitator/supported — what schemes/networks we accept.
-  // Returns the union of testnet + mainnet so callers see the full
-  // surface; mainnet entries only actually settle when CDP creds are set
-  // upstream. Defensive: if upstream is unreachable the operator still
-  // knows what we'd accept.
+ // GET /facilitator/supported — what schemes/networks we accept.
+ // Returns the union of testnet + mainnet so callers see the full
+ // surface; mainnet entries only actually settle when CDP creds are set
+ // upstream. Defensive: if upstream is unreachable the operator still
+ // knows what we'd accept.
   router.get('/facilitator/supported', async (_req: Request, res: Response) => {
     res.json({
       kinds: [
@@ -404,9 +404,9 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
     })
   })
 
-  // POST /facilitator/verify — pre-flight signature + balance + nonce check.
-  //   - Internal payer: in-house EIP-3009 sig recovery + budget gate (Phase 2).
-  //   - External payer: forward to upstream.
+ // POST /facilitator/verify — pre-flight signature + balance + nonce check.
+ // - Internal payer: in-house EIP-3009 sig recovery + budget gate (Phase 2).
+ // - External payer: forward to upstream.
   router.post('/facilitator/verify', async (req: Request, res: Response) => {
     const payload = req.body || {}
     const start = Date.now()
@@ -416,7 +416,7 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
     const paymentRequirements: PaymentRequirementsLite | undefined = payload?.paymentRequirements
     const payer: string | undefined = authorization?.from
 
-    // Try in-house verify if payer is one of our HD-derived agent vaults.
+ // Try in-house verify if payer is one of our HD-derived agent vaults.
     if (payer && authorization && signature && paymentRequirements) {
       const { isInternal, agentId } = isInternalAgentAddress(payer)
       if (isInternal && agentId) {
@@ -454,13 +454,13 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
         if (result.isValid) {
           return res.json({ isValid: true, payer: result.payer })
         }
-        // Spec-conformant invalid response. payer included for upstream-style
-        // diagnostic UX even when validation failed.
+ // Spec-conformant invalid response. payer included for upstream-style
+ // diagnostic UX even when validation failed.
         return res.json({ isValid: false, invalidReason: result.invalidReason, payer })
       }
     }
 
-    // External payer or malformed payload — forward to upstream.
+ // External payer or malformed payload — forward to upstream.
     const fwd = await forwardToUpstream('/verify', payload, 'POST')
     void db
       .query(
@@ -482,12 +482,12 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
     res.status(fwd.status).json(fwd.body)
   })
 
-  // POST /facilitator/settle — execute the EIP-3009 transferWithAuthorization.
-  // Phase 1 routing:
-  //   - If payer is an internal agent (HD-derived vault we control): take
-  //     the off-chain fast path. Recipient credit + sender debit happen as
-  //     agent_budget_ledger entries; no on-chain tx, no upstream call.
-  //   - Else: forward to upstream facilitator.
+ // POST /facilitator/settle — execute the EIP-3009 transferWithAuthorization.
+ // Phase 1 routing:
+ // - If payer is an internal agent (HD-derived vault we control): take
+ // the off-chain fast path. Recipient credit + sender debit happen as
+ // agent_budget_ledger entries; no on-chain tx, no upstream call.
+ // - Else: forward to upstream facilitator.
   router.post('/facilitator/settle', async (req: Request, res: Response) => {
     const payload = req.body || {}
     const authorization: EIP3009Authorization | undefined =
@@ -502,9 +502,9 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
     if (payer) {
       const { isInternal, agentId } = isInternalAgentAddress(payer)
       if (isInternal && agentId && amountUsd != null && amountUsd > 0) {
-        // Off-chain fast path — record spend on sender, refill on recipient.
+ // Off-chain fast path — record spend on sender, refill on recipient.
         try {
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
+ // eslint-disable-next-line @typescript-eslint/no-require-imports
           const { recordSpend, recordRefill } = require('../budgets') as typeof import('../budgets')
           const recipientId = payee ? isInternalAgentAddress(payee).agentId || 'external-recipient' : 'unknown'
           const spend = await recordSpend(db, {
@@ -512,9 +512,9 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
             deltaUsd: amountUsd,
             description: `x402-settle off-chain → ${payee || 'unknown'} (recipient=${recipientId})`,
           })
-          // Synthetic tx hash — distinguishable from real tx hashes by
-          // the prefix. Operator queries can filter on this when
-          // computing on-chain volume.
+ // Synthetic tx hash — distinguishable from real tx hashes by
+ // the prefix. Operator queries can filter on this when
+ // computing on-chain volume.
           const fakeTxHash = `offchain:${spend.ledgerId}`
           if (recipientId !== 'external-recipient' && recipientId !== 'unknown') {
             await recordRefill(db, {
@@ -547,8 +547,8 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
               ],
             )
             .catch(() => {})
-          // Spec-conformant SettleResponse so x402-fetch on the caller
-          // side accepts it transparently.
+ // Spec-conformant SettleResponse so x402-fetch on the caller
+ // side accepts it transparently.
           return res.json({
             success: true,
             txHash: fakeTxHash,
@@ -561,13 +561,13 @@ export function mountFacilitatorRoutes(router: Router, db: Pool): void {
           console.warn(
             `[facilitator] off-chain settle failed for ${agentId}: ${e?.message?.slice(0, 200)}`,
           )
-          // Fall through to forward path; upstream may succeed even if
-          // our off-chain rails are down.
+ // Fall through to forward path; upstream may succeed even if
+ // our off-chain rails are down.
         }
       }
     }
 
-    // External or off-chain failure path: forward to upstream.
+ // External or off-chain failure path: forward to upstream.
     const fwd = await forwardToUpstream('/settle', payload, 'POST')
     void db
       .query(

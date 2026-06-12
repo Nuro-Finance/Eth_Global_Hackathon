@@ -5,13 +5,13 @@
 // re-test the SQL strings, low value.
 //
 // Coverage:
-//   - generateApiKey produces "nuro_ak_" prefix + 32-hex tail
-//   - hashApiKey is sha256-stable
-//   - api_key_prefix has length 12 (matches DB column display use)
-//   - generateWebhookSecret produces "whsec_" + 48-hex tail
-//   - signWebhookBody verifies via independent HMAC
-//   - signature is "sha256=<hex>" Stripe-shape (so partner code can
-//     port from Stripe without re-coding the verifier)
+// - generateApiKey produces "nuro_ak_" prefix + 32-hex tail
+// - hashApiKey is sha256-stable
+// - api_key_prefix has length 12 (matches DB column display use)
+// - generateWebhookSecret produces "whsec_" + 48-hex tail
+// - signWebhookBody verifies via independent HMAC
+// - signature is "sha256=<hex>" Stripe-shape (so partner code can
+// port from Stripe without re-coding the verifier)
 
 import { describe, it, expect } from "vitest";
 import { createHash, createHmac } from "crypto";
@@ -39,7 +39,7 @@ describe("generateApiKey", () => {
     const k = generateApiKey();
     expect(k.prefix.length).toBe(12);
     expect(k.plaintext.startsWith(k.prefix)).toBe(true);
-    // Always starts with nuro_ak_ + 4 entropy chars.
+ // Always starts with nuro_ak_ + 4 entropy chars.
     expect(k.prefix).toMatch(/^nuro_ak_[0-9a-f]{4}$/);
   });
 

@@ -17,7 +17,7 @@ export function useLoginForm(options?: { startInForgotMode?: boolean }) {
         options?.startInForgotMode ?? false
     );
     const [isSent, setIsSent] = useState(false);
-    /** Safari: avoid Keychain/password UI until user focuses credentials (defaults are prefilled via RHF). */
+ /** Safari: avoid Keychain/password UI until user focuses credentials (defaults are prefilled via RHF). */
     const [credentialFieldsActivated, setCredentialFieldsActivated] = useState(false);
     const activateCredentialFields = useCallback(() => setCredentialFieldsActivated(true), []);
     const resetCredentialFieldsActivation = useCallback(() => setCredentialFieldsActivated(false), []);
@@ -35,7 +35,7 @@ export function useLoginForm(options?: { startInForgotMode?: boolean }) {
         setIsSent(false); // Reset sent state if toggling
     };
     
-    // Deterministic state wipe to guarantee safe return to Page A without boolean toggle misfires
+ // Deterministic state wipe to guarantee safe return to Page A without boolean toggle misfires
     const resetToAuth = () => {
         setIsForgotPassword(false);
         setIsSent(false);

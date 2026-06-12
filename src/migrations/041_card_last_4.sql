@@ -15,8 +15,8 @@
 -- Writers continue to populate card_number AND card_last_4 in parallel
 -- (write-through) for a deliberate observation period. A FOLLOW-UP
 -- migration (target 042 once we've observed a clean 7d) will:
---   1. Stop writing card_number
---   2. ALTER TABLE cards DROP COLUMN card_number
+-- 1. Stop writing card_number
+-- 2. ALTER TABLE cards DROP COLUMN card_number
 -- That order ensures rollback safety: if anything still depends on
 -- card_number, this commit reads will surface a NULL where they used to
 -- get a value, but the column itself is preserved until consumers fully

@@ -28,7 +28,7 @@ function saveOrder(storageKey: string, order: string[]) {
   try {
     localStorage.setItem(fullKey(storageKey), JSON.stringify(order));
   } catch {
-    /* ignore quota / private mode */
+ /* ignore quota / private mode */
   }
 }
 

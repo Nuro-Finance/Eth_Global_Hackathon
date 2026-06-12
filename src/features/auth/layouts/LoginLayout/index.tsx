@@ -14,8 +14,8 @@ import { InputOTP } from "@/components/ui/input-otp";
  *
  * Day-7 demo-critical: when useLogin returns `pendingVerification`, swap
  * the form for the OTP entry step. This covers BOTH paths:
- *   1. Brand-new signup via the inline "create account" toggle
- *   2. Existing user logging in whose account isn't yet verified
+ * 1. Brand-new signup via the inline "create account" toggle
+ * 2. Existing user logging in whose account isn't yet verified
  */
 export function LoginLayout() {
   const [isSignUp, setIsSignUp] = useState(false);

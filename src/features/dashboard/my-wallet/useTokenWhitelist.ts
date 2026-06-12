@@ -42,9 +42,9 @@ type SupportedTokensResponse = {
 
 export type TokenWhitelist = {
   ready: boolean;
-  /** Fast lookup by "chainId-contract.toLowerCase()". Natives skipped (always trusted elsewhere). */
+ /** Fast lookup by "chainId-contract.toLowerCase()". Natives skipped (always trusted elsewhere). */
   byAddress: Set<string>;
-  /** Fast lookup by lowercased symbol. Looser — catches symbol matches across chains. */
+ /** Fast lookup by lowercased symbol. Looser — catches symbol matches across chains. */
   bySymbol: Set<string>;
 };
 
@@ -89,7 +89,7 @@ export function useTokenWhitelist(): TokenWhitelist {
   useEffect(() => {
     let cancelled = false;
     const now = Date.now();
-    // Fresh cache — nothing to do
+ // Fresh cache — nothing to do
     if (moduleCache && moduleCache.expiresAt > now && state.ready) return;
     (async () => {
       try {
@@ -98,7 +98,7 @@ export function useTokenWhitelist(): TokenWhitelist {
         moduleCache = { value: fresh, expiresAt: Date.now() + TTL_MS };
         setState(fresh);
       } catch (err) {
-        // Silent fail — whitelist is an enhancement, not critical
+ // Silent fail — whitelist is an enhancement, not critical
         if (process.env.NODE_ENV === "development") {
           console.warn("[useTokenWhitelist] fetch failed:", err);
         }
