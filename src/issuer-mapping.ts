@@ -1,10 +1,10 @@
 /**
- * ─── SD3 → CARD_TRANSACTIONS MAPPING ─────────────────────────────────────────
+ * ─── Issuer → CARD_TRANSACTIONS MAPPING ─────────────────────────────────────────
  *
- * Pure functions mapping SD3 webhook/API payloads into our card_transactions
+ * Pure functions mapping Issuer webhook/API payloads into our card_transactions
  * row shape. No DB calls; call sites handle upsert.
  *
- * SD3 envelope shapes seen in production code:
+ * Issuer envelope shapes seen in production code:
  *   New: { id, type: 'transaction', action: 'completed', data: { ... }, timestamp }
  *   Old: { resource: 'transaction', action: 'completed', body: { ... } }
  *
@@ -65,17 +65,17 @@ const MCC_TO_CATEGORY: Record<string, string> = {
   '5815': 'entertainment',
 }
 
-export function mapSd3ToCategory(raw: string | null | undefined): string {
+export function mapIssuerMerchantCategory(raw: string | null | undefined): string {
   if (!raw) return 'other'
   const s = String(raw).trim()
   if (!s) return 'other'
 
-  // Case 1: SD3 sent a numeric MCC
+  // Case 1: Issuer sent a numeric MCC
   if (/^\d{3,4}$/.test(s)) {
     return MCC_TO_CATEGORY[s] || 'other'
   }
 
-  // Case 2: SD3 sent a human-readable string — normalize and match
+  // Case 2: Issuer sent a human-readable string — normalize and match
   const lower = s.toLowerCase().replace(/[_-]/g, '')
   if (VALID_CATEGORIES.has(lower)) return lower
 
@@ -90,7 +90,7 @@ export function mapSd3ToCategory(raw: string | null | undefined): string {
   return 'other'
 }
 
-export function mapSd3Status(status: string | null | undefined): 'pending' | 'completed' | 'failed' {
+export function mapIssuerTxStatus(status: string | null | undefined): 'pending' | 'completed' | 'failed' {
   if (!status) return 'pending'
   const s = String(status).toLowerCase()
   if (s === 'completed' || s === 'posted' || s === 'settled' || s === 'success') return 'completed'
@@ -98,25 +98,25 @@ export function mapSd3Status(status: string | null | undefined): 'pending' | 'co
   return 'pending'
 }
 
-export interface Sd3Spend {
+export interface IssuerSpendPayload {
   id?: string
-  amount?: number            // cents per SD3 Integration Guide
+  amount?: number            // cents per Issuer Integration Guide
   currency?: string
   merchantName?: string
   merchantCategory?: string
   status?: string
-  cardId?: string            // SD3 card id — maps to cards.issuer_card_id
-  userId?: string            // SD3 user id
+  cardId?: string            // Issuer card id — maps to cards.issuer_card_id
+  userId?: string            // Issuer user id
   authorizedAt?: string
   postedAt?: string
 }
 
-export interface Sd3TransactionData {
+export interface IssuerTransactionData {
   id?: string
   type?: 'spend' | 'fee' | 'payment' | 'collateral' | string
-  spend?: Sd3Spend
-  fee?: Sd3Spend
-  payment?: Sd3Spend
+  spend?: IssuerSpendPayload
+  fee?: IssuerSpendPayload
+  payment?: IssuerSpendPayload
   collateral?: any
   [key: string]: any
 }
@@ -144,26 +144,26 @@ export interface CardTxInsert {
 }
 
 /**
- * Map an SD3 transaction `data` object to our card_transactions row shape.
+ * Map an Issuer transaction `data` object to our card_transactions row shape.
  * `dbCardId` is our internal card PK (already looked up from cards.issuer_card_id).
  */
-export function mapSd3SpendToCardTx(
-  data: Sd3TransactionData,
+export function mapIssuerSpendToCardTx(
+  data: IssuerTransactionData,
   dbCardId: string,
   dbUserId: string
 ): CardTxInsert {
-  const sd3Type = (data.type || 'spend').toLowerCase()
-  const inner: Sd3Spend = data.spend || data.fee || data.payment || (data as unknown as Sd3Spend)
+  const issuerTxType = (data.type || 'spend').toLowerCase()
+  const inner: IssuerSpendPayload = data.spend || data.fee || data.payment || (data as unknown as IssuerSpendPayload)
 
   const amountCents = typeof inner.amount === 'number' ? inner.amount : 0
   const amountUsd = amountCents / 100
-  const signedAmount = sd3Type === 'payment' ? Math.abs(amountUsd) : -Math.abs(amountUsd)
+  const signedAmount = issuerTxType === 'payment' ? Math.abs(amountUsd) : -Math.abs(amountUsd)
 
   const txType: CardTxInsert['type'] =
-    sd3Type === 'payment' ? 'deposit' : 'purchase'
+    issuerTxType === 'payment' ? 'deposit' : 'purchase'
   const transactionType =
-    sd3Type === 'fee' ? 'issuer_fee' :
-    sd3Type === 'payment' ? 'issuer_payment' :
+    issuerTxType === 'fee' ? 'issuer_fee' :
+    issuerTxType === 'payment' ? 'issuer_payment' :
     'visa_spend'
 
   const occurredAt = inner.postedAt || inner.authorizedAt
@@ -175,7 +175,7 @@ export function mapSd3SpendToCardTx(
   // Defensive truncation. Migration 048 widened these columns to varchar(255),
   // but a single overflow tanks the entire sync batch (Day-4 incident: CAFE
   // WEST's 65-char merchantCategory blew the 50-char column and stranded 5
-  // rows for ~14h). Cheap insurance against the next time SD3 returns
+  // rows for ~14h). Cheap insurance against the next time Issuer returns
   // something longer than we expect.
   const truncate = (s: string | null | undefined, max: number): string | null => {
     if (s == null) return null
@@ -186,19 +186,19 @@ export function mapSd3SpendToCardTx(
   // INTO the card). Without isIncoming = true, the FE cash flow chart sums
   // them under "expenses" (or worse, drops them via type-not-purchase
   // fallback) and the income column reads $0 even when the user has been
-  // funding their card. Source of truth: SD3 type === 'payment' OR amount
-  // direction. We trust sd3Type — the issuer is authoritative.
-  const isIncoming = sd3Type === 'payment'
+  // funding their card. Source of truth: Issuer type === 'payment' OR amount
+  // direction. We trust issuerTxType — the issuer is authoritative.
+  const isIncoming = issuerTxType === 'payment'
 
   return {
     cardId: dbCardId,
     userId: dbUserId,
-    name: truncate(inner.merchantName, 255) || (sd3Type === 'fee' ? 'Issuer fee' : sd3Type === 'payment' ? 'Card payment' : 'Purchase'),
+    name: truncate(inner.merchantName, 255) || (issuerTxType === 'fee' ? 'Issuer fee' : issuerTxType === 'payment' ? 'Card payment' : 'Purchase'),
     type: txType,
     amount: signedAmount,
     isIncoming,
-    category: mapSd3ToCategory(inner.merchantCategory),
-    status: mapSd3Status(inner.status),
+    category: mapIssuerMerchantCategory(inner.merchantCategory),
+    status: mapIssuerTxStatus(inner.status),
     issuerTransactionId: truncate(issuerTransactionId, 100) || '',
     merchantCategoryRaw: truncate(inner.merchantCategory, 255),
     merchantName: truncate(inner.merchantName, 255),
@@ -213,7 +213,7 @@ export function mapSd3SpendToCardTx(
 }
 
 /**
- * Normalize the SD3 webhook envelope across the two observed shapes.
+ * Normalize the Issuer webhook envelope across the two observed shapes.
  * Returns null if neither shape is present.
  */
 export function extractEventData(payload: any): {

@@ -608,8 +608,8 @@
       "type": "artifact"
     },
     {
-      "id": "sd3_api",
-      "label": "sd3-api",
+      "id": "issuer_api",
+      "label": "issuer-api",
       "group": "artifact",
       "health": "n/a",
       "type": "artifact"
@@ -1367,7 +1367,7 @@
       "kind": "inputs"
     },
     {
-      "source": "sd3_api",
+      "source": "issuer_api",
       "target": "issuer-status",
       "kind": "inputs"
     },
@@ -1387,7 +1387,7 @@
       "kind": "inputs"
     },
     {
-      "source": "sd3_api",
+      "source": "issuer_api",
       "target": "issuer",
       "kind": "inputs"
     },

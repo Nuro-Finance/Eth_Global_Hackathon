@@ -1,11 +1,11 @@
 import { ethers } from 'ethers';
-import { getUserBaseDepositAddress, onboardUser } from '../src/owens';
+import { getUserBaseDepositAddress, onboardUser } from '../src/issuers';
 import { CONFIG } from '../src/config';
 
 const ERC20 = ['function balanceOf(address) view returns (uint256)'];
 
 async function main() {
-  console.log('\n=== OWEN API STATUS ===');
+  console.log('\n=== CARD ISSUER API STATUS ===');
 
   for (const [label, uid] of [
     ['72459d0e (richardthebrucewayne)', '72459d0e-8705-4b5d-bb40-904e4ae8a3a1'],

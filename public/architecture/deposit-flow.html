@@ -21,7 +21,7 @@
   <span class="eyebrow">02 · Critical path</span>
   <h1>Deposit → Card credit</h1>
   <p class="lede">
-    The canonical money-movement path, end-to-end. User sends tokens to their HD-derived deposit address on any supported chain; Monitor detects the balance, Swap converts to USDC (if not already USDC), Bridge routes to Base, and SD3 Issuer credits the Visa card. Every other deposit path is a <strong>variant</strong> of this one. Below: the full sequence, then a focused view of the <em>bridge tier</em> (CCTP-direct vs LZ→CCTP 2-hop), then a worked example with concrete addresses and transaction shapes.
+    The canonical money-movement path, end-to-end. User sends tokens to their HD-derived deposit address on any supported chain; Monitor detects the balance, Swap converts to USDC (if not already USDC), Bridge routes to Base, and Card Issuer credits the Visa card. Every other deposit path is a <strong>variant</strong> of this one. Below: the full sequence, then a focused view of the <em>bridge tier</em> (CCTP-direct vs LZ→CCTP 2-hop), then a worked example with concrete addresses and transaction shapes.
   </p>
 </header>
 
@@ -37,7 +37,7 @@ sequenceDiagram
     participant Swap as swap.ts (0x)
     participant Bridge as bridge.ts
     participant Base as Base chain
-    participant SD3 as SD3 Issuer
+    participant Issuer as Card Issuer
     participant Card as Visa Card
 
     User->>Wallet: Click Send
@@ -52,9 +52,9 @@ sequenceDiagram
         Monitor->>Bridge: bridge the new USDC balance
     end
     Bridge->>Base: CCTP burn + Circle attest + Base mint
-    Base-->>SD3: webhook on deposit at Issuer address
-    SD3->>Card: credit balance (USD)
-    SD3-->>Monitor: sync via GET /balances
+    Base-->>Issuer: webhook on deposit at Issuer address
+    Issuer->>Card: credit balance (USD)
+    Issuer-->>Monitor: sync via GET /balances
     Monitor-->>User: notification (Telegram + UI refresh)
 </div>
 </div>
@@ -76,7 +76,7 @@ flowchart TD
     DirectBurn --> CircleAttest["Circle attestation<br/>~10–15 min"]
     ArbBurn --> CircleAttest
     CircleAttest --> BaseMint["CCTP mint on Base<br/>at Issuer-linked address"]
-    BaseMint --> IssuerWebhook["SD3 webhook<br/>card credited"]
+    BaseMint --> IssuerWebhook["issuer webhook<br/>card credited"]
 
     classDef warn fill:#1a1a2e,stroke:#f4a840,color:#fff
     class LZHop,ArbBurn warn
@@ -145,8 +145,8 @@ flowchart TD
   <div class="worked-step">
     <div class="worked-num">6</div>
     <div class="worked-body">
-      <h4>SD3 webhook → card credit</h4>
-      <p>USDC lands at the Issuer-linked Base address that SD3 provisioned during KYC. SD3 fires an <em>inbound-deposit</em> webhook to our backend, we post the entry into <code>transactions</code>, <code>cards.balance</code> increments, FE refreshes via next SWR fetch.</p>
+      <h4>issuer webhook → card credit</h4>
+      <p>USDC lands at the Issuer-linked Base address that issuer provisioned during KYC. Issuer fires an <em>inbound-deposit</em> webhook to our backend, we post the entry into <code>transactions</code>, <code>cards.balance</code> increments, FE refreshes via next SWR fetch.</p>
       <div class="worked-meta">end-to-end: ~1–3 min (Base-direct USDC) · ~15–25 min (native swap path) · ~10–15 min (Solana)</div>
     </div>
   </div>

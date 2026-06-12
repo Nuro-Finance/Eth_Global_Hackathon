@@ -130,7 +130,7 @@ async function getBaseUsdcBalance(address: string): Promise<number> {
 /**
  * Cache-then-fetch user's Issuer Base deposit address.
  * Uses deposit_addresses table with chain='base-issuer' as cache layer to avoid
- * repeated SD3 API calls on every settlement sweep.
+ * repeated Issuer API calls on every settlement sweep.
  */
 async function resolveIssuerBaseAddress(db: Pool, userId: string, issuerUserId: string): Promise<string | null> {
   const cached = await db.query(
@@ -149,7 +149,7 @@ async function resolveIssuerBaseAddress(db: Pool, userId: string, issuerUserId: 
       return addr
     }
   } catch (err: any) {
-    console.error('[card-settlement] SD3 address fetch failed for user', userId, ':', err.message?.slice(0, 80))
+    console.error('[card-settlement] Issuer address fetch failed for user', userId, ':', err.message?.slice(0, 80))
   }
   return null
 }
@@ -168,13 +168,13 @@ async function enqueueCardSettlement(
   if (payoutAmount < MIN_CARD_SETTLEMENT_USD) return
 
   const userRow = await db.query(
-    `SELECT payout_destination, sd3_user_id, issuer_user_id FROM users WHERE id = $1`,
+    `SELECT payout_destination, issuer_user_id FROM users WHERE id = $1`,
     [userId]
   )
   const dest = userRow.rows[0]?.payout_destination || 'vault'
   if (!dest.startsWith('card')) return  // only 'card' destination enqueues settlements
 
-  const issuerUserId = userRow.rows[0]?.sd3_user_id || userRow.rows[0]?.issuer_user_id
+  const issuerUserId = userRow.rows[0]?.issuer_user_id
   if (!issuerUserId) {
     console.warn('[card-settlement] user', userId, 'has no Issuer ID — skipping enqueue')
     return
@@ -205,7 +205,7 @@ async function sweepPendingCardTransactions(db: Pool): Promise<number> {
   try {
     const pending = await db.query(
       `SELECT ct.id, ct.user_id, ct.amount, ct.type, ct.name, ct.created_at,
-              u.sd3_user_id, u.issuer_user_id
+              u.issuer_user_id
        FROM card_transactions ct
        JOIN users u ON u.id = ct.user_id
        WHERE ct.status = 'pending' AND ct.type = 'deposit'
@@ -214,7 +214,7 @@ async function sweepPendingCardTransactions(db: Pool): Promise<number> {
     )
 
     for (const tx of pending.rows) {
-      const issuerUserId = tx.sd3_user_id || tx.issuer_user_id
+      const issuerUserId = tx.issuer_user_id
       if (!issuerUserId) {
         await logExecution(db, {
           entity_type: 'card_transaction',
@@ -743,7 +743,7 @@ async function sweepCreatorPayouts(db: Pool): Promise<number> {
 //
 // When a market payout lands in the user's vault and their payout_destination='card',
 // sweepMarketPayouts enqueues a card_settlements row. This sweep executes those:
-// vault → FEE_VAULT (5%), vault → Issuer Base deposit (95%). The Issuer SD3
+// vault → FEE_VAULT (5%), vault → Issuer Base deposit (95%). The Issuer Issuer
 // infrastructure detects the Base deposit and credits the Visa card automatically.
 
 async function sweepCardSettlements(db: Pool): Promise<number> {
@@ -753,7 +753,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
       `SELECT cs.id, cs.user_id, cs.position_id, cs.amount, cs.fee_amount, cs.forward_amount,
               cs.destination, cs.issuer_address, cs.fee_tx_hash, cs.forward_tx_hash,
               cs.attempt_count, cs.created_at, cs.metadata,
-              u.sd3_user_id, u.issuer_user_id
+              u.issuer_user_id
        FROM card_settlements cs
        JOIN users u ON u.id = cs.user_id
        WHERE cs.status = 'pending' AND cs.forward_tx_hash IS NULL
@@ -813,7 +813,7 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
         // Resolve Issuer Base address (cache then fetch)
         let issuerAddress: string | null = row.issuer_address
         if (!issuerAddress) {
-          const issuerUserId = row.sd3_user_id || row.issuer_user_id
+          const issuerUserId = row.issuer_user_id
           if (!issuerUserId) {
             await db.query(
               `UPDATE card_settlements SET status = 'failed_no_issuer_id',
@@ -1024,21 +1024,21 @@ async function sweepCardSettlements(db: Pool): Promise<number> {
 async function sweepIssuerBalanceSync(db: Pool): Promise<number> {
   let synced = 0
   try {
-    // Day-4 fix: only sweep cards linked to an actual SD3 issuer card. Phantom
+    // Day-4 fix: only sweep cards linked to an actual Issuer issuer card. Phantom
     // deck-stack rows (issuer_card_id IS NULL) used to get the user-level
     // Issuer balance stamped on top of their seeded values, breaking the
     // demo accounts. Skip them at the query level.
     const users = await db.query(
-      `SELECT DISTINCT u.id, u.sd3_user_id, u.issuer_user_id, c.id as card_id, c.balance as db_balance
+      `SELECT DISTINCT u.id, u.issuer_user_id, c.id as card_id, c.balance as db_balance
        FROM users u
        JOIN cards c ON c.user_id = u.id AND c.is_active = true AND c.issuer_card_id IS NOT NULL
-       WHERE (u.sd3_user_id IS NOT NULL OR u.issuer_user_id IS NOT NULL)
+       WHERE (u.issuer_user_id IS NOT NULL OR u.issuer_user_id IS NOT NULL)
        ORDER BY u.id
        LIMIT 50`
     )
 
     for (const user of users.rows) {
-      const issuerUserId = user.sd3_user_id || user.issuer_user_id
+      const issuerUserId = user.issuer_user_id
       try {
         // Sprint D: shared helper handles Issuer fetch, drift gate, alert, log
         const oldBalance = parseFloat(user.db_balance || '0')
@@ -1067,9 +1067,9 @@ async function sweepIssuerBalanceSync(db: Pool): Promise<number> {
 
 // ─── SWEEP 4b: ISSUER TRANSACTION SYNC ───────────────────────────────────────
 //
-// Pulls Visa spend data from SD3's /transactions endpoint and upserts into
+// Pulls Visa spend data from Issuer's /transactions endpoint and upserts into
 // card_transactions. Throttled per-user via users.last_tx_synced_at so we only
-// hit SD3 every ~15 minutes per user. Complements the webhook push path.
+// hit Issuer every ~15 minutes per user. Complements the webhook push path.
 
 const ISSUER_TX_SYNC_INTERVAL_MINUTES = 15
 const ISSUER_TX_SYNC_USERS_PER_CYCLE = 50
@@ -1080,7 +1080,7 @@ async function sweepIssuerTransactionSync(db: Pool): Promise<number> {
     const users = await db.query(
       `SELECT id
        FROM users
-       WHERE (sd3_user_id IS NOT NULL OR issuer_user_id IS NOT NULL)
+       WHERE (issuer_user_id IS NOT NULL)
          AND id IN (SELECT DISTINCT user_id FROM cards WHERE is_active = true)
          AND (last_tx_synced_at IS NULL OR last_tx_synced_at < now() - (interval '1 minute' * $1))
        ORDER BY last_tx_synced_at NULLS FIRST

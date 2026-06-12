@@ -2,7 +2,7 @@
  * KYC status normalization — shared between backend routes (Express) and
  * frontend components (Next.js client).
  *
- * Context: SD3 sends KYC status under different labels depending on lifecycle
+ * Context: Issuer sends KYC status under different labels depending on lifecycle
  * stage (`verified`, `kyc_complete`, `passed`, `approved`, etc.). The webhook
  * handler at src/index.ts already normalizes the WRITE path so new rows get
  * the canonical `approved`. But existing rows from before that fix landed
@@ -17,7 +17,7 @@
 
 /**
  * All status labels that mean "this user is KYC-cleared." Matches the set
- * used by the webhook normalizer at src/index.ts line ~338. If SD3 adds new
+ * used by the webhook normalizer at src/index.ts line ~338. If Issuer adds new
  * synonyms in the future, add them here.
  */
 export const KYC_VERIFIED_LABELS: ReadonlySet<string> = new Set([
@@ -33,7 +33,7 @@ export const KYC_VERIFIED_LABELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Returns true if the given status string means "verified" under any of SD3's
+ * Returns true if the given status string means "verified" under any of Issuer's
  * known spellings. Null/undefined/empty all return false (not verified).
  */
 export function isKycVerified(status: string | null | undefined): boolean {

@@ -8,8 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   email               VARCHAR(255) UNIQUE,
   name                VARCHAR(255),
   password_hash       VARCHAR(255),
-  sd3_user_id         TEXT,
-  owen_user_id        TEXT,
+  issuer_user_id      TEXT,
   kyc_status          VARCHAR(50) DEFAULT 'pending',
   phone               VARCHAR(50),
   notification_prefs  JSONB DEFAULT '{"transactions":true,"security":true,"promotions":false,"weeklyReport":true}',
@@ -35,7 +34,7 @@ CREATE TABLE IF NOT EXISTS cards (
   is_locked       BOOLEAN DEFAULT FALSE,
   is_frozen       BOOLEAN DEFAULT FALSE,
   status          VARCHAR(50),
-  owen_card_id    VARCHAR(100),
+  issuer_card_id  VARCHAR(100),
   last_4          VARCHAR(4),
   balance_synced_at TIMESTAMPTZ,
   created_at      TIMESTAMPTZ DEFAULT NOW()

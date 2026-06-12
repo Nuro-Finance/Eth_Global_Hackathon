@@ -149,7 +149,7 @@
   <a href="/architecture/deposit-flow.html" class="card">
     <span class="num">02</span>
     <h2>Deposit → Card credit</h2>
-    <p>Critical money-movement path. Detect → bridge → Base → SD3 → Visa. Every variant of deposit maps here.</p>
+    <p>Critical money-movement path. Detect → bridge → Base → Card Issuer → Visa. Every variant of deposit maps here.</p>
     <div class="tags"><span>sequence</span><span>cctp</span><span>variants</span></div>
     <span class="arrow">→</span>
   </a>
@@ -181,7 +181,7 @@
   <a href="/architecture/external-services.html" class="card">
     <span class="num">06</span>
     <h2>External service topology</h2>
-    <p>0x · Circle CCTP · LayerZero · SD3 Issuer · Telegram · Moltbook · Twitter · HeyGen · Claude · CoinGecko · Polymarket.</p>
+    <p>0x · Circle CCTP · LayerZero · Card Issuer · Telegram · Moltbook · Twitter · HeyGen · Claude · CoinGecko · Polymarket.</p>
     <div class="tags"><span>apis</span><span>integrations</span><span>dependencies</span></div>
     <span class="arrow">→</span>
   </a>
@@ -189,7 +189,7 @@
   <a href="/architecture/on-chain.html" class="card">
     <span class="num">07</span>
     <h2>On-chain infrastructure</h2>
-    <p>13 chains support native swap · 23 chains accept USDC deposits · routing per chain to Base for SD3 credit.</p>
+    <p>13 chains support native swap · 23 chains accept USDC deposits · routing per chain to Base for card credit.</p>
     <div class="tags"><span>23-chains</span><span>routing</span><span>cctp-lz</span></div>
     <span class="arrow">→</span>
   </a>
@@ -205,7 +205,7 @@
   <a href="/architecture/request-lifecycle.html" class="card">
     <span class="num">09</span>
     <h2>Full request lifecycle</h2>
-    <p>End-to-end Reload Card: browser → Next.js → Express → Postgres → 0x → source chain → Base → SD3. Async past step 8.</p>
+    <p>End-to-end Reload Card: browser → Next.js → Express → Postgres → 0x → source chain → Base → Card Issuer. Async past step 8.</p>
     <div class="tags"><span>sequence</span><span>e2e</span><span>async</span></div>
     <span class="arrow">→</span>
   </a>

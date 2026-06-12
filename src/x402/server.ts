@@ -161,7 +161,7 @@ function getFacilitator(): ReturnType<typeof useFacilitator> {
  * monitors USDC balance on basescan.org/address/<addr> to see revenue
  * accumulate. Address is stable across restarts — same key, same address.
  *
- * Note: the SD3 issuer + bridge stack already use HD derivation from the
+ * Note: the Issuer issuer + bridge stack already use HD derivation from the
  * same root key with different agentIds; mirroring that pattern keeps the
  * key-management surface identical.
  */

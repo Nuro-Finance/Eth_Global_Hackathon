@@ -735,18 +735,18 @@ export function createNuroRouter(db: Pool): Router {
   router.get('/kyc/status', requireAuth, async (req, res) => {
     const userId = (req as any).user.id
     const result = await db.query(
-      'SELECT kyc_status, kyc_url, sd3_user_id FROM users WHERE id = $1',
+      'SELECT kyc_status, kyc_url, issuer_user_id FROM users WHERE id = $1',
       [userId]
     )
     const user = result.rows[0]
-    // Read-side normalization (2026-05-25): legacy DB rows can have raw SD3
+    // Read-side normalization (2026-05-25): legacy DB rows can have raw Issuer
     // labels (verified, kyc_complete, passed). Normalize to canonical
     // 'approved' so the KycBanner correctly hides for verified users.
     const normalized = normalizeKycStatus(user?.kyc_status) || 'not_started'
     res.json({
       status:    normalized,
       kycUrl:    user?.kyc_url     || null,
-      sd3UserId: user?.sd3_user_id || null,
+      issuerUserId: user?.issuer_user_id || null,
     })
   })
 
@@ -754,7 +754,7 @@ export function createNuroRouter(db: Pool): Router {
   //
   // Body (optional): { firstName?: string, lastName?: string }
   // FE's KYC modal prompts for first/last name and passes them in. We persist
-  // them on the users row (migration 028 columns) and hand them to SD3 as the
+  // them on the users row (migration 028 columns) and hand them to Issuer as the
   // legal identity. Second-time callers with stored names don't need to pass
   // anything — the stored values are used.
   router.post('/kyc/start', requireAuth, async (req, res) => {
@@ -763,18 +763,18 @@ export function createNuroRouter(db: Pool): Router {
     const lastNameIn  = typeof req.body?.lastName  === 'string' ? req.body.lastName.trim()  : ''
     try {
       const userResult = await db.query(
-        'SELECT name, email, first_name, last_name, sd3_user_id, kyc_url, kyc_status FROM users WHERE id = $1',
+        'SELECT name, email, first_name, last_name, issuer_user_id, kyc_url, kyc_status FROM users WHERE id = $1',
         [userId]
       )
       const user = userResult.rows[0]
       if (!user) return res.status(404).json({ error: 'User not found' })
 
       // Idempotent — already onboarded, return stored data
-      if (user.sd3_user_id) {
+      if (user.issuer_user_id) {
         return res.json({
           kycUrl:    user.kyc_url,
           status:    user.kyc_status || 'not_started',
-          sd3UserId: user.sd3_user_id,
+          issuerUserId: user.issuer_user_id,
         })
       }
 
@@ -790,7 +790,7 @@ export function createNuroRouter(db: Pool): Router {
         if (!lastName)  lastName  = nameParts.slice(1).join(' ') || ''
       }
       // Refuse to onboard with a nonsense name like "PlainPaper PlainPaper" —
-      // SD3 requires a real legal name and will later reject the KYC. Better
+      // Issuer requires a real legal name and will later reject the KYC. Better
       // to prompt up front than strand the user mid-flow.
       if (!firstName || !lastName) {
         return res.status(400).json({
@@ -801,8 +801,8 @@ export function createNuroRouter(db: Pool): Router {
 
       const data = await onboardUser(firstName, lastName, user.email)
 
-      const sd3UserId = data.userId
-      // SD3 returns { url, params: { userId } }. The browser lands on a bare
+      const issuerUserId = data.userId
+      // Issuer returns { url, params: { userId } }. The browser lands on a bare
       // /kyc and crashes with "Required param userId is missing" if we drop
       // params — so merge them into the URL as query string before storing.
       const kycBase   = data.kycCompletionLink?.url || null
@@ -814,26 +814,26 @@ export function createNuroRouter(db: Pool): Router {
 
       // Persist first/last name alongside KYC state so future flows (card
       // issuance, regulatory exports) don't have to re-derive. Store in both
-      // sd3_user_id + issuer_user_id for compat with existing balance/tx routes.
+      // issuer_user_id + issuer_user_id for compat with existing balance/tx routes.
       await db.query(
         `UPDATE users
-         SET sd3_user_id = $1, issuer_user_id = $2, kyc_url = $3, kyc_status = $4,
+         SET issuer_user_id = $1, kyc_url = $3, kyc_status = $4,
              first_name = COALESCE(NULLIF($5, ''), first_name),
              last_name  = COALESCE(NULLIF($6, ''), last_name)
          WHERE id = $7`,
-        [sd3UserId, sd3UserId, kycUrl, kycStatus, firstName, lastName, userId]
+        [issuerUserId, kycUrl, kycStatus, firstName, lastName, userId]
       )
 
       // Auto-create EVM deposit address so monitor watches this user immediately.
       // Migration 027 semantics: deposit_addresses.user_id holds local users.id.
-      // HD derivation still seeds from sd3UserId — existing on-chain addresses
+      // HD derivation still seeds from issuerUserId — existing on-chain addresses
       // stay stable across the migration.
       const evmRec = await getDepositAddress(userId, 'evm')
       if (!evmRec) {
-        const evmAddr = generateDepositAddress(sd3UserId)
+        const evmAddr = generateDepositAddress(issuerUserId)
         await saveDepositAddress(userId, 'evm', evmAddr)
       }
-      return res.json({ kycUrl, status: kycStatus, sd3UserId })
+      return res.json({ kycUrl, status: kycStatus, issuerUserId })
     } catch (err: any) {
       console.error('[kyc/start]', err?.response?.data || err?.message)
       return res.status(502).json({
@@ -856,7 +856,7 @@ export function createNuroRouter(db: Pool): Router {
       }
       // Get/create EVM intermediary address (monitor watches this for non-Base chains)
       // Migration 027: deposit_addresses.user_id = local users.id now.
-      // HD derivation + Issuer API calls still use issuerUserId (the SD3 UUID)
+      // HD derivation + Issuer API calls still use issuerUserId (the Issuer UUID)
       // so on-chain addresses + Issuer-side contract lookup stay stable.
       let evmRecord = await getDepositAddress(userId, 'evm')
       if (!evmRecord) {
@@ -913,8 +913,8 @@ export function createNuroRouter(db: Pool): Router {
       // balance gets stamped onto every card row, including the phantoms,
       // which trashes the deck-stack visual (all 3 cards read $1.65) AND
       // makes the FE sum lie about totals.
-      const userRes = await db.query('SELECT sd3_user_id, issuer_user_id FROM users WHERE id = $1', [userId])
-      const issuerUserId = userRes.rows[0]?.sd3_user_id || userRes.rows[0]?.issuer_user_id
+      const userRes = await db.query('SELECT issuer_user_id FROM users WHERE id = $1', [userId])
+      const issuerUserId = userRes.rows[0]?.issuer_user_id
       if (issuerUserId && result.rows.length > 0) {
         for (const card of result.rows) {
           if (!card.is_active) continue
@@ -947,12 +947,12 @@ export function createNuroRouter(db: Pool): Router {
     const userId = (req as any).user.id
     const { cardType = 'VISA' } = req.body || {}
     try {
-      const userResult = await db.query('SELECT name, sd3_user_id, kyc_status FROM users WHERE id = $1', [userId])
+      const userResult = await db.query('SELECT name, issuer_user_id, kyc_status FROM users WHERE id = $1', [userId])
       const user = userResult.rows[0]
       if (!user) return res.status(404).json({ error: 'User not found' })
 
       const cardHolder = user.name || 'Card Holder'
-      const issuerUserId = user.sd3_user_id
+      const issuerUserId = user.issuer_user_id
       const id = randomUUID()
       const cardNumber = placeholderCardNumber()
       const expiryDate = placeholderExpiryDate()
@@ -1088,7 +1088,7 @@ export function createNuroRouter(db: Pool): Router {
   // request body. Allowing client-supplied balance combined with the
   // withdrawal balance gate (line ~2774) created an exploit chain:
   // PATCH balance → spoof → withdraw real treasury USDC. The card balance
-  // is now sourced from the Issuer (SD3) only, via syncCardBalanceFromIssuer.
+  // is now sourced from the card issuer only, via syncCardBalanceFromIssuer.
   // Updating balance from any user-facing route violates the "Intent Layer
   // records intent. Execution Layer moves real money" principle.
   router.patch('/cards/:id', requireAuth, async (req, res) => {
@@ -1190,7 +1190,7 @@ export function createNuroRouter(db: Pool): Router {
            VALUES (gen_random_uuid(), 'card_freeze', $1, $2, 'skipped', NULL, $3, $4, now())`,
           [cardId, frozenState ? 'freeze' : 'unfreeze',
            `Card ${cardId} ${frozenState ? 'frozen' : 'unfrozen'} in DB only — no Issuer card ID linked`,
-           'Issuer card ID is null — card not yet provisioned at Issuer/SD3']
+           'Issuer card ID is null — card not yet provisioned at card issuer']
         ).catch(() => {})
       }
     }
@@ -1215,7 +1215,7 @@ export function createNuroRouter(db: Pool): Router {
   // measured in hours, not reveal-attack speed). Every attempt — allowed
   // or denied — appends to execution_log so we have a paper trail.
   const SECRETS_RATE_WINDOW_MS = 60 * 60 * 1000 // 1 hour
-  // Day-5 fix: bumped from 5 → 50. The original cap was set when the SD3
+  // Day-5 fix: bumped from 5 → 50. The original cap was set when the Issuer
   // reveal flow was newly shipped and we were defensive about exfil bursts;
   // in practice 5/hour is too tight even for normal user behavior (any
   // page reload re-fetches), and is debilitating when iterating on the
@@ -1298,11 +1298,11 @@ export function createNuroRouter(db: Pool): Router {
         return res.status(404).json({ error: 'Card not yet provisioned with Issuer. Complete KYC first.' })
       }
 
-      // Day-4: real reveal via SD3's encrypted secrets endpoint (RSA-OAEP +
+      // Day-4: real reveal via Issuer's encrypted secrets endpoint (RSA-OAEP +
       // fresh-per-call SessionId). Returns full PAN + CVV + MM/YY plain.
       // Falls back to metadata (masked PAN + expiry, null CVV) if reveal
       // is unavailable so the FE always renders something useful.
-      // See `.claude/skills/sd3-card-secrets/SKILL.md` for protocol.
+      // See `.claude/skills/issuer-card-secrets/SKILL.md` for protocol.
       let revealedPan: string | null = null
       let revealedCvv: string | null = null
       let revealedExpiry: string | null = null
@@ -1388,7 +1388,7 @@ export function createNuroRouter(db: Pool): Router {
       })
     } catch (err: any) {
       console.error('[GET /cards/:id/secrets]', err?.response?.data || err.message)
-      // Audit the error too — operator wants to see SD3 outage spikes.
+      // Audit the error too — operator wants to see Issuer outage spikes.
       await db
         .query(
           `INSERT INTO execution_log (entity_type, entity_id, action, status, error_message, detail)
@@ -2307,9 +2307,9 @@ export function createNuroRouter(db: Pool): Router {
   router.get('/card-transactions', requireAuth, async (req, res) => {
     const userId = (req as any).user.id
 
-    // Seamless SD3 sync: pull latest issuer transactions before serving.
+    // Seamless Issuer sync: pull latest issuer transactions before serving.
     // Rate-limited to once per 30s per user via users.last_tx_synced_at so
-    // we don't hammer SD3 on rapid FE polls. Best-effort -- on SD3 outage
+    // we don't hammer Issuer on rapid FE polls. Best-effort -- on Issuer outage
     // or transient failure we still return the existing DB rows so the
     // dashboard never goes blank. Adds ~300-800ms latency on the first
     // call after the 30s cooldown; cached calls hit DB only.
@@ -2404,7 +2404,7 @@ export function createNuroRouter(db: Pool): Router {
   router.post('/card-transactions', requireAuth, async (req, res) => {
     // S33 Tier 1 #9: gate behind SANDBOX_MODE.
     //
-    // Real card transactions arrive via the SD3 issuer webhook (debit
+    // Real card transactions arrive via the Issuer issuer webhook (debit
     // events from the card network), then `card_transactions` rows are
     // INSERTed by the webhook handler. This POST endpoint creates a row
     // WITHOUT any merchant interaction — it's pure fixture territory.
@@ -2425,7 +2425,7 @@ export function createNuroRouter(db: Pool): Router {
         error: 'sandbox_only',
         message:
           'POST /card-transactions is sandbox-only. Real card transactions ' +
-          'arrive via SD3 issuer webhooks (POST /webhooks/sd3/transaction).',
+          'arrive via card issuer webhooks (POST /issuer-webhook).',
       })
     }
     try {
@@ -2460,8 +2460,8 @@ export function createNuroRouter(db: Pool): Router {
         // Sprint D: via shared helper so every debit gets a sync log + drift alert.
         let realBalance = Number(card.balance)
         try {
-          const userRes = await db.query('SELECT sd3_user_id, issuer_user_id FROM users WHERE id = $1', [userId])
-          const issuerId = userRes.rows[0]?.sd3_user_id || userRes.rows[0]?.issuer_user_id
+          const userRes = await db.query('SELECT issuer_user_id FROM users WHERE id = $1', [userId])
+          const issuerId = userRes.rows[0]?.issuer_user_id
           if (issuerId) {
             const outcome = await syncCardBalanceFromIssuer(db, card.id, issuerId, realBalance, 'debit')
             if (outcome.newBalance !== null) {
@@ -2785,7 +2785,7 @@ export function createNuroRouter(db: Pool): Router {
       const loosePattern = `%${q}%`;
       const { rows } = await db.query(
         `SELECT id, email, name,
-                (sd3_user_id IS NOT NULL OR issuer_user_id IS NOT NULL) AS "hasCard"
+                (issuer_user_id IS NOT NULL) AS "hasCard"
          FROM users
          WHERE id <> $1
            AND (LOWER(email) = $2
@@ -3861,7 +3861,7 @@ export function createNuroRouter(db: Pool): Router {
   router.post("/kyc/webhook", async (req: any, res: any) => {
     try {
       // ── HMAC SIGNATURE VERIFICATION ──
-      const ISSUER_WEBHOOK_SECRET = process.env.ISSUER_WEBHOOK_SECRET || process.env.OWENS_WEBHOOK_SECRET
+      const ISSUER_WEBHOOK_SECRET = process.env.ISSUER_WEBHOOK_SECRET || process.env.ISSUER_WEBHOOK_SECRET
       const signature = req.headers['x-webhook-signature'] || req.headers['x-issuer-signature']
       const sourceIp = req.headers['x-forwarded-for'] || req.connection.remoteAddress || 'unknown'
       const rawBody = JSON.stringify(req.body)
@@ -3889,11 +3889,11 @@ export function createNuroRouter(db: Pool): Router {
         return res.status(401).json({ error: 'Invalid webhook signature' })
       }
 
-      const { userId, status, sd3_user_id, issuer_user_id } = req.body;
+      const { userId, status, issuer_user_id } = req.body;
       let userResult: any;
-      if (sd3_user_id || issuer_user_id) {
-        const lookupId = sd3_user_id || issuer_user_id;
-        userResult = await db.query("SELECT id FROM users WHERE sd3_user_id = $1 OR issuer_user_id = $1", [lookupId]);
+      if (issuer_user_id) {
+        const lookupId = issuer_user_id;
+        userResult = await db.query("SELECT id FROM users WHERE issuer_user_id = $1", [lookupId]);
       } else if (userId) {
         userResult = await db.query("SELECT id FROM users WHERE id = $1", [userId]);
       } else {
@@ -4474,7 +4474,7 @@ export function createNuroRouter(db: Pool): Router {
       }
 
       // ── ATOMIC BALANCE CHECK + WITHDRAWAL INSERT ──
-      // ⚠️ S32 SECURITY FIX — balance is now sourced from the Issuer (SD3)
+      // ⚠️ S32 SECURITY FIX — balance is now sourced from the card issuer
       // BEFORE the FOR UPDATE lock. Previously we trusted cards.balance which
       // could be spoofed via PATCH /cards/:id (now closed) but still: balance
       // belongs to the Execution Layer (Issuer), not the Intent Layer (DB).
@@ -4482,10 +4482,10 @@ export function createNuroRouter(db: Pool): Router {
       // than fall back to a potentially-stale local cache. Better to reject
       // a withdrawal than to leak treasury USDC on a sync glitch.
       const userIssuerRes = await db.query(
-        'SELECT sd3_user_id, issuer_user_id FROM users WHERE id = $1',
+        'SELECT issuer_user_id FROM users WHERE id = $1',
         [userId],
       );
-      const issuerUserId = userIssuerRes.rows[0]?.sd3_user_id || userIssuerRes.rows[0]?.issuer_user_id;
+      const issuerUserId = userIssuerRes.rows[0]?.issuer_user_id;
       if (!issuerUserId) {
         return res.status(403).json({ error: 'Card not provisioned with Issuer (KYC required)' });
       }
@@ -4713,23 +4713,23 @@ export function createNuroRouter(db: Pool): Router {
 
   // ─── Buy 1: Card balance → Crypto wallet (Session 28, Phase 8a) ──────────────
   //
-  // Debits user's SD3 card balance + transfers USDC from Nuro Fee Vault
+  // Debits user's Issuer card balance + transfers USDC from Nuro Fee Vault
   // (deployer wallet on Base) to the user's wallet on the destination chain.
   //
-  // Flag-gated by CONFIG.BUY_1_ENABLED — returns 503 until Owen confirms SD3
+  // Flag-gated by CONFIG.BUY_1_ENABLED — returns 503 until card issuer confirms API
   // card-debit API is live + Nuro seeds sufficient Fee Vault liquidity.
   //
   // Non-atomic sequence, order matters (see commit e530f51 design note):
   //   1. Validate input + user state + flag + Fee Vault reserve
   //   2. Acquire pg_advisory lock on user_id (prevents double-debit via retry)
-  //   3. SD3 debit card (FIRST — failure here = user loses nothing)
+  //   3. Issuer debit card (FIRST — failure here = user loses nothing)
   //   4. On-chain USDC transfer from Fee Vault → user's wallet
   //      • destChain=8453 (Base): direct usdc.transfer()
   //      • else: cctpBurnAndMint(Base → destChain)
   //   5. Write transactions row status='confirmed' on success
   //
   // Mid-flight failure recovery:
-  //   • SD3 debit succeeded + on-chain transfer failed → transactions.status =
+  //   • Issuer debit succeeded + on-chain transfer failed → transactions.status =
   //     'debited_pending_transfer'. Operator reconciliation either retries
   //     transfer OR calls issuers.creditCard() to refund the card.
   //
@@ -4738,7 +4738,7 @@ export function createNuroRouter(db: Pool): Router {
     if (!CONFIG.BUY_1_ENABLED) {
       return res.status(503).json({
         error: 'Buy 1 not yet enabled',
-        reason: 'Awaiting SD3 card-debit API confirmation from partner.',
+        reason: 'Awaiting Issuer card-debit API confirmation from partner.',
       });
     }
 
@@ -4777,7 +4777,7 @@ export function createNuroRouter(db: Pool): Router {
       if (!issuer_user_id || !issuer_card_id) {
         return res.status(400).json({ error: 'Card not fully provisioned on issuer side.' });
       }
-      // ⚠️ S32 SECURITY FIX — read balance from Issuer (SD3), not local DB.
+      // ⚠️ S32 SECURITY FIX — read balance from card issuer, not local DB.
       // Same fix class as POST /withdrawals: local cards.balance is a cache,
       // not authoritative. Refuse the spend rather than fall back to a
       // possibly-stale cache if Issuer is unreachable.
@@ -4801,7 +4801,7 @@ export function createNuroRouter(db: Pool): Router {
 
       // S33 Tier 1 #4: HELM-105 value cap on buy-from-card. The Issuer
       // debit + on-chain transfer happen further down; the cap fires
-      // before either so a value-blown call never starts the SD3 debit.
+      // before either so a value-blown call never starts the Issuer debit.
       // chainId is the user's destination (where the USDC lands).
       await enforceTxCap({
         source: 'user-buy-from-card',
@@ -4860,12 +4860,12 @@ export function createNuroRouter(db: Pool): Router {
         [txId, userId, destChain, amountNum, Date.now()]
       );
 
-      // 5. SD3 debit — the reversible step. If this throws, user loses nothing.
+      // 5. Issuer debit — the reversible step. If this throws, user loses nothing.
       let debitTxId: string | undefined;
       try {
         const debit = await debitCard(issuer_card_id, amountCents, idempotencyKey);
         debitTxId = debit.transactionId;
-        console.log(`[buy-from-card] SD3 debit ok — user=${userId} card=${issuer_card_id} amount=$${amountNum.toFixed(2)} sd3_tx=${debitTxId}`);
+        console.log(`[buy-from-card] Issuer debit ok — user=${userId} card=${issuer_card_id} amount=$${amountNum.toFixed(2)} issuer_tx=${debitTxId}`);
       } catch (err: any) {
         lockClient.release();
         const status = err?.response?.status;
@@ -4873,14 +4873,14 @@ export function createNuroRouter(db: Pool): Router {
           `UPDATE transactions SET status = 'failed' WHERE id = $1`,
           [txId]
         ).catch(() => {});
-        console.error(`[buy-from-card] SD3 debit FAILED — user=${userId} status=${status} msg=${err.message?.slice(0,100)}`);
+        console.error(`[buy-from-card] Issuer debit FAILED — user=${userId} status=${status} msg=${err.message?.slice(0,100)}`);
         if (status === 404) {
           return res.status(503).json({
-            error: 'SD3 card-debit endpoint not yet available. Partner confirmation pending.',
+            error: 'Issuer card-debit endpoint not yet available. Partner confirmation pending.',
           });
         }
         if (status === 402) {
-          return res.status(400).json({ error: 'Insufficient card balance (SD3 rejected).' });
+          return res.status(400).json({ error: 'Insufficient card balance (Issuer rejected).' });
         }
         return res.status(502).json({ error: 'Card debit failed', detail: err.message?.slice(0, 100) });
       }
@@ -4910,14 +4910,14 @@ export function createNuroRouter(db: Pool): Router {
         }
         console.log(`[buy-from-card] On-chain transfer ok — tx=${onChainTxHash} chain=${destChain}`);
       } catch (err: any) {
-        // 7a. Mid-flight failure — SD3 debited but on-chain failed.
+        // 7a. Mid-flight failure — Issuer debited but on-chain failed.
         // Mark the row distinctly for manual reconciliation.
         await lockClient.query(
           `UPDATE transactions SET status = 'debited_pending_transfer', tx_hash = $1 WHERE id = $2`,
-          [`sd3:${debitTxId}`, txId]
+          [`issuer:${debitTxId}`, txId]
         ).catch(() => {});
         await reportError('execution', 'buy1_mid_flight_transfer_failed', userId,
-          `SD3 debit $${amountNum.toFixed(2)} succeeded (sd3_tx=${debitTxId}) but on-chain transfer failed to chain ${destChain}. MANUAL RECONCILIATION REQUIRED: either retry transfer OR creditCard to refund. tx_id=${txId}`,
+          `Issuer debit $${amountNum.toFixed(2)} succeeded (issuer_tx=${debitTxId}) but on-chain transfer failed to chain ${destChain}. MANUAL RECONCILIATION REQUIRED: either retry transfer OR creditCard to refund. tx_id=${txId}`,
           err
         );
         lockClient.release();
@@ -4937,7 +4937,7 @@ export function createNuroRouter(db: Pool): Router {
       await db.query(
         `INSERT INTO execution_log (id, entity_type, entity_id, action, status, tx_hash, detail, created_at)
          VALUES (gen_random_uuid(), 'buy1', $1, 'card_to_wallet', 'success', $2, $3, now())`,
-        [txId, onChainTxHash, `user=${userId} card=${issuer_card_id} amount=$${amountNum.toFixed(2)} dest_chain=${destChain} dest=${destAddress} sd3_tx=${debitTxId}`]
+        [txId, onChainTxHash, `user=${userId} card=${issuer_card_id} amount=$${amountNum.toFixed(2)} dest_chain=${destChain} dest=${destAddress} issuer_tx=${debitTxId}`]
       ).catch(() => {});
 
       res.json({
@@ -4947,7 +4947,7 @@ export function createNuroRouter(db: Pool): Router {
         destAddress,
         status: 'confirmed',
         onChainTxHash,
-        sd3TransactionId: debitTxId,
+        issuerTransactionId: debitTxId,
       });
 
     } catch (err: any) {
@@ -5171,7 +5171,7 @@ export function createNuroRouter(db: Pool): Router {
       if (recipientEmail) {
         // P2P: find recipient user by email
         const recipientUser = await db.query(
-          'SELECT id, name, email, sd3_user_id, issuer_user_id FROM users WHERE email = $1',
+          'SELECT id, name, email, issuer_user_id FROM users WHERE email = $1',
           [recipientEmail.trim().toLowerCase()]
         )
         if (!recipientUser.rows.length) {
@@ -5181,7 +5181,7 @@ export function createNuroRouter(db: Pool): Router {
         recipientUserId = ru.id
         resolvedRecipientName = ru.name || recipientEmail
         resolvedRecipientAccount = recipientEmail.trim()
-        recipientIssuerUserId = ru.sd3_user_id || ru.issuer_user_id
+        recipientIssuerUserId = ru.issuer_user_id
 
         // Resolve target address based on destination
         if (destination === 'wallet') {
@@ -8047,23 +8047,23 @@ export function createNuroRouter(db: Pool): Router {
     }
   })
 
-  // ─── SD3 TRANSACTION SYNC DIAGNOSTIC (S35 M11) ───────────────────────────
+  // ─── Issuer TRANSACTION SYNC DIAGNOSTIC (S35 M11) ───────────────────────────
   // Why this exists: when a user reports "balance synced but transactions
   // didn't", the cron-path sync only logs counts (inserted/updated/skipped).
-  // We need to see WHICH SD3 items got rejected and WHY. This endpoint runs a
+  // We need to see WHICH Issuer items got rejected and WHY. This endpoint runs a
   // forced full-pull sync with diagnostics on, returning per-item skip reasons
-  // + truncated raw SD3 payloads. Admin-key gated — never expose externally.
+  // + truncated raw Issuer payloads. Admin-key gated — never expose externally.
 
   router.post('/admin/api/issuer-tx-diagnose', requireAuthOrAdminKey, async (req, res) => {
     try {
       const userId = String(req.body?.userId || (req as any).user?.id || '').trim()
       if (!userId) return res.status(400).json({ error: 'userId required' })
 
-      // First, sanity-check: does this user have an SD3 user id and at least
+      // First, sanity-check: does this user have an Issuer user id and at least
       // one card? Without these the sync will short-circuit and we won't see
       // anything useful.
       const u = await db.query(
-        `SELECT id, sd3_user_id, issuer_user_id, last_tx_synced_at
+        `SELECT id, issuer_user_id, last_tx_synced_at
          FROM users WHERE id = $1 LIMIT 1`,
         [userId]
       )
@@ -8083,7 +8083,7 @@ export function createNuroRouter(db: Pool): Router {
       res.json({
         user: {
           id: u.rows[0].id,
-          sd3UserId: u.rows[0].sd3_user_id || u.rows[0].issuer_user_id || null,
+          issuerUserId: u.rows[0].issuer_user_id || null,
           lastTxSyncedAt: u.rows[0].last_tx_synced_at,
         },
         cardsLinked: cards.rows.map((r: any) => ({
@@ -8679,7 +8679,7 @@ function rowToCardControls(r: any) {
 function rowToCard(r: any) {
   // S33 Tier 0 #2: cardNumber field on the API surface now carries the
   // MASKED form ('•••• 1234'). Full PAN is only ever delivered via
-  // /cards/:id/secrets which proxies SD3 directly under rate-limit + audit
+  // /cards/:id/secrets which proxies Issuer directly under rate-limit + audit
   // (Tier 0 #3). The FE's existing `c.cardNumber || c.card_number` fallback
   // chains continue to work — they just receive masked values now.
   const last4 = r.card_last_4 || (r.card_number ? String(r.card_number).slice(-4) : null)
@@ -8696,14 +8696,14 @@ function rowToCard(r: any) {
     cardName:   r.card_name ?? null,
     alertEnabled: r.alert_enabled ?? true,
     spendThreshold: r.spend_threshold ? parseFloat(r.spend_threshold) : 500,
-    // Day-4 fix: expose whether this card is linked to an SD3 issuer card.
+    // Day-4 fix: expose whether this card is linked to an Issuer issuer card.
     // FE uses this to compute the total wallet balance from REAL cards only —
     // phantom deck-stack cards have a balance for visual purposes but should
     // NOT be summed into the displayed account total.
     isIssuerLinked: !!r.issuer_card_id,
     // Session 27 — balance freshness metadata so FE can render a
     // "last synced X ago" indicator. `balance_synced_at` reflects the
-    // last SUCCESSFUL SD3 balance fetch; if rate-limited (429/503), the
+    // last SUCCESSFUL Issuer balance fetch; if rate-limited (429/503), the
     // timestamp stays stale and balance_source stays 'issuer_sync:*'.
     balanceSyncedAt: r.balance_synced_at ?? null,
     balanceSource:   r.balance_source ?? null,
@@ -8741,7 +8741,7 @@ function rowToTransaction(r: any) {
     sourceChain: r.source_chain ?? null,
     destChain:   r.dest_chain ?? null,
     token:       r.token ?? null,
-    // Sprint 2.4 — SD3 Visa-spend metadata
+    // Sprint 2.4 — Issuer Visa-spend metadata
     merchantName:        r.merchant_name ?? null,
     merchantCategoryRaw: r.merchant_category_raw ?? null,
     transactionType:     r.transaction_type ?? null,

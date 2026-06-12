@@ -53,7 +53,7 @@ WITH expected_schema(table_name, column_name, expected_type) AS (VALUES
 
   ('users',               'id',                  'character varying'),
   ('users',               'payout_destination',  'character varying'),
-  ('users',               'sd3_user_id',         'text'),              -- VERIFIED: text on prod (not VARCHAR despite some migration declarations)
+  ('users',               'issuer_user_id',         'text'),              -- VERIFIED: text on prod (not VARCHAR despite some migration declarations)
 
   ('cards',               'id',                  'character varying'),
   ('cards',               'user_id',             'character varying'),
@@ -108,7 +108,7 @@ WITH expected_schema(table_name, column_name, expected_type) AS (VALUES
   ('agent_profit_sweeps','id','character varying'),('agent_profit_sweeps','agent_id','uuid'),
   ('agent_profit_sweeps','user_id','character varying'),('agent_profit_sweeps','amount','numeric'),
   ('agent_profit_sweeps','status','character varying'),
-  ('users','id','character varying'),('users','payout_destination','character varying'),('users','sd3_user_id','text'),
+  ('users','id','character varying'),('users','payout_destination','character varying'),('users','issuer_user_id','text'),
   ('cards','id','character varying'),('cards','user_id','character varying'),('cards','balance','numeric'),
   ('card_settlements','id','uuid'),('card_settlements','user_id','character varying'),
   ('card_settlements','amount','numeric'),('card_settlements','status','character varying'),

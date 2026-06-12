@@ -2,7 +2,7 @@
 -- 041 — Cards: add card_last_4, retire raw PAN reads (S33 Tier 0 #2)
 --
 -- The cards.card_number column was historically populated with the full PAN
--- pulled from SD3 on /cards/:id/secrets reveals. Even with admin masking
+-- pulled from Issuer on /cards/:id/secrets reveals. Even with admin masking
 -- (Tier 0 #1) and pre-revealed sandbox cards being placeholders, the bare
 -- existence of full PANs at rest expands PCI scope across every backup,
 -- DB dump, and developer environment that touches the table.
@@ -23,7 +23,7 @@
 -- migrate.
 --
 -- Full PAN access continues to flow through GET /cards/:id/secrets which
--- proxies SD3 directly (rate-limited + audit-logged per Tier 0 #3); the
+-- proxies Issuer directly (rate-limited + audit-logged per Tier 0 #3); the
 -- DB never needs to hold the full PAN to satisfy any product feature.
 -- ─────────────────────────────────────────────────────────────────────────────
 

@@ -21,7 +21,7 @@
 -- handles partial unique indexes inconsistently across versions; better to
 -- have the recovery be unconditional.
 
--- ── card_transactions: idempotency key for SD3 sync upsert ─────────────────
+-- ── card_transactions: idempotency key for Issuer sync upsert ─────────────────
 -- This is THE one. Without it, INSERT ... ON CONFLICT (issuer_transaction_id)
 -- DO NOTHING throws and every sync row fails atomically.
 --
@@ -41,19 +41,19 @@ CREATE UNIQUE INDEX uq_card_transactions_issuer_tx_id
   ON card_transactions (issuer_transaction_id);
 
 -- ── card_transactions: per-user lookup helper ──────────────────────────────
--- Non-unique. Speeds up "what SD3 transactions has user X seen" queries
+-- Non-unique. Speeds up "what Issuer transactions has user X seen" queries
 -- without a full table scan, used by the sync watermark + admin diagnostic.
 CREATE INDEX IF NOT EXISTS idx_card_transactions_user_issuer
   ON card_transactions (user_id, issuer_transaction_id)
   WHERE issuer_transaction_id IS NOT NULL;
 
--- ── issuer_webhook_events: SD3-Webhook-Id dedup ────────────────────────────
--- SD3 retries deliveries on 5xx. Without this index, retried webhooks would
+-- ── issuer_webhook_events: X-Issuer-Webhook-Id dedup ────────────────────────────
+-- Issuer retries deliveries on 5xx. Without this index, retried webhooks would
 -- create duplicate event rows, leading to double-processing of a single
 -- transaction.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_issuer_webhook_sd3_id
-  ON issuer_webhook_events (sd3_webhook_id)
-  WHERE sd3_webhook_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_issuer_webhook_delivery_id
+  ON issuer_webhook_events (issuer_delivery_id)
+  WHERE issuer_delivery_id IS NOT NULL;
 
 -- ── Schema audit suggestion ────────────────────────────────────────────────
 -- After applying this migration, run a full index audit comparing local-dev

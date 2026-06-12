@@ -35,7 +35,7 @@ flowchart LR
         Zerox["0x Aggregator v2"]
         Circle["Circle CCTP"]
         LZ["LayerZero V2"]
-        SD3["SD3 Issuer"]
+        Issuer["Card Issuer"]
     end
 
     subgraph Content["📣 Content platforms"]
@@ -99,12 +99,12 @@ flowchart LR
   </div>
 
   <div class="service-card live">
-    <div class="service-title">SD3 Issuer <span class="service-badge badge-live">live</span></div>
+    <div class="service-title">Card Issuer <span class="service-badge badge-live">live</span></div>
     <div class="service-purpose">Visa card issuance, KYC, balance sync, card-transaction webhooks.</div>
     <div class="service-meta">
       <dt>Endpoints</dt><dd><code>POST /users</code>, <code>GET /balances</code>, <code>POST /cards/:id/freeze</code>, inbound webhooks</dd>
       <dt>Auth</dt><dd>Bearer token + signed webhook HMAC</dd>
-      <dt>Contacts</dt><dd>Owen · Matt (SD3)</dd>
+      <dt>Contacts</dt><dd>Issuer ops</dd>
       <dt>Reconciler</dt><dd><code>issuer_sync</code> polls <code>GET /balances</code> if webhook missed — catches dropped events</dd>
     </div>
   </div>

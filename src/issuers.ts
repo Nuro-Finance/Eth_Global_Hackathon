@@ -4,14 +4,14 @@ import { CONFIG } from './config'
 import { IssuerContract } from './types'
 
 /**
- * SD3's published RSA public key for card-secret reveals (production — only
+ * Issuer's published RSA public key for card-secret reveals (production — only
  * environment that exists). 1024-bit RSA, used with RSA-OAEP / SHA-1 padding.
  *
- * Sourced directly from SD3 docs (Owen, 2026-05-08). Full integration spec
- * lives in `.claude/skills/sd3-card-secrets/SKILL.md`. Do NOT change padding
+ * Sourced from card issuer integration docs. Full integration spec
+ * lives in internal issuer-card-secrets skill docs. Do NOT change padding
  * or hash — SHA-256 returns 400 "Failed to Decrypt Session ID".
  */
-const SD3_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
+const ISSUER_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCeZ9uCoxi2XvOw1VmvVLo88TLk
 GE+OO1j3fa8HhYlJZZ7CCIAsaCorrU+ZpD5PUTnmME3DJk+JyY1BB3p8XI+C5uno
 QucrbxFbkM1lgR10ewz/LcuhleG0mrXL/bzUZbeJqI6v3c9bXvLPKlsordPanYBG
@@ -28,7 +28,7 @@ export interface OnboardResponse {
 }
 
 const onboardClient = axios.create({
-    baseURL: 'https://rocket.sd3.gg/api/proxy',
+    baseURL: CONFIG.ISSUER_API_BASE,
     headers: { 'x-api-key': CONFIG.ISSUER_API_KEY },
 })
 
@@ -37,11 +37,7 @@ const issuingClient = axios.create({
     headers: { 'x-api-key': CONFIG.ISSUER_API_KEY },
 })
 
-// Helm HELM-101 — observe outbound traffic to SD3 hosts. Observe-only
-// unless HELM_EGRESS_ENFORCE=on. Both rocket.sd3.gg and CONFIG.ISSUER_API_BASE
-// (rocket.sd3.gg) are on the default allowlist, so legitimate traffic
-// won't trip events. Lazy require keeps this safe in test/standalone runs
-// where heimdall isn't booted.
+// Helm HELM-101 — observe outbound traffic to issuer API hosts.
 try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { instrumentAxios } = require('./helm')
@@ -75,7 +71,7 @@ export interface IssuerCardDetails {
   status: string
 }
 
-// ─── LIST OWEN CARDS ─────────────────────────────────────────────────────────
+// ─── LIST ISSUER CARDS ───────────────────────────────────────────────────────
 // Fetch all cards that exist for an Issuer user. Use this BEFORE createCard
 // to check if a card already exists — Issuer limits 1 card per user.
 
@@ -120,17 +116,17 @@ export async function freezeCard(cardId: string, freeze: boolean): Promise<void>
   })
 }
 
-// ─── SD3 CARD DEBIT / CREDIT (Buy 1 — Session 28) ────────────────────────────
-// Conventional REST endpoints; actual SD3 path may differ — Owen conversation
-// pending. The helper calls the most likely path; if SD3 uses a different
+// ─── Issuer CARD DEBIT / CREDIT (Buy 1 — Session 28) ────────────────────────────
+// Conventional REST endpoints; actual Issuer path may differ — Issuer ops conversation
+// pending. The helper calls the most likely path; if Issuer uses a different
 // shape (e.g. POST /transactions with type='debit'), swap this implementation
 // without changing the call sites.
 //
 // Throws with err.response populated so callers can distinguish:
-//   404 → endpoint doesn't exist on SD3 side (Buy 1 impossible until Owen confirms)
+//   404 → endpoint doesn't exist on Issuer side (Buy 1 impossible until Issuer ops confirms)
 //   400 → bad params (amount, etc.)
 //   402 → insufficient card balance
-//   500 → SD3 internal error
+//   500 → Issuer internal error
 //   network → timeout / DNS / no response
 
 export interface DebitResult {
@@ -153,7 +149,7 @@ export async function debitCard(
     {
       amount: amountCents,
       // Idempotency key prevents double-debit if we retry due to timeout.
-      // SD3 should recognize this key and return the original response on retry.
+      // Issuer should recognize this key and return the original response on retry.
       idempotencyKey,
       description: 'Nuro Buy 1 — card balance → crypto wallet',
     }
@@ -163,7 +159,7 @@ export async function debitCard(
 
 /**
  * Credit an amount BACK to the user's card (reverse of debitCard).
- * Used for reconciliation when Buy 1 mid-flight fails (SD3 debit succeeded
+ * Used for reconciliation when Buy 1 mid-flight fails (Issuer debit succeeded
  * but on-chain transfer failed) — refund the user's card balance so they're
  * not out the money. Operator-triggered, not user-facing.
  */
@@ -184,7 +180,7 @@ export async function creditCard(
   return response.data
 }
 
-// ─── GET OWEN USER STATUS ────────────────────────────────────────────────────
+// ─── GET ISSUER USER STATUS ──────────────────────────────────────────────────
 // Check if Issuer user exists and their application/KYC status
 
 export async function getIssuerUserStatus(issuerUserId: string): Promise<{
@@ -231,7 +227,7 @@ export async function getUserBaseDepositAddress(userId: string): Promise<string 
     }
 }
 
-// ─── OWEN BALANCE SYNC ──────────────────────────────────────────────────────
+// ─── ISSUER BALANCE SYNC ────────────────────────────────────────────────────
 // Card balance is READ ONLY from Issuer. This function fetches the real balance
 // from Issuer's API. Returns balance in CENTS (divide by 100 for USD).
 
@@ -257,7 +253,7 @@ export async function syncIssuerBalance(issuerUserId: string): Promise<number | 
 // Fetch real card transactions from Issuer's system. These are the REAL
 // spend/deposit events that happened through the Visa card network.
 //
-// Supports cursor pagination and since-timestamp filtering per SD3 Integration
+// Supports cursor pagination and since-timestamp filtering per Issuer Integration
 // Guide (postedAfter / cursor / limit). Legacy shape (array return) preserved
 // via getIssuerTransactions(); callers needing pagination use getIssuerTransactionsPage().
 
@@ -278,7 +274,7 @@ export async function getIssuerTransactionsPage(
 
         const response = await issuingClient.get(`/transactions`, { params })
         const data = response.data || {}
-        // SD3 responses observed as either { transactions: [], cursor } or { items: [], cursor } or plain array
+        // Issuer responses observed as either { transactions: [], cursor } or { items: [], cursor } or plain array
         const items = data.transactions || data.items || (Array.isArray(data) ? data : [])
         const nextCursor = data.cursor || data.nextCursor || null
         return { items, nextCursor }
@@ -299,7 +295,7 @@ export async function getIssuerTransactions(issuerUserId: string, limit: number 
     return page.items
 }
 
-// ─── OWEN CARD NUMBER (REAL) ─────────────────────────────────────────────────
+// ─── ISSUER CARD NUMBER (REAL) ───────────────────────────────────────────────
 // Card numbers ALWAYS come from Issuer. We NEVER generate them locally.
 // This function fetches the real PAN from Issuer using the cardId.
 
@@ -308,7 +304,7 @@ export async function getIssuerCardNumber(issuerCardId: string): Promise<{ cardN
         const response = await issuingClient.get(`/cards/${issuerCardId}`)
         const data = response.data ?? {}
 
-        // SD3's metadata endpoint (`GET /cards/:id`) deliberately does NOT return
+        // Issuer's metadata endpoint (`GET /cards/:id`) deliberately does NOT return
         // the full PAN or CVV — that's PCI-by-design, secrets only flow via the
         // RSA-OAEP / AES-128-GCM session-encrypted reveal endpoint. What it
         // DOES return is `last4`, `expirationMonth`, `expirationYear`. Earlier
@@ -317,7 +313,7 @@ export async function getIssuerCardNumber(issuerCardId: string): Promise<{ cardN
         // m-dashes for everything. Now we surface what the metadata endpoint
         // actually has — masked PAN with the real last4 and a properly
         // formatted MM/YY expiry — and leave CVV null until the reveal flow
-        // ships (Owen's RSA + AES-GCM protocol).
+        // ships (Issuer ops's RSA + AES-GCM protocol).
         const last4 = data.last4 ? String(data.last4) : null
         const expiry = (data.expirationMonth && data.expirationYear)
             ? `${String(data.expirationMonth).padStart(2, '0')}/${String(data.expirationYear).slice(-2)}`
@@ -337,29 +333,29 @@ export async function getIssuerCardNumber(issuerCardId: string): Promise<{ cardN
 }
 
 /**
- * Generate a fresh SessionId for SD3's RSA-OAEP-gated reveal endpoints
+ * Generate a fresh SessionId for Issuer's RSA-OAEP-gated reveal endpoints
  * (`/cards/:id/secrets`, `/cards/:id/pin`).
  *
- * Protocol (per SD3 docs — see `.claude/skills/sd3-card-secrets/SKILL.md`):
+ * Protocol (per Issuer docs — see `.claude/skills/issuer-card-secrets/SKILL.md`):
  *   1. Random 16 bytes → 32-char hex
  *   2. Base64-encode the hex *string* (UTF-8) — yes, base64 of a hex string,
  *      not base64 of the raw 16 bytes. Counterintuitive but required.
- *   3. RSA-OAEP / SHA-1 encrypt those base64 bytes with SD3's public key
+ *   3. RSA-OAEP / SHA-1 encrypt those base64 bytes with Issuer's public key
  *   4. Base64 the ciphertext → that's the SessionId header value
  *
  * The returned `secretKey` is preserved in case the response comes back
- * AES-128-GCM-encrypted (Owen mentioned this shape once though the official
+ * AES-128-GCM-encrypted (Issuer ops mentioned this shape once though the official
  * docs show plaintext). If we ever see ciphertext responses, key =
  * Buffer.from(secretKey, 'hex'), tag = last 16 bytes of base64-decoded
  * payload.
  */
 function generateSessionId(): { secretKey: string; sessionId: string } {
-    const pub = createPublicKey(SD3_PUBLIC_KEY_PEM)
+    const pub = createPublicKey(ISSUER_PUBLIC_KEY_PEM)
     const secretKey = randomBytes(16).toString('hex')              // 32-char hex
     // Day-4 fix: HEX-DECODE the secretKey to 16 raw bytes, THEN base64.
     // Earlier (incorrect) version UTF-8-encoded the 32-char hex string and
     // base64'd those 32 bytes, which produced a different value than what
-    // SD3's server reconstructs after RSA-decrypt → AES-GCM fails the auth
+    // Issuer's server reconstructs after RSA-decrypt → AES-GCM fails the auth
     // tag check with "Unsupported state or unable to authenticate data".
     const secretB64 = Buffer.from(secretKey, 'hex').toString('base64')
     const ct = publicEncrypt(
@@ -377,9 +373,9 @@ export interface IssuerCardSecrets {
 }
 
 /**
- * AES-128-GCM decrypt a single SD3-encrypted secret field.
+ * AES-128-GCM decrypt a single Issuer-encrypted secret field.
  *
- * Wire format (per Owen, verified against live API 2026-05-08):
+ * Wire format (per Issuer ops, verified against live API 2026-05-08):
  *   { "iv": "<base64>", "data": "<base64>" }
  *   - iv: base64-encoded 16-byte IV
  *   - data: base64-encoded (ciphertext || authTag) — auth tag is the LAST
@@ -409,7 +405,7 @@ function decryptCardSecret(secretKeyHex: string, payload: { iv: string; data: st
 interface SecretsApiResponse {
     encryptedPan?: { iv: string; data: string }
     encryptedCvc?: { iv: string; data: string }
-    // Plaintext fallback shape some SD3 docs reference — we accept either
+    // Plaintext fallback shape some Issuer docs reference — we accept either
     // and prefer encrypted when both shapes appear.
     pan?: string
     cvv?: string
@@ -418,7 +414,7 @@ interface SecretsApiResponse {
 }
 
 /**
- * Fetch the full PAN / CVV from SD3's encrypted reveal endpoint.
+ * Fetch the full PAN / CVV from Issuer's encrypted reveal endpoint.
  * Generates a fresh SessionId per call (one-shot tokens, never reused).
  *
  * Note: the secrets endpoint does NOT return expiry. Pair this with
@@ -449,7 +445,7 @@ export async function getIssuerCardSecrets(issuerCardId: string): Promise<Issuer
             return { pan, cvv, expMonth: '', expYear: '' }
         }
 
-        // Plaintext-shape fallback (what SD3's official docs claim)
+        // Plaintext-shape fallback (what Issuer's official docs claim)
         if (data.pan && data.cvv) {
             return {
                 pan: data.pan,

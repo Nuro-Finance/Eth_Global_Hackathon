@@ -86,8 +86,6 @@ const nextConfig = {
       // bare-trailing-slash URLs because it doesn't auto-serve subdir
       // index.html in production. Pattern matches anything that's NOT
       // a file (no dot in segment) so /skills/manifest.json passes through.
-      { source: '/skills/helm-threat-intel', destination: '/skills/helm-threat-intel/index.html' },
-      { source: '/skills/helm-threat-intel/', destination: '/skills/helm-threat-intel/index.html' },
       { source: '/skills/huginn-counsel', destination: '/skills/huginn-counsel/index.html' },
       { source: '/skills/huginn-counsel/', destination: '/skills/huginn-counsel/index.html' },
       { source: '/skills/markets-resolved', destination: '/skills/markets-resolved/index.html' },

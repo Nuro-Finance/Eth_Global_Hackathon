@@ -7,7 +7,7 @@
 -- 1. execution_log table — central audit trail for all execution events
 CREATE TABLE IF NOT EXISTS execution_log (
     id              UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    entity_type     VARCHAR(30) NOT NULL,   -- card_transaction | market_position | market_payout | owen_sync | error
+    entity_type     VARCHAR(30) NOT NULL,   -- card_transaction | market_position | market_payout | issuer_sync | error
     entity_id       VARCHAR(100) NOT NULL,  -- ID of the entity being processed
     action          VARCHAR(50) NOT NULL,   -- verify_deposit | execute_bet | execute_payout | balance_sync | sweep
     status          VARCHAR(20) NOT NULL,   -- success | failed | skipped
@@ -36,7 +36,7 @@ ALTER TABLE markets ADD COLUMN IF NOT EXISTS escrow_address VARCHAR(42);
 ALTER TABLE card_transactions ADD COLUMN IF NOT EXISTS execution_tx_hash VARCHAR(100);
 ALTER TABLE card_transactions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
 
--- 5. cards: add balance sync timestamp (so we know when balance was last read from Owen)
+-- 5. cards: add balance sync timestamp (so we know when balance was last read from Issuer ops)
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS balance_synced_at TIMESTAMPTZ;
 
 -- 6. transfers: add execution tracking

@@ -387,10 +387,7 @@ export default function PrivacyDataContent() {
                 size="sm"
                 className="w-full sm:w-[120px] rounded-[var(--radius-sm)] text-[12px] h-8"
                 onClick={() =>
-                  window.open(
-                    "/sd3-docs/SD3_Technologies_Privacy_Policy.pdf",
-                    "_blank"
-                  )
+                  window.open("https://nuro.finance/privacy", "_blank", "noopener,noreferrer")
                 }
               >
                 View

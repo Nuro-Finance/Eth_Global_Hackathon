@@ -54,9 +54,9 @@ fire() {
   status=$(curl -sS -o /tmp/issuer-webhook-resp.json -w "%{http_code}" \
     -X POST "$BASE_URL/issuer-webhook" \
     -H "Content-Type: application/json" \
-    -H "SD3-Signature: $sig" \
-    -H "SD3-Webhook-Id: $webhook_id" \
-    -H "SD3-Partner-API: test-partner" \
+    -H "X-Issuer-Signature: $sig" \
+    -H "X-Issuer-Webhook-Id: $webhook_id" \
+    -H "X-Issuer-Partner-API: test-partner" \
     --data "$body")
 
   echo "HTTP $status"
@@ -80,8 +80,8 @@ spend_body='{
       "merchantName": "Blue Bottle Coffee",
       "merchantCategory": "5812",
       "status": "completed",
-      "cardId": "card_test_sd3_001",
-      "userId": "user_test_sd3_001",
+      "cardId": "card_test_issuer_001",
+      "userId": "user_test_issuer_001",
       "authorizedAt": "2026-04-16T12:00:00Z",
       "postedAt": "2026-04-16T12:00:05Z"
     }
@@ -101,8 +101,8 @@ fee_body='{
       "currency": "USD",
       "merchantName": "Issuer Fee",
       "status": "completed",
-      "cardId": "card_test_sd3_001",
-      "userId": "user_test_sd3_001",
+      "cardId": "card_test_issuer_001",
+      "userId": "user_test_issuer_001",
       "postedAt": "2026-04-16T12:00:10Z"
     }
   },
@@ -121,8 +121,8 @@ payment_body='{
       "currency": "USD",
       "merchantName": "Card Top-Up",
       "status": "completed",
-      "cardId": "card_test_sd3_001",
-      "userId": "user_test_sd3_001",
+      "cardId": "card_test_issuer_001",
+      "userId": "user_test_issuer_001",
       "postedAt": "2026-04-16T12:00:15Z"
     }
   },
@@ -134,7 +134,7 @@ application_body='{
   "type": "application",
   "action": "updated",
   "data": {
-    "userId": "user_test_sd3_001",
+    "userId": "user_test_issuer_001",
     "applicationStatus": "approved"
   },
   "timestamp": "2026-04-16T12:00:20Z"
@@ -145,9 +145,9 @@ card_body='{
   "type": "card",
   "action": "created",
   "data": {
-    "id": "card_test_sd3_999",
-    "cardId": "card_test_sd3_999",
-    "userId": "user_test_sd3_001",
+    "id": "card_test_issuer_999",
+    "cardId": "card_test_issuer_999",
+    "userId": "user_test_issuer_001",
     "type": "virtual",
     "status": "active"
   },
@@ -168,7 +168,7 @@ unknown_card_body='{
       "merchantCategory": "5999",
       "status": "completed",
       "cardId": "card_does_not_exist_xyz",
-      "userId": "user_test_sd3_001",
+      "userId": "user_test_issuer_001",
       "postedAt": "2026-04-16T12:00:30Z"
     }
   },
@@ -219,7 +219,7 @@ echo ""
 echo "  SELECT signature_verified, endpoint, received_at FROM webhook_verifications"
 echo "    ORDER BY received_at DESC LIMIT 10;"
 echo ""
-echo "  SELECT sd3_webhook_id, event_type, processed, process_result FROM issuer_webhook_events"
+echo "  SELECT issuer_delivery_id, event_type, processed, process_result FROM issuer_webhook_events"
 echo "    ORDER BY created_at DESC LIMIT 10;"
 echo ""
 echo "  SELECT issuer_transaction_id, type, amount, category, status, source_verified"

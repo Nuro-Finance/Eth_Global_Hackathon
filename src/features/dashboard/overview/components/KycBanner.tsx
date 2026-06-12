@@ -40,7 +40,7 @@ export default function KycBanner() {
   const [starting, setStarting] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   // Name-prompt modal — opens when the user clicks Verify without having
-  // completed onboarding yet. SD3 requires a real legal first + last name
+  // completed onboarding yet. Issuer requires a real legal first + last name
   // and the OAuth profile we get from Google is often a single-word
   // handle ("PlainPaper"), so we prompt explicitly.
   const [namePromptOpen, setNamePromptOpen] = useState(false);
@@ -138,7 +138,7 @@ export default function KycBanner() {
     // synchronous click handler), then redirect that placeholder window
     // to the real KYC URL once the fetch resolves. If the placeholder
     // was blocked anyway (e.g. iOS Safari with strict rules), fall back
-    // to same-tab navigation so the user still reaches SD3.
+    // to same-tab navigation so the user still reaches Issuer.
     const placeholderWindow = window.open("about:blank", "_blank");
 
     try {
@@ -177,7 +177,7 @@ export default function KycBanner() {
 
   // 2026-05-25: defense-in-depth against legacy DB rows with non-canonical
   // KYC labels (verified, kyc_complete, passed, etc.). isKycVerified()
-  // matches the full SD3-synonym set from src/lib/kyc-status. Backend
+  // matches the full Issuer-synonym set from src/lib/kyc-status. Backend
   // /kyc/status now also normalizes, so this is belt-and-suspenders.
   const show = !dismissed && !isKycVerified(status) && status !== "hidden" && status !== "loading";
 
@@ -230,7 +230,7 @@ export default function KycBanner() {
         )}
       </AnimatePresence>
 
-      {/* Name-prompt modal — SD3 KYC needs real legal first + last name */}
+      {/* Name-prompt modal — Issuer KYC needs real legal first + last name */}
       <AnimatePresence>
         {namePromptOpen && (
           <motion.div

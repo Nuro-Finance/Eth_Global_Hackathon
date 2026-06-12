@@ -46,7 +46,7 @@ flowchart TD
     R5 --> Issuer
     R6 --> Issuer
 
-    Issuer["Issuer-linked Base address<br/>→ SD3 webhook → card credit"]
+    Issuer["Issuer-linked Base address<br/>→ issuer webhook → card credit"]
 
     classDef fast fill:#1a1a2e,stroke:#16e0a9,color:#fff
     classDef slow fill:#1a1a2e,stroke:#f4a840,color:#fff
@@ -108,7 +108,7 @@ flowchart TD
       <dt>Package</dt><dd><code>@circle-fin/bridge-kit@1.8.2</code></dd>
       <dt>Called from</dt><dd><code>src/solana/bridge.ts</code></dd>
       <dt>Source domain</dt><dd>5 · Destination: 6 (Base)</dd>
-      <dt>Notes</dt><dd>Owen's recommendation; do not revert to public Circle SDK</dd>
+      <dt>Notes</dt><dd>Issuer recommendation; do not revert to public Circle SDK</dd>
     </div>
   </div>
 
@@ -189,7 +189,7 @@ flowchart TD
     <div class="worked-num">6</div>
     <div class="worked-body">
       <h4>Circle attestation → Base mint → card credit</h4>
-      <p>10–15 min for Circle to attest, then <code>messageTransmitter.receiveMessage(msg, sig)</code> on Base mints USDC at the Issuer-linked address. SD3 webhook fires, card balance updated.</p>
+      <p>10–15 min for Circle to attest, then <code>messageTransmitter.receiveMessage(msg, sig)</code> on Base mints USDC at the Issuer-linked address. issuer webhook fires, card balance updated.</p>
       <div class="worked-meta">total user-perceived time from signing the HYPE transfer: ~20–30 min</div>
     </div>
   </div>

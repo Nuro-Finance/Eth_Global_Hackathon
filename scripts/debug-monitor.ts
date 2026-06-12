@@ -32,7 +32,7 @@ async function main() {
   // Now check what lastSeen would look like for this address
   console.log('\n--- Checking existing transactions for 72459d0e on chain 1 ---');
   const txRes = await pool.query(
-    "SELECT id, source_chain, amount, status FROM transactions WHERE user_id IN (SELECT id FROM users WHERE owen_user_id = '72459d0e-8705-4b5d-bb40-904e4ae8a3a1') AND source_chain = 1"
+    "SELECT id, source_chain, amount, status FROM transactions WHERE user_id IN (SELECT id FROM users WHERE issuer_user_id = '72459d0e-8705-4b5d-bb40-904e4ae8a3a1') AND source_chain = 1"
   );
   console.log('Existing chain 1 transactions:', txRes.rows.length);
   for (const r of txRes.rows) {

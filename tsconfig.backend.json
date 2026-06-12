@@ -73,7 +73,6 @@
     "src/config/**",
     "src/i18n/**",
     "src/proxy.ts",
-    "src/owens.ts",
     "src/Demo/**",
     "src/growth-agent/**",
     "src/venture-portal/**",

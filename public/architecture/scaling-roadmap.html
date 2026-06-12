@@ -429,7 +429,7 @@ flowchart TB
         T1Idx["+ Indexes<br/>heimdall_events<br/>(occurred_at, agent_id, severity)"]
         T1Logs["+ logrotate<br/>daily · 7d retention"]
     end
-    External["External services<br/>SD3 · Alchemy · CCTP<br/>Polymarket · Hyperliquid"]
+    External["External services<br/>Issuer · Alchemy · CCTP<br/>Polymarket · Hyperliquid"]
     Browser --> T1FE
     T1FE --> T1BE
     T1BE --> T1PG
@@ -509,7 +509,7 @@ flowchart TB
         T2SSE["SSE endpoint<br/>/api/notifications/stream<br/>(replaces 30s poll)"]
         T2APM["APM<br/>Sentry · pg_stat_statements<br/>slow-query alerts"]
     end
-    External["External services<br/>SD3 webhooks · multi-RPC<br/>per-chain failover"]
+    External["External services<br/>issuer webhooks · multi-RPC<br/>per-chain failover"]
 
     Browser --> T2FE
     T2FE --> T2BE
@@ -553,7 +553,7 @@ flowchart TB
       <h5>− Removed (vs Tier 1)</h5>
       <ul>
         <li><strong>Inline crons</strong> moved to BullMQ workers — no more "cron stacks > interval"</li>
-        <li><strong>Issuer 30s polling</strong> killed entirely — replaced by SD3 webhooks + 5min cache</li>
+        <li><strong>Issuer 30s polling</strong> killed entirely — replaced by issuer webhooks + 5min cache</li>
         <li><strong>RPC polling</strong> in <code>monitor.ts</code> replaced by websocket-subscribed events (Alchemy Notify or self-run subgraph)</li>
         <li><strong>Notification 30s polling</strong> from FE replaced by SSE</li>
         <li><strong>Single Alchemy provider</strong> dependency</li>
@@ -600,7 +600,7 @@ flowchart TB
     end
     T3OBS["Observability<br/>Datadog / Honeycomb<br/>+ synthetic monitoring<br/>+ per-feature cost dashboards"]
     T3Egress["Per-agent egress<br/>proxy / IP rotation<br/>(market venue rate limits)"]
-    External["External services<br/>SD3 · multi-RPC · CCTP<br/>Polymarket · Hyperliquid"]
+    External["External services<br/>Issuer · multi-RPC · CCTP<br/>Polymarket · Hyperliquid"]
 
     Browser --> T3CDN --> T3LB --> T3MW
     T3MW --> T3RD

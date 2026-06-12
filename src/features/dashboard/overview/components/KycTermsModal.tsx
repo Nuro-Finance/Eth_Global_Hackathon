@@ -18,17 +18,17 @@ interface DocItem {
 }
 
 const US_DOCS: DocItem[] = [
-  { id: "us_cardholder", label: "SD3 Technologies Cardholder Agreement", path: "/sd3-docs/US_Consumer_Agreement.pdf" },
-  { id: "privacy_notice", label: "Privacy Notice", path: "/sd3-docs/Privacy_Notice.pdf" },
-  { id: "privacy_policy", label: "SD3 Technologies Privacy Policy", path: "/sd3-docs/SD3_Technologies_Privacy_Policy.pdf" },
-  { id: "esign", label: "E-Sign Disclosure and Consent", path: "/sd3-docs/ESign.pdf" },
+  { id: "us_cardholder", label: "Cardholder Agreement", path: "" },
+  { id: "privacy_notice", label: "Privacy Notice", path: "" },
+  { id: "privacy_policy", label: "Privacy Policy", path: "" },
+  { id: "esign", label: "E-Sign Disclosure and Consent", path: "" },
 ];
 
 const INTL_DOCS: DocItem[] = [
-  { id: "intl_cardholder", label: "SD3 Technologies International Cardholder Agreement", path: "/sd3-docs/International_Consumer_Agreement.pdf" },
-  { id: "privacy_notice", label: "Privacy Notice", path: "/sd3-docs/Privacy_Notice.pdf" },
-  { id: "privacy_policy", label: "SD3 Technologies Privacy Policy", path: "/sd3-docs/SD3_Technologies_Privacy_Policy.pdf" },
-  { id: "esign", label: "E-Sign Disclosure and Consent", path: "/sd3-docs/ESign.pdf" },
+  { id: "intl_cardholder", label: "International Cardholder Agreement", path: "" },
+  { id: "privacy_notice", label: "Privacy Notice", path: "" },
+  { id: "privacy_policy", label: "Privacy Policy", path: "" },
+  { id: "esign", label: "E-Sign Disclosure and Consent", path: "" },
 ];
 
 export function KycTermsModal({ open, onClose, onAccept }: KycTermsModalProps) {
@@ -76,7 +76,9 @@ export function KycTermsModal({ open, onClose, onAccept }: KycTermsModalProps) {
                     </button>
                     <FileText size={14} className="text-white/40 flex-shrink-0" />
                     <span onClick={() => toggleDoc(doc.id)} className="flex-1 text-white/80 text-sm leading-tight cursor-pointer">{doc.label}</span>
-                    <a href={doc.path} target="_blank" rel="noopener noreferrer" className="flex-shrink-0 flex items-center gap-1 text-[#6C63FF] text-xs hover:text-[#8B83FF] transition-colors">View <ChevronRight size={12} /></a>
+                    {doc.path ? (
+                      <a href={doc.path} target="_blank" rel="noopener noreferrer" className="flex-shrink-0 flex items-center gap-1 text-[#6C63FF] text-xs hover:text-[#8B83FF] transition-colors">View <ChevronRight size={12} /></a>
+                    ) : null}
                   </div>
                 ))}
               </div>

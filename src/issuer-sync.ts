@@ -1,7 +1,7 @@
 /**
  * ─── ISSUER TRANSACTION SYNC ─────────────────────────────────────────────────
  *
- * Pulls Visa spend data from SD3's /transactions endpoint and upserts into
+ * Pulls Visa spend data from Issuer's /transactions endpoint and upserts into
  * card_transactions. Complements the webhook push path: whatever the webhook
  * missed, the sync pulls. When both see the same event (same issuer_transaction_id),
  * we flip source_verified=true as a trust signal.
@@ -9,12 +9,12 @@
  * Cadence (from execution-dispatch sweep): every 60s loop, but per-user throttled
  * to a 15-minute interval via users.last_tx_synced_at.
  *
- * Pagination: uses SD3's postedAfter + cursor per Integration Guide §5.3.
+ * Pagination: uses Issuer's postedAfter + cursor per Integration Guide §5.3.
  */
 
 import { Pool, PoolClient } from 'pg'
 import { getIssuerTransactionsPage } from './issuers'
-import { extractEventData, mapSd3SpendToCardTx, CardTxInsert } from './issuer-mapping'
+import { extractEventData, mapIssuerSpendToCardTx, CardTxInsert } from './issuer-mapping'
 import { reportError, reportWarning } from './error-reporter'
 import { sendThresholdAlertEmail } from './email'
 
@@ -23,10 +23,10 @@ export interface SyncSkipDiagnostic {
     | 'envelope_unrecognized'
     | 'wrong_resource'
     | 'collateral_skipped'
-    | 'no_sd3_card_id'
+    | 'no_issuer_card_id'
     | 'card_not_linked'
     | 'no_issuer_transaction_id'
-  /** Truncated raw SD3 item (first 1KB JSON) — enough to diagnose, not enough to bloat. */
+  /** Truncated raw Issuer item (first 1KB JSON) — enough to diagnose, not enough to bloat. */
   raw?: any
   /** Extra context, e.g. the cardId that wasn't found. */
   detail?: string
@@ -43,7 +43,7 @@ export interface SyncResult {
    * Per-item skip diagnostics. Populated only when `withDiagnostics: true` is
    * passed to syncIssuerTransactions — the cron path leaves it undefined to
    * keep memory bounded under load. Admin/debug endpoints opt in to surface
-   * which SD3 items were rejected and why.
+   * which Issuer items were rejected and why.
    */
   diagnostics?: SyncSkipDiagnostic[]
 }
@@ -52,11 +52,11 @@ const PAGE_SIZE = 100
 const MAX_PAGES = 20  // safety cap — 2000 events per sync run is plenty
 
 /**
- * Pull new Visa transactions for a user from SD3 and upsert into card_transactions.
+ * Pull new Visa transactions for a user from Issuer and upsert into card_transactions.
  *
  * @param userId  Our internal user id (users.id)
  * @param opts.withDiagnostics  If true, populate result.diagnostics with one entry
- *                              per skipped SD3 item explaining why. Used by the admin
+ *                              per skipped Issuer item explaining why. Used by the admin
  *                              debug endpoint; cron-path leaves it off.
  */
 export async function syncIssuerTransactions(
@@ -68,7 +68,7 @@ export async function syncIssuerTransactions(
   const diagnostics: SyncSkipDiagnostic[] = []
   const recordSkip = (d: SyncSkipDiagnostic) => {
     if (opts.withDiagnostics) {
-      // Cap the diagnostics list so a noisy SD3 response can't blow up memory.
+      // Cap the diagnostics list so a noisy Issuer response can't blow up memory.
       if (diagnostics.length < 100) diagnostics.push(d)
     }
   }
@@ -82,9 +82,9 @@ export async function syncIssuerTransactions(
     }
   }
 
-  // Look up SD3 user id + since-cursor
+  // Look up Issuer user id + since-cursor
   const userRes = await db.query(
-    `SELECT id, sd3_user_id, issuer_user_id, last_tx_synced_at
+    `SELECT id, issuer_user_id, last_tx_synced_at
      FROM users WHERE id = $1`,
     [userId]
   )
@@ -93,15 +93,15 @@ export async function syncIssuerTransactions(
     return result
   }
   const user = userRes.rows[0]
-  const sd3UserId: string | null = user.sd3_user_id || user.issuer_user_id
-  if (!sd3UserId) {
-    result.error = 'no_sd3_user_id'
+  const issuerUserId: string | null = user.issuer_user_id
+  if (!issuerUserId) {
+    result.error = 'no_issuer_user_id'
     return result
   }
 
   // S35 M11 Day-3 evening: 24h lookback buffer. Earlier today (post-incident
   // fix) Richard noticed several Visa spends synced but Krispy Kreme didn't.
-  // Symptom matches the watermark-too-tight failure mode: SD3 posts the
+  // Symptom matches the watermark-too-tight failure mode: Issuer posts the
   // transaction with a `postedAt` that pre-dates when it actually appeared
   // in their /transactions feed (delayed posting, pending→posted transitions,
   // or clock skew between issuer/processor). When `postedAfter` is set to
@@ -111,9 +111,9 @@ export async function syncIssuerTransactions(
   // The fix: re-fetch the last 24h on every sync. Existing transactions are
   // upserted into card_transactions via the unique index on
   // issuer_transaction_id (migration 046 v2) — duplicates are no-ops.
-  // Cost: ~100 extra SD3 API calls per active user per day. Accuracy:
+  // Cost: ~100 extra Issuer API calls per active user per day. Accuracy:
   // catches any transaction that retroactively appears within 24h of its
-  // SD3-claimed postedAt timestamp.
+  // Issuer-claimed postedAt timestamp.
   const LOOKBACK_MS = 24 * 60 * 60 * 1000  // 24h
   const postedAfter: string | undefined = opts.forceFullPull
     ? undefined
@@ -126,7 +126,7 @@ export async function syncIssuerTransactions(
 
   try {
     do {
-      const page = await getIssuerTransactionsPage(sd3UserId, {
+      const page = await getIssuerTransactionsPage(issuerUserId, {
         postedAfter,
         cursor: cursor || undefined,
         limit: PAGE_SIZE,
@@ -146,20 +146,20 @@ export async function syncIssuerTransactions(
           recordSkip({ reason: 'wrong_resource', raw: truncate(evt), detail: `resource=${extracted.resource}` })
           continue
         }
-        const sd3Type = (extracted.data?.type || '').toLowerCase()
+        const issuerTxType = (extracted.data?.type || '').toLowerCase()
         // Skip collateral (monitor owns the deposit path)
-        if (sd3Type === 'collateral') {
+        if (issuerTxType === 'collateral') {
           result.skipped++
           recordSkip({ reason: 'collateral_skipped', raw: truncate(evt) })
           continue
         }
 
-        const sd3CardId: string | undefined = extracted.data?.spend?.cardId
+        const issuerCardId: string | undefined = extracted.data?.spend?.cardId
           || extracted.data?.fee?.cardId
           || extracted.data?.payment?.cardId
           || extracted.data?.cardId
 
-        // Day-4 fix: SD3 `payment`-type events (USDC-bridge top-ups credited
+        // Day-4 fix: Issuer `payment`-type events (USDC-bridge top-ups credited
         // to the user's card) are user-scoped, not card-scoped — their
         // payload has `payment.userId` but no `payment.cardId`. Skipping
         // them stranded all card-funding income forever (Richard's overview
@@ -168,24 +168,24 @@ export async function syncIssuerTransactions(
         // issuer-linked card. Spend / fee / cardId-bearing events keep the
         // strict cardId match — only the no-cardId-payment case relaxes.
         let dbCardId: string | undefined
-        if (sd3CardId) {
+        if (issuerCardId) {
           const cardRes = await db.query(
             `SELECT id FROM cards WHERE issuer_card_id = $1 AND user_id = $2 LIMIT 1`,
-            [sd3CardId, userId]
+            [issuerCardId, userId]
           )
           if (!cardRes.rows[0]) {
             await reportWarning(
               'issuer',
               'sync_unknown_card',
-              sd3CardId,
-              `Sync found SD3 card id not linked to user ${userId}`
+              issuerCardId,
+              `Sync found Issuer card id not linked to user ${userId}`
             )
             result.skipped++
-            recordSkip({ reason: 'card_not_linked', raw: truncate(evt), detail: `sd3CardId=${sd3CardId}` })
+            recordSkip({ reason: 'card_not_linked', raw: truncate(evt), detail: `issuerCardId=${issuerCardId}` })
             continue
           }
           dbCardId = cardRes.rows[0].id
-        } else if (sd3Type === 'payment') {
+        } else if (issuerTxType === 'payment') {
           // No cardId in payload — fall back to the user's primary
           // issuer-linked card. ORDER BY created_at picks the first one if
           // the user has multiple (rare). Phantom rows excluded by the
@@ -203,13 +203,13 @@ export async function syncIssuerTransactions(
           dbCardId = cardRes.rows[0].id
         } else {
           result.skipped++
-          recordSkip({ reason: 'no_sd3_card_id', raw: truncate(evt), detail: `type=${sd3Type}` })
+          recordSkip({ reason: 'no_issuer_card_id', raw: truncate(evt), detail: `type=${issuerTxType}` })
           continue
         }
 
         // TS narrowing: every reachable path above either assigned dbCardId
         // or `continue`'d.
-        const row = mapSd3SpendToCardTx(extracted.data, dbCardId as string, userId)
+        const row = mapIssuerSpendToCardTx(extracted.data, dbCardId as string, userId)
         if (!row.issuerTransactionId) {
           result.skipped++
           recordSkip({ reason: 'no_issuer_transaction_id', raw: truncate(evt) })
@@ -240,7 +240,7 @@ export async function syncIssuerTransactions(
 }
 
 /**
- * Some SD3 responses for /transactions return bare transaction objects (no envelope).
+ * Some Issuer responses for /transactions return bare transaction objects (no envelope).
  * This reshapes them into the { resource, action, data } form expected by mappers.
  */
 function extractEventDataFromBareSpend(tx: any): { resource: string; action: string; data: any; eventId: string | null } | null {
@@ -369,7 +369,7 @@ export async function upsertCardTransaction(
 
   // Day-5 fix: spend-threshold alert on the production sync path. The direct
   // POST /card-transactions handler in nuro-routes.ts:1540 already fires this
-  // alert, but real transactions arrive via SD3 webhook + sync, both of which
+  // alert, but real transactions arrive via Issuer webhook + sync, both of which
   // route through THIS function — and previously skipped the check entirely.
   // So the user's "Spend Threshold Alert" setting persisted but never
   // produced an alert on a real charge. Best-effort; never blocks the upsert.

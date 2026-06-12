@@ -159,7 +159,7 @@ export function createAdminConsoleRouter(db: Pool, adminKey: string): Router {
                          COALESCE('•••• ' || c.card_last_4, '—') AS card_number,
                          c.card_holder, c.balance, c.is_locked,
                          c.issuer_card_id, c.balance_synced_at, c.is_active,
-                         u.email, u.sd3_user_id, u.kyc_status
+                         u.email, u.issuer_user_id, u.kyc_status
                   FROM cards c LEFT JOIN users u ON u.id = c.user_id
                   ORDER BY c.created_at DESC LIMIT 20`),
       ])
@@ -589,10 +589,10 @@ export function createAdminConsoleRouter(db: Pool, adminKey: string): Router {
     }
   })
 
-  // Session 27.SD3 API health. Surfaces 429/503 rates, current backoff
+  // Session 27.Issuer API health. Surfaces 429/503 rates, current backoff
   // state, and the avg latency of recent balance-sync attempts so admin can
-  // see if SD3 is throttling us before users complain of stale balances.
-  router.get('/admin/api/sd3-health', async (req, res) => {
+  // see if Issuer is throttling us before users complain of stale balances.
+  router.get('/admin/api/issuer-api-health', async (req, res) => {
     if (!checkAdminAuth(req, res)) return
     try {
       const [rates, recent] = await Promise.all([
@@ -1141,7 +1141,7 @@ export function createAdminConsoleRouter(db: Pool, adminKey: string): Router {
   // Session 27 live-feed polish.also return:
   //   - HMAC verification stats (pass/fail rate)
   //   - Last 20 verification attempts (even the rejected ones) so admin
-  //     can distinguish "SD3 not delivering" from "delivering but HMAC
+  //     can distinguish "Issuer not delivering" from "delivering but HMAC
   //     rejecting" when debugging
   router.get('/admin/api/issuer-webhooks', async (req, res) => {
     if (!checkAdminAuth(req, res)) return
@@ -1159,7 +1159,7 @@ export function createAdminConsoleRouter(db: Pool, adminKey: string): Router {
         ),
         db.query(
           `SELECT id, event_type, issuer_user_id, processed, process_result,
-                  created_at, sd3_webhook_id
+                  created_at, issuer_delivery_id
            FROM issuer_webhook_events
            ORDER BY created_at DESC LIMIT 20`
         ),
@@ -4478,8 +4478,8 @@ function dashboardHTML(adminKey: string): string {
         <option value="card_transaction">Card Transactions</option>
         <option value="market_position">Market Positions</option>
         <option value="market_payout">Market Payouts</option>
-        <option value="owen_sync">Issuer Sync</option>
-        <option value="owen_webhook">Issuer Webhooks</option>
+        <option value="issuer_sync">Issuer Sync</option>
+        <option value="issuer_webhook">Issuer Webhooks</option>
         <option value="card_freeze">Card Freeze</option>
         <option value="transfer">Transfers</option>
         <option value="client_error">Client Crashes</option>
@@ -5508,7 +5508,7 @@ async function loadIssuerWebhooksPanel() {
         const ageMs = Date.now() - new Date(latest).getTime();
         const ageMin = Math.round(ageMs / 60000);
         const ageStr = ageMin < 1 ? '<1m' : ageMin < 60 ? ageMin + 'm' : ageMin < 1440 ? Math.round(ageMin / 60) + 'h' : Math.round(ageMin / 1440) + 'd';
-        lastSeenEl.textContent = 'Last SD3 delivery: ' + ageStr + ' ago';
+        lastSeenEl.textContent = 'Last Issuer delivery: ' + ageStr + ' ago';
       } else {
         lastSeenEl.textContent = 'No deliveries yet';
       }

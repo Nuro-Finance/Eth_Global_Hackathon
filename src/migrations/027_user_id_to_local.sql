@@ -3,7 +3,7 @@
 --
 -- WHY THIS EXISTS
 --   transactions.user_id and deposit_addresses.user_id have been storing
---   the SD3 issuer_user_id value, not the local users.id. This caused
+--   the Issuer issuer_user_id value, not the local users.id. This caused
 --   the Session 22 "mangled card" class of bug: if a local user ever
 --   shares an issuer_user_id with another local user (demo linking),
 --   their transactions collapse together. For the Session 26 dashboard
@@ -15,23 +15,23 @@
 --
 -- WHAT WE DO
 --   UPDATE transactions.user_id and deposit_addresses.user_id from
---   the SD3 value to the local users.id, mapping via
---   `users.issuer_user_id = OLD_VALUE OR users.sd3_user_id = OLD_VALUE`.
+--   the Issuer value to the local users.id, mapping via
+--   `users.issuer_user_id = OLD_VALUE OR users.issuer_user_id = OLD_VALUE`.
 --
 -- WHAT WE DO NOT DO
 --   Do NOT touch the `address` column in deposit_addresses. On-chain
---   addresses are HD-derived from the SD3 UUID and must stay stable —
+--   addresses are HD-derived from the Issuer UUID and must stay stable —
 --   users who previously sent funds to an address need that address
 --   to keep working. Only the user_id column value migrates.
 --
---   Orphan rows (test fixtures + one failed SD3 session for 4422e442)
+--   Orphan rows (test fixtures + one failed Issuer session for 4422e442)
 --   are left alone. They're not connected to any users row and can't
 --   be mapped. They'll sit as legacy orphans until manually cleaned.
 --
 -- CODE COUPLING (deploy with this migration atomically)
---   - src/nuro-routes.ts: saveDepositAddress(sd3UserId|issuerUserId, ...)
+--   - src/nuro-routes.ts: saveDepositAddress(issuerUserId|issuerUserId, ...)
 --     → saveDepositAddress(userId, ...) on every write site. HD seed
---     still uses sd3UserId (on-chain addresses unchanged).
+--     still uses issuerUserId (on-chain addresses unchanged).
 --   - src/nuro-routes.ts line 782: stop the issuer_user_id lookup,
 --     query transactions WHERE user_id = $local_user_id directly.
 --   - src/monitor.ts: no change — already reads deposit_addresses.user_id
@@ -63,13 +63,13 @@ INSERT INTO _migration_027_backup (source_table, row_key, old_user_id, new_user_
 SELECT 'transactions', t.id::text, t.user_id,
        (SELECT u.id FROM users u
          WHERE u.issuer_user_id = t.user_id
-            OR u.sd3_user_id    = t.user_id
+            OR u.issuer_user_id    = t.user_id
          LIMIT 1)
 FROM transactions t
 WHERE t.user_id IN (
     SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL
     UNION
-    SELECT sd3_user_id    FROM users WHERE sd3_user_id    IS NOT NULL
+    SELECT issuer_user_id    FROM users WHERE issuer_user_id    IS NOT NULL
 );
 
 -- 3. Apply transactions migration
@@ -77,13 +77,13 @@ UPDATE transactions t
 SET user_id = (
     SELECT u.id FROM users u
      WHERE u.issuer_user_id = t.user_id
-        OR u.sd3_user_id    = t.user_id
+        OR u.issuer_user_id    = t.user_id
      LIMIT 1
 )
 WHERE t.user_id IN (
     SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL
     UNION
-    SELECT sd3_user_id    FROM users WHERE sd3_user_id    IS NOT NULL
+    SELECT issuer_user_id    FROM users WHERE issuer_user_id    IS NOT NULL
 );
 
 -- 4. Record deposit_addresses mapping
@@ -91,13 +91,13 @@ INSERT INTO _migration_027_backup (source_table, row_key, old_user_id, new_user_
 SELECT 'deposit_addresses', da.user_id || '/' || da.chain, da.user_id,
        (SELECT u.id FROM users u
          WHERE u.issuer_user_id = da.user_id
-            OR u.sd3_user_id    = da.user_id
+            OR u.issuer_user_id    = da.user_id
          LIMIT 1)
 FROM deposit_addresses da
 WHERE da.user_id IN (
     SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL
     UNION
-    SELECT sd3_user_id    FROM users WHERE sd3_user_id    IS NOT NULL
+    SELECT issuer_user_id    FROM users WHERE issuer_user_id    IS NOT NULL
 );
 
 -- 5. Apply deposit_addresses migration
@@ -105,13 +105,13 @@ UPDATE deposit_addresses da
 SET user_id = (
     SELECT u.id FROM users u
      WHERE u.issuer_user_id = da.user_id
-        OR u.sd3_user_id    = da.user_id
+        OR u.issuer_user_id    = da.user_id
      LIMIT 1
 )
 WHERE da.user_id IN (
     SELECT issuer_user_id FROM users WHERE issuer_user_id IS NOT NULL
     UNION
-    SELECT sd3_user_id    FROM users WHERE sd3_user_id    IS NOT NULL
+    SELECT issuer_user_id    FROM users WHERE issuer_user_id    IS NOT NULL
 );
 
 COMMIT;

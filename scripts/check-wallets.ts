@@ -26,8 +26,8 @@ const WALLETS: [string, string][] = [
   ['GBlock Safe', '0x6C9b06CB243f0fB9a535a90414721deAb9970879'],
   // Richard additional
   ['Richard Wallet 4', '0x27d1a5E61a0dC3D650F4ae81ed3675Dc2802c2D1'],
-  // Owen Base contract
-  ['Owen Base Contract', '0x34e81c59B814874611C7FB66661B57E599b4857D'],
+  // Issuer ops Base contract
+  ['Issuer ops Base Contract', '0x34e81c59B814874611C7FB66661B57E599b4857D'],
 ];
 
 async function main() {

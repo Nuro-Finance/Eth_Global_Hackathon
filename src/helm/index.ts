@@ -61,6 +61,13 @@ export function initHelm(): void {
     console.log(`[helm] egress allowlist extended with ${rpcHosts.length} RPC host(s) from env`)
   }
 
+  const issuerApiBase = process.env.ISSUER_API_BASE
+  if (issuerApiBase) {
+    try {
+      addEgressAllowlist([new URL(issuerApiBase).host.toLowerCase()])
+    } catch { /* skip malformed */ }
+  }
+
   // 3. Catch-all: instrument the GLOBAL axios singleton. Per-instance clients
   //    (jupiter, oneinch, hyperliquid, plaid, dwolla, issuers, moltbook, ...)
   //    are still individually instrumented for per-source attribution, but

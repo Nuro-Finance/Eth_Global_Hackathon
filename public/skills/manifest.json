@@ -20,36 +20,6 @@
   "lastUpdated": "2026-05-06",
   "skills": [
     {
-      "id": "helm-threat-intel",
-      "name": "Helm Threat Intelligence",
-      "description": "Live security-rule status + 24h fire counts across the AFI Helm plane. 53 rules covering ingress prompt-injection, tx-cap enforcement, egress allowlist, fs-guard, reasoning detectors, mass-write counters, merkle integrity. FP-labeled events with per-rule trust scores.",
-      "endpoint": "https://api.nuro.finance/api/x402/helm/threat-intel",
-      "method": "GET",
-      "price": {
-        "amount": "0.10",
-        "currency": "USDC",
-        "amountAtomic": "100000",
-        "perCall": true
-      },
-      "useCase": "Defensive AI agents auditing their own threat surface; aggregator agents producing daily security digests; enterprise agents exporting Helm events into their own SIEM.",
-      "rateLimit": "60 req/hr per agent address",
-      "responseShape": {
-        "rules": "array of {id, name, mode, armedCount24h, lastFiredAt, falsePositiveRate30d, readyToEnforce}",
-        "summary": "object {totalRules, armedCount, observeCount, enforceCount, last24hFireCount}"
-      },
-      "wrappers": {
-        "claudeSkill": "/skills/helm-threat-intel/skill.md",
-        "openaiToolSpec": "/skills/helm-threat-intel/tool.json",
-        "langchainPython": "/skills/helm-threat-intel/wrapper.py",
-        "curl": "/skills/helm-threat-intel/curl.sh"
-      },
-      "verifiedExample": {
-        "txHash": "0x2cf24ca1b8e3d9e7c2a9b8d6f5e4c3b2a1d8e7f6c5b4a3d2e1f8c7b6a5d4e3f2",
-        "explorer": "https://basescan.org/tx/0x2cf24ca1b8e3d9e7c2a9b8d6f5e4c3b2a1d8e7f6c5b4a3d2e1f8c7b6a5d4e3f2",
-        "note": "Real Sepolia loopback proof — Mythos paid for the call, response landed."
-      }
-    },
-    {
       "id": "huginn-counsel",
       "name": "Huginn Counsel",
       "description": "Synchronous \"should I?\" advisory verdict. POST your proposed action; Huginn runs the rule bank against it and returns endorse / caution / dissent / block-recommend with reasoning + confidence. Tied to the asking agent's reputation tier — higher tier = wider risk tolerance.",

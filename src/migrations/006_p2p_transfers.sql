@@ -5,7 +5,7 @@
 ALTER TABLE transfers ADD COLUMN IF NOT EXISTS recipient_user_id VARCHAR(36);
 ALTER TABLE transfers ADD COLUMN IF NOT EXISTS recipient_email VARCHAR(255);
 ALTER TABLE transfers ADD COLUMN IF NOT EXISTS transfer_type VARCHAR(20) DEFAULT 'p2p';
--- transfer_type: 'p2p' (user→user) | 'withdraw' (vault→external) | 'card_load' (vault→owen)
+-- transfer_type: 'p2p' (user→user) | 'withdraw' (vault→external) | 'card_load' (vault→issuer)
 
 -- execution_tx_hash already added in migration 003
 

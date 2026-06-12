@@ -26,7 +26,7 @@ export function verifyRawBodyHmac(
 ): boolean {
   if (!rawBody || !signatureHex || !secret) return false
 
-  // Allow optional "sha256=" prefix (Stripe / some SD3 variants)
+  // Allow optional "sha256=" prefix (Stripe / some Issuer variants)
   const cleanSig = signatureHex.startsWith('sha256=')
     ? signatureHex.slice('sha256='.length)
     : signatureHex
@@ -51,7 +51,7 @@ interface IssuerVerifierConfig {
 }
 
 /**
- * Express middleware factory for SD3 Issuer webhooks.
+ * Express middleware factory for Issuer Issuer webhooks.
  *
  * Expects `express.raw({ type: 'application/json' })` mounted ahead of it on the
  * same route, so `req.body` is a Buffer.
@@ -67,7 +67,7 @@ export function createIssuerWebhookVerifier(
   config: IssuerVerifierConfig
 ): express.RequestHandler {
   return async (req, res, next) => {
-    const signature = (req.header('SD3-Signature') || req.header('sd3-signature') || '') as string
+    const signature = (req.header('X-Issuer-Signature') || req.header('x-issuer-signature') || '') as string
     const rawBody = req.body as Buffer
     const sourceIp = (req.ip || req.socket?.remoteAddress || '').slice(0, 45)
 
@@ -113,7 +113,7 @@ export function createIssuerWebhookVerifier(
         'issuer',
         'webhook_missing_sig',
         config.endpoint,
-        'Missing SD3-Signature header'
+        'Missing X-Issuer-Signature header'
       )
       return res.status(401).json({ error: 'Missing signature' })
     }
@@ -126,7 +126,7 @@ export function createIssuerWebhookVerifier(
         'issuer',
         'webhook_bad_sig',
         config.endpoint,
-        'SD3 signature verification failed'
+        'Issuer signature verification failed'
       )
       return res.status(401).json({ error: 'Invalid signature' })
     }

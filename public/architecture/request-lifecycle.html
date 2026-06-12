@@ -20,7 +20,7 @@
   <span class="eyebrow">09 · End-to-end</span>
   <h1>Full request lifecycle — Reload Card</h1>
   <p class="lede">
-    The complete happy-path from <em>"user clicks Reload"</em> to <em>"card balance updated"</em>. Nine actors: Browser → Next.js FE → Next.js /api proxy → Express BE → Postgres → 0x API → source chain → Base chain → SD3 Issuer. <strong>Synchronous through step 12</strong>; asynchronous past that. Below: the sequence, then timing breakdown, then a failure-mode flow so you can see where retries kick in.
+    The complete happy-path from <em>"user clicks Reload"</em> to <em>"card balance updated"</em>. Nine actors: Browser → Next.js FE → Next.js /api proxy → Express BE → Postgres → 0x API → source chain → Base chain → Card Issuer. <strong>Synchronous through step 12</strong>; asynchronous past that. Below: the sequence, then timing breakdown, then a failure-mode flow so you can see where retries kick in.
   </p>
 </header>
 
@@ -37,7 +37,7 @@ sequenceDiagram
     participant Z as 0x API
     participant C as Source chain
     participant BA as Base chain
-    participant S as SD3 Issuer
+    participant S as Card Issuer
 
     B->>A: GET /api/supported-tokens
     A->>E: GET /supported-tokens
@@ -110,8 +110,8 @@ sequenceDiagram
   </div>
 
   <div class="service-card live">
-    <div class="service-title">Steps 20–22 — SD3 credit</div>
-    <div class="service-purpose">Webhook fires, card balance updated in SD3's system.</div>
+    <div class="service-title">Steps 20–22 — card credit</div>
+    <div class="service-purpose">Webhook fires, card balance updated in issuer's system.</div>
     <div class="service-meta">
       <dt>Webhook</dt><dd>Fires within seconds of Base mint</dd>
       <dt>DB write</dt><dd>Near-instant (<code>INSERT transactions</code> + <code>UPDATE cards</code>)</dd>
@@ -156,7 +156,7 @@ flowchart TD
     Attest -->|"&lt; 30 min"| Mint
 
     Mint["CCTP mint on Base"]
-    Mint --> Webhook{"SD3 webhook"}
+    Mint --> Webhook{"issuer webhook"}
     Webhook -->|"dropped"| Reconciler["issuer_sync reconciler<br/>catches via GET /balances<br/>on next cycle"]
     Webhook -->|"received"| Credit["Card credited ✓"]
 
@@ -176,7 +176,7 @@ flowchart TD
     <li><strong>Quote phase fails</strong> — <code>/quote/swap</code> returns <code>degraded: true</code>. FE shows "quote unavailable"; user can still proceed (execution-time quote will be re-fetched, never trusting the preview).</li>
     <li><strong>Swap reverts</strong> — logged to <code>execution_log</code> with reason code. Native balance stays put. User can retry; <code>swapInflight</code> TTL (5 min) clears automatically.</li>
     <li><strong>CCTP attestation delay &gt; 30min</strong> — admin gets a Telegram alert. Usually Circle infrastructure; manual retry via <code>messageTransmitter.receiveMessage</code> clears it.</li>
-    <li><strong>SD3 webhook doesn't fire</strong> — Monitor's <code>issuer_sync</code> reconciler catches it on the next cycle via <code>GET /balances</code> comparison. No silent-loss scenarios.</li>
+    <li><strong>issuer webhook doesn't fire</strong> — Monitor's <code>issuer_sync</code> reconciler catches it on the next cycle via <code>GET /balances</code> comparison. No silent-loss scenarios.</li>
   </ul>
 
   <h3>Every step is recorded</h3>

@@ -12,11 +12,11 @@ const BACKEND_URL =
  *   PATCH /cards/:id   { is_locked: boolean }
  *
  * The Express backend (nuro-routes.ts) already handles PATCH /cards/:id.
- * It updates cards.is_locked in Postgres and should call Owen API to
+ * It updates cards.is_locked in Postgres and should call Issuer ops API to
  * suspend/activate the card at the payment processor level.
  *
- * Owen suspend: POST /cards/{owenCardId}/suspend
- * Owen activate: POST /cards/{owenCardId}/resume  (or PATCH with status)
+ * Issuer ops suspend: POST /cards/{issuerCardId}/suspend
+ * Issuer ops activate: POST /cards/{issuerCardId}/resume  (or PATCH with status)
  */
 export async function PATCH(
   request: NextRequest,

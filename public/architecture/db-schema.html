@@ -60,7 +60,7 @@ erDiagram
         varchar id PK
         varchar email
         varchar issuer_user_id
-        varchar sd3_user_id
+        varchar issuer_user_id
         varchar payout_destination
     }
     cards {
@@ -88,7 +88,7 @@ erDiagram
       <span class="pk">id</span> VARCHAR PK<br/>
       email VARCHAR<br/>
       issuer_user_id VARCHAR<br/>
-      sd3_user_id VARCHAR<br/>
+      issuer_user_id VARCHAR<br/>
       payout_destination VARCHAR<br/>
       solana_deposit_address VARCHAR
     </div>
@@ -120,7 +120,7 @@ erDiagram
       merchant VARCHAR<br/>
       mcc VARCHAR
     </div>
-    <div class="notes">📥 Populated by <code>owen_webhook</code> → <code>syncIssuerTransactions</code>. HMAC-verified.</div>
+    <div class="notes">📥 Populated by <code>issuer_webhook</code> → <code>syncIssuerTransactions</code>. HMAC-verified.</div>
   </div>
 </div>
 

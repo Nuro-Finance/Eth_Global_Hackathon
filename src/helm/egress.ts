@@ -8,7 +8,7 @@
 //
 // Observe-first rollout is deliberate: we don't know our complete outbound
 // surface yet (Jupiter, Hyperliquid, 0x, Alchemy, Infura, Circle CCTP,
-// SD3, Privy, Plaid, Dwolla, GoPlus, CoinGecko, Moltbook, 1inch, ...).
+// Issuer, Privy, Plaid, Dwolla, GoPlus, CoinGecko, Moltbook, 1inch, ...).
 // Blocking on day-one would break production. Observe phase catches the
 // real surface, then we move to enforcement with a curated allowlist.
 //
@@ -46,8 +46,6 @@ const DEFAULT_EGRESS_ALLOWLIST = new Set<string>([
   'api.dwolla.com',
   'api-sandbox.dwolla.com',
   'sandbox.dwolla.com',
-  'rocket.sd3.gg',           // SD3 onboarding API
-  'rocket.sd3.gg',           // SD3 issuer/card API (CONFIG.ISSUER_API_BASE)
   'api.stripe.com',
   'cardmemberportal.com',    // issuer-side webhook target
 

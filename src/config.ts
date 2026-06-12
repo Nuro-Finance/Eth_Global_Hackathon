@@ -3,8 +3,8 @@ dotenv.config()
 
 export const CONFIG = {
     PORT: process.env.PORT || 3000,
-    ISSUER_API_BASE: process.env.ISSUER_API_BASE || process.env.OWENS_API_BASE!,
-    ISSUER_API_KEY: process.env.ISSUER_API_KEY || process.env.OWENS_API_KEY!,
+    ISSUER_API_BASE: process.env.ISSUER_API_BASE!,
+    ISSUER_API_KEY: process.env.ISSUER_API_KEY!,
     // Per-card chat is BYOK-only (user key via POST /cards/:id/chat).
     // ANTHROPIC_API_KEY retained for self-learn reports + legacy; not used for card chat.
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
@@ -89,7 +89,7 @@ export const CONFIG = {
 
     // Session 28 — In-House Ramp Phase 8 flags. BUY_1 = card balance → crypto wallet.
     // BUY_2 = bank → crypto wallet (via Plaid + Dwolla). Both default false until
-    // partner confirmations land (Owen for SD3 card-debit API; Dwolla+Plaid sandbox
+    // partner confirmations land (Issuer ops for Issuer card-debit API; Dwolla+Plaid sandbox
     // validation + production approval).
     //
     // FE has matching NEXT_PUBLIC_BUY_1_ENABLED / NEXT_PUBLIC_BUY_2_ENABLED flags

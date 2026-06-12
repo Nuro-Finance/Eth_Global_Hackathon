@@ -32,7 +32,7 @@ export function getChainDecimals(chainId: number): number {
  * Chains where a deposit will actually settle to the user's card.
  *
  * Settlement path is CCTP-only at the moment: source-chain USDC →
- * burn-and-attest via Circle → mint on Base → SD3 credits the card.
+ * burn-and-attest via Circle → mint on Base → Issuer credits the card.
  * LayerZero OFT path exists in src/bridge.ts but is disabled
  * (LZ_BRIDGE_ENABLED=false) post-Kelp-hardening pending (1) MyOFTAdapter
  * v2 deploy, (2) multi-DVN config verify, (3) reserve monitor live.

@@ -2,7 +2,7 @@
 /**
  * probe-issuer-freeze.ts — discover the correct Issuer freeze endpoint.
  *
- * Walk-driven exploration of the SD3/Owen Issuer card-freeze API. Each
+ * Walk-driven exploration of the Issuer/Issuer ops Issuer card-freeze API. Each
  * walk-test through the chat costs ~$0.10 in Anthropic credits + a deploy
  * cycle. This probe tries every candidate endpoint + payload combo in a
  * single run, prints status codes, and restores the card to active
@@ -139,7 +139,7 @@ async function main() {
   console.log('=== SUMMARY ===')
   const winners = results.filter(r => r.status >= 200 && r.status < 300)
   if (winners.length === 0) {
-    console.log('❌ no candidate succeeded — escalate to Owen')
+    console.log('❌ no candidate succeeded — escalate to Issuer ops')
   } else {
     console.log(`✅ ${winners.length} candidate(s) succeeded:`)
     for (const w of winners) {

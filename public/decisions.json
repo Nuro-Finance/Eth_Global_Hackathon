@@ -129,8 +129,8 @@
       "skipCount": 0
     },
     {
-      "id": "Nuro-Finance/src/owens.ts",
-      "label": "owens.ts",
+      "id": "Nuro-Finance/src/issuers.ts",
+      "label": "issuers.ts",
       "group": "source",
       "readCount": 1,
       "modifyCount": 0,
@@ -830,11 +830,11 @@
     },
     {
       "source": "Neural Net/Claude Memory/INDEX",
-      "target": "Nuro-Finance/src/owens.ts",
+      "target": "Nuro-Finance/src/issuers.ts",
       "weight": 1
     },
     {
-      "source": "Nuro-Finance/src/owens.ts",
+      "source": "Nuro-Finance/src/issuers.ts",
       "target": "Nuro-Finance/src/config.ts",
       "weight": 1
     },
@@ -1486,7 +1486,7 @@
       "session": 18,
       "date": "2026-04-13",
       "time": "12:00",
-      "query": "Rename Owen to Issuer across entire codebase",
+      "query": "Rename legacy issuer module across entire codebase",
       "decision_path": "impact scan (298 occurrences) → rename issuers.ts → bulk sed replacements across 16 files → DB migration 012 → update skills → update Neural Net docs → regenerate white paper",
       "confidence": 0.92,
       "outcome": "success",
@@ -1508,7 +1508,7 @@
           "step": 3
         },
         {
-          "node": "Nuro-Finance/src/owens.ts",
+          "node": "Nuro-Finance/src/issuers.ts",
           "type": "read",
           "step": 4
         },

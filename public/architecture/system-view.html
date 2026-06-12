@@ -51,7 +51,7 @@ flowchart LR
     end
 
     subgraph External["🌐 External Services"]
-        Money["Money routing<br/>0x · CCTP · LZ · SD3"]
+        Money["Money routing<br/>0x · CCTP · LZ · Issuer"]
         Content["Content platforms<br/>Telegram · Moltbook · Twitter"]
         AI["AI / data<br/>Claude · CoinGecko · Polymarket"]
     end
@@ -90,7 +90,7 @@ flowchart LR
     <li><strong>Next.js Edge</strong> — serves <code>/public/*.html</code> static files directly (dashboards), and proxies <code>/api/*</code> to the backend without exposing secrets.</li>
     <li><strong>Express Backend</strong> — six major subsystems: REST API (<code>nuro-routes.ts</code>), chain monitor, swap engine, bridge router, Mythos growth agent, and the admin console.</li>
     <li><strong>Postgres</strong> — single source of truth for all intent-layer state. 25 migrations applied. Contains users, cards, transactions, execution_log (every sweep logs), erc20_allowlist (DB-backed since Session 23), post_engagement (time-series metrics).</li>
-    <li><strong>External services</strong> — grouped by purpose: money-routing (0x, Circle CCTP, LayerZero, SD3 Issuer), content platforms (Telegram, Moltbook, Twitter, HeyGen), and AI/data (Claude API, CoinGecko, Polymarket CLOB).</li>
+    <li><strong>External services</strong> — grouped by purpose: money-routing (0x, Circle CCTP, LayerZero, Card Issuer), content platforms (Telegram, Moltbook, Twitter, HeyGen), and AI/data (Claude API, CoinGecko, Polymarket CLOB).</li>
     <li><strong>On-chain</strong> — 23 chains total: 22 EVM (Ethereum, Base, Arbitrum, Optimism, Polygon, BSC, Avalanche, Linea, Scroll, Unichain, World Chain, Sonic, HyperEVM, zkSync, Celo, Gnosis, Sei, XDC, Codex, Ink, Plume, Monad) plus Solana via Circle Bridge Kit.</li>
   </ul>
 </section>

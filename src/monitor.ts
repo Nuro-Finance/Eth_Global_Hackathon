@@ -92,7 +92,7 @@ async function logMonitorSkip(params: {
 async function logDepositDetected(db: any, issuerUserId: string, amount: number): Promise<void> {
   try {
     const userRes = await db.query(
-      "SELECT id FROM users WHERE sd3_user_id = $1 OR issuer_user_id = $1",
+      "SELECT id FROM users WHERE issuer_user_id = $1",
       [issuerUserId]
     );
     if (!userRes.rows.length) {
@@ -260,16 +260,16 @@ async function pollChain(chain: { chainId: number; name: string; rpc: string; us
         const provider = new ethers.providers.JsonRpcProvider(chain.rpc)
         const usdc = new ethers.Contract(chain.usdc, USDC_ABI, provider)
         const decimals = getChainDecimals(chain.chainId)
-        // Derive EVM vault address for every user with an Issuer SD3 ID. This
+        // Derive EVM vault address for every user with an Issuer Issuer ID. This
         // replaces the old approach of polling only cached deposit_addresses —
         // which silently skipped any user who hadn't yet triggered an address
         // cache write (see fix 2026-04-17: a real user's $0.10 Base deposit
         // went undetected because the endpoint only caches 'base', never 'evm').
         // Cheap: HD derivation is sync + deterministic; no RPC or network.
         const res = await pool.query(
-            `SELECT id, COALESCE(sd3_user_id, issuer_user_id) AS issuer_user_id
+            `SELECT id, issuer_user_id AS issuer_user_id
              FROM users
-             WHERE sd3_user_id IS NOT NULL OR issuer_user_id IS NOT NULL`
+             WHERE issuer_user_id IS NOT NULL`
         )
         for (const row of res.rows) {
             const userId: string = row.issuer_user_id
@@ -353,9 +353,9 @@ async function pollNativeBalance(chainId: number) {
     try {
         const provider = new ethers.providers.JsonRpcProvider(chainEntry.rpc)
         const res = await pool.query(
-            `SELECT id, COALESCE(sd3_user_id, issuer_user_id) AS issuer_user_id
+            `SELECT id, issuer_user_id AS issuer_user_id
              FROM users
-             WHERE sd3_user_id IS NOT NULL OR issuer_user_id IS NOT NULL`
+             WHERE issuer_user_id IS NOT NULL`
         )
         for (const row of res.rows) {
             const userId: string = row.issuer_user_id
@@ -471,7 +471,7 @@ async function pollErc20Balance(chainId: number, token: Erc20TokenInfo) {
         )
 
         const users = await pool.query(
-            `SELECT id FROM users WHERE issuer_user_id IS NOT NULL OR sd3_user_id IS NOT NULL`
+            `SELECT id FROM users WHERE issuer_user_id IS NOT NULL`
         )
 
         for (const { id: userId } of users.rows) {
@@ -666,7 +666,7 @@ async function pollSolana() {
                     console.log(`[monitor] Solana deposit detected: ${balance} USDC for user ${row.user_id}`)
 
                     // Get Issuer Base address
-                    const internalUser = await pool.query("SELECT id FROM users WHERE sd3_user_id = $1 OR issuer_user_id = $1", [row.user_id])
+                    const internalUser = await pool.query("SELECT id FROM users WHERE issuer_user_id = $1", [row.user_id])
                     if (!internalUser.rows.length) continue
 
                     let recipientBase: string

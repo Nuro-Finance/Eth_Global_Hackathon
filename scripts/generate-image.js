@@ -156,7 +156,7 @@ const providers = {
   },
   stability: {
     detect: () => !!process.env.STABILITY_API_KEY,
-    name: 'Stability AI SD3',
+    name: 'Stability AI Issuer',
     async generate() {
       const r = await postJson('https://api.stability.ai/v2beta/stable-image/generate/sd3', {
         prompt, model: 'sd3-large', output_format: 'png',

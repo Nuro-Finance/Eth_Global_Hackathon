@@ -3146,7 +3146,7 @@ function SwapWidgetPanel({
  * SIDE BY SIDE, not sequentially. This component renders both CTAs
  * behind feature flags:
  *
- *   BUY_1_ENABLED  — gates the card-balance path (blocked on SD3 card-debit API)
+ *   BUY_1_ENABLED  — gates the card-balance path (blocked on Issuer card-debit API)
  *   BUY_2_ENABLED  — gates the bank-direct path (blocked on Plaid + Dwolla)
  *
  * When both flags are false (today), we show the dual layout with
@@ -3203,7 +3203,7 @@ function BuyPanel({
 }) {
   // Feature flags retained for the post-pitch ramp launch, but the
   // "Coming soon · Phase 8a/8b" cards are hidden until the underlying
-  // SD3 card-debit + Plaid/Dwolla flows ship. Showing them on the demo
+  // Issuer card-debit + Plaid/Dwolla flows ship. Showing them on the demo
   // confused investors — they looked like dead CTAs. The third-party
   // onramp list below (Moonpay live, Robinhood + Coinbase queued) is
   // the only Buy surface investors see today.

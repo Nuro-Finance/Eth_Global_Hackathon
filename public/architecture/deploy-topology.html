@@ -143,7 +143,7 @@ ssh -t cash@74.50.109.203 "sudo bash /tmp/install-nginx-nuro.sh"
   <ul>
     <li><code>MASTER_SEED</code> — BIP-39 mnemonic; 3-of-3 BIP-39 split (Richard + 2 backups). Rotation via KMS is a Sprint 3 priority.</li>
     <li><code>ZEROX_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>TELEGRAM_BOT_TOKEN</code> — stored in <code>~/Nuro-Finance/.env</code>, never committed.</li>
-    <li><code>SD3_BEARER_TOKEN</code> + webhook HMAC — rotate on request from Owen / Matt.</li>
+    <li><code>ISSUER_BEARER_TOKEN</code> + webhook HMAC — rotate on request from issuer ops.</li>
   </ul>
 </section>
 

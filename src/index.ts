@@ -22,7 +22,7 @@ import { createNuroRouter } from './nuro-routes'
 import { startExecutionDispatch, getExecutionLog, getExecutionSummary } from './execution-dispatch'
 import { initErrorReporter, expressErrorHandler, reportError, reportWarning } from './error-reporter'
 import { createIssuerWebhookVerifier } from './webhook-verify'
-import { extractEventData, mapSd3SpendToCardTx } from './issuer-mapping'
+import { extractEventData, mapIssuerSpendToCardTx } from './issuer-mapping'
 import { upsertCardTransaction, syncIssuerTransactions } from './issuer-sync'
 import { createAdminConsoleRouter } from './admin-console'
 import { createWalletPortfolioRouter } from './wallet-portfolio-routes'
@@ -160,9 +160,9 @@ app.post('/stripe/webhook', express.raw({ type: 'application/json' }), async (re
   }
 });
 
-// ─── ISSUER (SD3) WEBHOOK — MUST be before express.json() for HMAC raw-body ──
+// ─── ISSUER WEBHOOK — MUST be before express.json() for HMAC raw-body ──
 // Handles: transaction.completed (spend/fee/payment/collateral), application.updated, card.created
-// Verifier middleware handles HMAC-SHA256 against SD3-Signature header, logs
+// Verifier middleware handles HMAC-SHA256 against X-Issuer-Signature header, logs
 // every attempt to webhook_verifications, and re-attaches parsed JSON to req.body.
 
 app.post(
@@ -182,14 +182,14 @@ app.post(
   async (req, res) => {
     const payload = req.body
     const headers = req.headers
-    const sd3WebhookId = String(
-      headers['sd3-webhook-id'] || headers['SD3-Webhook-Id'] || ''
+    const issuerDeliveryId = String(
+      headers['x-issuer-webhook-id'] || headers['X-Issuer-Webhook-Id'] || ''
     )
     const extracted = extractEventData(payload)
 
     if (!extracted) {
       await reportWarning(
-        'issuer', 'webhook_bad_envelope', sd3WebhookId || 'unknown',
+        'issuer', 'webhook_bad_envelope', issuerDeliveryId || 'unknown',
         'Could not extract resource/action from payload'
       )
       return res.status(200).json({ received: true, processed: false })
@@ -200,15 +200,15 @@ app.post(
     const issuerUserId =
       data?.userId || data?.spend?.userId || data?.fee?.userId ||
       data?.payment?.userId || data?.collateral?.userId || payload.userId || null
-    const dedupKey = sd3WebhookId || eventId || null
+    const dedupKey = issuerDeliveryId || eventId || null
 
     let isDuplicate = false
     try {
       const insertRes = await db.query(
         `INSERT INTO issuer_webhook_events
-           (id, event_type, resource, action, issuer_user_id, payload, processed, sd3_webhook_id, created_at)
+           (id, event_type, resource, action, issuer_user_id, payload, processed, issuer_delivery_id, created_at)
          VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, false, $6, now())
-         ON CONFLICT (sd3_webhook_id) WHERE sd3_webhook_id IS NOT NULL DO NOTHING
+         ON CONFLICT (issuer_delivery_id) WHERE issuer_delivery_id IS NOT NULL DO NOTHING
          RETURNING id`,
         [eventType, resource, action, issuerUserId, JSON.stringify(payload), dedupKey]
       )
@@ -221,7 +221,7 @@ app.post(
       return res.status(500).json({ error: 'storage_failed' })
     }
 
-    // Fast ack to SD3 — processing continues below
+    // Fast ack to Issuer — processing continues below
     res.status(200).json({ received: true, duplicate: isDuplicate })
 
     if (isDuplicate) {
@@ -234,14 +234,14 @@ app.post(
 
     try {
       if (resource === 'transaction' && action === 'completed') {
-        const sd3Type = String(data?.type || '').toLowerCase()
+        const issuerTxType = String(data?.type || '').toLowerCase()
 
-        if (sd3Type === 'collateral') {
+        if (issuerTxType === 'collateral') {
           // Deposit monitor owns the vault → Issuer collateral path. Here we
           // just flip any matching pending deposits to completed.
           if (issuerUserId) {
             const userRes = await db.query(
-              `SELECT id FROM users WHERE sd3_user_id = $1 OR issuer_user_id = $1`,
+              `SELECT id FROM users WHERE issuer_user_id = $1`,
               [issuerUserId]
             )
             if (userRes.rows[0] && !observeOnly) {
@@ -254,14 +254,14 @@ app.post(
             }
           }
           await markEventProcessed(dedupKey, 'collateral_deposit_settled')
-        } else if (sd3Type === 'spend' || sd3Type === 'fee' || sd3Type === 'payment') {
-          const sd3CardId: string | undefined =
+        } else if (issuerTxType === 'spend' || issuerTxType === 'fee' || issuerTxType === 'payment') {
+          const issuerCardId: string | undefined =
             data?.spend?.cardId || data?.fee?.cardId || data?.payment?.cardId || data?.cardId
-          const sd3UserIdInner: string =
+          const issuerUserIdInner: string =
             data?.spend?.userId || data?.fee?.userId || data?.payment?.userId ||
             data?.userId || issuerUserId
 
-          if (!sd3CardId || !sd3UserIdInner) {
+          if (!issuerCardId || !issuerUserIdInner) {
             await reportWarning('issuer', 'webhook_missing_ids', dedupKey || '',
               `Event missing cardId or userId: ${eventType}`)
             await markEventProcessed(dedupKey, 'skipped_missing_ids')
@@ -272,19 +272,19 @@ app.post(
             `SELECT c.id, c.user_id
              FROM cards c
              JOIN users u ON u.id = c.user_id
-             WHERE c.issuer_card_id = $1 AND (u.sd3_user_id = $2 OR u.issuer_user_id = $2)
+             WHERE c.issuer_card_id = $1 AND (u.issuer_user_id = $2)
              LIMIT 1`,
-            [sd3CardId, sd3UserIdInner]
+            [issuerCardId, issuerUserIdInner]
           )
           if (!cardRes.rows[0]) {
-            await reportWarning('issuer', 'webhook_unknown_card', sd3CardId,
-              `Webhook references unknown card (SD3 card=${sd3CardId}, user=${sd3UserIdInner})`)
+            await reportWarning('issuer', 'webhook_unknown_card', issuerCardId,
+              `Webhook references unknown card (Issuer card=${issuerCardId}, user=${issuerUserIdInner})`)
             await markEventProcessed(dedupKey, 'skipped_unknown_card')
             return
           }
 
           const { id: dbCardId, user_id: dbUserId } = cardRes.rows[0]
-          const row = mapSd3SpendToCardTx(data, dbCardId, dbUserId)
+          const row = mapIssuerSpendToCardTx(data, dbCardId, dbUserId)
           if (!row.issuerTransactionId) {
             await reportWarning('issuer', 'webhook_missing_tx_id', dedupKey || '',
               'Event missing transaction id — cannot dedup')
@@ -307,29 +307,29 @@ app.post(
           await markEventProcessed(dedupKey, `tx_${outcome}`)
         } else {
           await reportWarning('issuer', 'webhook_unknown_tx_type', dedupKey || '',
-            `Unknown transaction.type: ${sd3Type}`)
-          await markEventProcessed(dedupKey, `unknown_type:${sd3Type}`)
+            `Unknown transaction.type: ${issuerTxType}`)
+          await markEventProcessed(dedupKey, `unknown_type:${issuerTxType}`)
         }
       } else if (resource === 'application' && action === 'updated') {
         // ─── KYC status sync (2026-05-25 upgrade) ────────────────────────────
-        // SD3 emits `application.updated` events carrying BOTH `applicationStatus`
+        // Issuer emits `application.updated` events carrying BOTH `applicationStatus`
         // (lifecycle: pending|approved|rejected|submitted) AND `kycStatus`
         // (verification: incomplete|verified|kyc_complete|passed|complete|pending).
         // The two can disagree — applicationStatus may stay 'pending' (waiting on
         // card issuance, etc) even after kycStatus flips to 'verified'.
         //
         // The frontend KycBanner hides only on 'approved' or 'active'. Without
-        // normalization, SD3 sends 'verified' or 'kyc_complete', we save the raw
+        // normalization, Issuer sends 'verified' or 'kyc_complete', we save the raw
         // string, the banner never hides, and the user gets a forever-visible
-        // "Verify your identity" prompt despite SD3 clearing them.
+        // "Verify your identity" prompt despite Issuer clearing them.
         //
         // Fix:
         //   1. Read both fields. Prefer kycStatus when present (it's the actual
         //      verification source-of-truth; applicationStatus is lifecycle state).
         //   2. Normalize all "passed-equivalent" labels to canonical 'approved'.
-        //   3. Log raw SD3 values in the dedup result for admin-console visibility.
+        //   3. Log raw Issuer values in the dedup result for admin-console visibility.
         //
-        // Reference incident: Chris's Amazon Orders account — SD3 verified,
+        // Reference incident: Chris's Amazon Orders account — Issuer verified,
         // banner still showed. Manually patched + this fix prevents recurrence.
 
         const rawAppStatus = data?.applicationStatus ?? data?.status ?? null
@@ -353,7 +353,7 @@ app.post(
 
         if (issuerUserId && newStatus && !observeOnly) {
           await db.query(
-            `UPDATE users SET kyc_status = $1 WHERE sd3_user_id = $2 OR issuer_user_id = $2`,
+            `UPDATE users SET kyc_status = $1 WHERE issuer_user_id = $2`,
             [newStatus, issuerUserId]
           )
         }
@@ -366,16 +366,16 @@ app.post(
         if (issuerUserId && cardId && !observeOnly) {
           await db.query(
             `UPDATE cards SET issuer_card_id = $1
-             WHERE user_id = (SELECT id FROM users WHERE sd3_user_id = $2 OR issuer_user_id = $2 LIMIT 1)
+             WHERE user_id = (SELECT id FROM users WHERE issuer_user_id = $2 LIMIT 1)
              AND issuer_card_id IS NULL`,
             [cardId, issuerUserId]
           )
         }
         await markEventProcessed(dedupKey, `card_id → ${cardId}`)
       } else if (resource === 'card' && action === 'updated') {
-        // Session 26 — keep local is_locked in sync with SD3 freeze state.
+        // Session 26 — keep local is_locked in sync with Issuer freeze state.
         // Admin can also trigger this via `freezeCard()` in issuers.ts, but
-        // webhooks catch out-of-band freeze (e.g. SD3 fraud detection).
+        // webhooks catch out-of-band freeze (e.g. Issuer fraud detection).
         const cardId = data?.cardId || data?.id
         const isLocked = data?.isLocked ?? data?.locked ?? (data?.status === 'frozen' ? true : null)
         const isActive = data?.isActive ?? (data?.status === 'active')
@@ -395,7 +395,7 @@ app.post(
         }
         await markEventProcessed(dedupKey, `card_updated locked=${isLocked} active=${isActive}`)
       } else if (resource === 'card' && action === 'deleted') {
-        // Rare but happens — card cancellation on SD3 side. Mark inactive
+        // Rare but happens — card cancellation on Issuer side. Mark inactive
         // locally; don't hard-delete the row (preserve audit trail).
         const cardId = data?.cardId || data?.id
         if (cardId && !observeOnly) {
@@ -422,13 +422,13 @@ app.post(
 
 let issuerVerifier: express.RequestHandler | null = null
 
-async function markEventProcessed(sd3WebhookId: string | null, result: string): Promise<void> {
-  if (!sd3WebhookId) return
+async function markEventProcessed(issuerDeliveryId: string | null, result: string): Promise<void> {
+  if (!issuerDeliveryId) return
   try {
     await db.query(
       `UPDATE issuer_webhook_events SET processed = true, process_result = $1
-       WHERE sd3_webhook_id = $2`,
-      [result.slice(0, 200), sd3WebhookId]
+       WHERE issuer_delivery_id = $2`,
+      [result.slice(0, 200), issuerDeliveryId]
     )
   } catch (err: any) {
     console.error('[issuer-webhook] markEventProcessed failed:', err.message?.slice(0, 100))
@@ -691,7 +691,7 @@ app.post('/webhook', async (req, res) => {
     const raw = req.body
     console.log('Webhook received:', JSON.stringify(raw, null, 2))
 
-    // Support both Issuer's SD3 format and direct format
+    // Support both Issuer's Issuer format and direct format
     // Issuer format: { resource, action, body: { type, collateral: { amount, currency, chainId, walletAddress, transactionHash, userId } } }
     // Direct format: { userId, amount, chainId }
     let userId: string
@@ -700,7 +700,7 @@ app.post('/webhook', async (req, res) => {
     let sourceTxHash: string | undefined
 
     if (raw.resource === 'transaction' && raw.body?.collateral) {
-        // Issuer SD3 webhook format
+        // Issuer Issuer webhook format
         const col = raw.body.collateral
         userId = col.userId
         chainId = col.chainId || 8453
@@ -966,7 +966,7 @@ app.get('/admin/issuer-reconcile/:userId', requireAdmin, async (req, res) => {
     const days = Math.min(Number(req.query.days) || 30, 90)
     try {
         const userRes = await db.query(
-            `SELECT id, sd3_user_id, issuer_user_id FROM users WHERE id = $1`,
+            `SELECT id, issuer_user_id FROM users WHERE id = $1`,
             [userId]
         )
         if (!userRes.rows[0]) return res.status(404).json({ error: 'User not found' })
@@ -985,7 +985,7 @@ app.get('/admin/issuer-reconcile/:userId', requireAdmin, async (req, res) => {
             userId,
             dbRowCount: dbRows.rows.length,
             dbRows: dbRows.rows,
-            note: 'Compare dbRows against SD3 GET /transactions for same window to identify gaps',
+            note: 'Compare dbRows against Issuer GET /transactions for same window to identify gaps',
         })
     } catch (err: any) {
         console.error('[admin/issuer-reconcile]', err.message?.slice(0, 120))

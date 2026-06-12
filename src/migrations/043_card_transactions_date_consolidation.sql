@@ -3,7 +3,7 @@
 -- Two timestamp columns historically coexisted on card_transactions:
 --   created_at — when WE inserted the row (audit/insertion timestamp)
 --   date       — when the transaction OCCURRED on the card network
---                (mapped from SD3 webhook occurredAt; semantically what
+--                (mapped from Issuer webhook occurredAt; semantically what
 --                 the user thinks of as "when did this transaction happen")
 --
 -- They serve distinct purposes — this migration does NOT collapse them.
