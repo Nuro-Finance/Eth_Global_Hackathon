@@ -24,6 +24,8 @@ pnpm-error.log
 # Editor and OS files
 .DS_Store
 .idea
+.specstory/
+.cursorindexingignore
 
 # TypeScript incremental build cache
 tsconfig.tsbuildinfo
