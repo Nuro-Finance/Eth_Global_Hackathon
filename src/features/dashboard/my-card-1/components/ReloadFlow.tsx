@@ -10,6 +10,9 @@ import { Input } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
 import { emitDashboardInFlightOperation, emitFirstDepositSuccess } from "@/lib/dashboardInFlightOperation";
 import { useFitMonospaceAddressRow } from "./useFitMonospaceAddressRow";
+import { WorldIdReloadGate } from "./WorldIdReloadGate";
+import { ReloadSwapFunds } from "./ReloadSwapFunds";
+import { isWorldIdConfigured, worldReloadSessionKey } from "@/lib/world-id";
 
 /** Same success illustration as wallet send-complete (`ConnectedWalletDashboard`). */
 const FLOW_SUCCESS_ILLUSTRATION_SRC = "/Success_Square.svg";
@@ -86,23 +89,29 @@ const MiddleSkeleton = () => (
 );
 
 const ReloadOverview = ({
-  onNext,
+  onReloadClick,
   onOpenToken,
   onOpenChain,
   selectedToken,
   selectedChain,
   amount,
   setAmount,
+  worldVerified,
+  worldIdEnabled,
+  verifiedSwapMode,
   amountFieldAnchorRef,
   pickerTriggersRef,
 }: {
-  onNext: () => void;
+  onReloadClick: () => void;
   onOpenToken: () => void;
   onOpenChain: () => void;
   selectedToken: string;
   selectedChain: string;
   amount: string;
   setAmount: (v: string) => void;
+  worldVerified: boolean;
+  worldIdEnabled: boolean;
+  verifiedSwapMode: boolean;
   amountFieldAnchorRef?: React.Ref<HTMLDivElement>;
   pickerTriggersRef?: React.Ref<HTMLDivElement>;
 }) => {
@@ -178,9 +187,25 @@ const ReloadOverview = ({
 
         <div className="min-h-0 flex-1" aria-hidden />
 
+        {worldIdEnabled && worldVerified ? (
+          <p className="shrink-0 text-center text-xs font-medium text-[var(--color-text-muted)]">
+            Verified with World ID
+          </p>
+        ) : null}
+
         <div className="relative w-full shrink-0 shadow-2xl">
-          <Button onClick={onNext} disabled={!isActive} className={cn("h-12 w-full bg-[var(--color-reload-button-bg)] hover:bg-[var(--color-reload-button-bg)]/90 text-[var(--color-reload-button-text)] text-sm font-bold rounded-[14px] shadow-xl relative z-10 border-none transition-all active:scale-[0.98] disabled:opacity-30", isActive ? "shadow-[var(--color-reload-button-bg)]/20" : "opacity-30")}>
-            {isActive ? `Reload ${amount} ${reloadCtaTicker(selectedToken)}` : "Reload Card"}
+          <Button onClick={onReloadClick} disabled={!isActive} className={cn("h-12 w-full bg-[var(--color-reload-button-bg)] hover:bg-[var(--color-reload-button-bg)]/90 text-[var(--color-reload-button-text)] text-sm font-bold rounded-[14px] shadow-xl relative z-10 border-none transition-all active:scale-[0.98] disabled:opacity-30", isActive ? "shadow-[var(--color-reload-button-bg)]/20" : "opacity-30")}>
+            {isActive
+              ? worldIdEnabled && !worldVerified
+                ? verifiedSwapMode
+                  ? `Verify & Swap ${amount} ETH`
+                  : `Verify & Reload ${amount} ${reloadCtaTicker(selectedToken)}`
+                : verifiedSwapMode
+                  ? `Swap ${amount} ETH on Base`
+                  : `Reload ${amount} ${reloadCtaTicker(selectedToken)}`
+              : verifiedSwapMode
+                ? "Verified Swap"
+                : "Reload Card"}
           </Button>
         </div>
       </div>
@@ -551,7 +576,15 @@ const ReloadProgressScreen = ({ onClose, onBack, selectedToken, isError }: { onC
 );
 
 /** Step 4 — success only; auto-close countdown. Illustration: `public/Success_Square.svg` (wallet send success). */
-const ReloadSuccessScreen = ({ onClose, selectedToken: _selectedToken }: { onClose: () => void; selectedToken: string }) => {
+const ReloadSuccessScreen = ({
+  onClose,
+  selectedToken: _selectedToken,
+  txHash,
+}: {
+  onClose: () => void;
+  selectedToken: string;
+  txHash?: string | null;
+}) => {
   const [countdown, setCountdown] = useState(5);
 
   useEffect(() => {
@@ -579,9 +612,30 @@ const ReloadSuccessScreen = ({ onClose, selectedToken: _selectedToken }: { onClo
           className="mb-5 h-auto w-auto max-h-[min(168px,28vh)] max-w-[min(156px,78%)] shrink-0 object-contain"
         />
         <div className="flex flex-col items-center">
-          <h1 className="text-[20px] font-bold text-[var(--color-text-primary)] tracking-tight leading-none mb-3">Reload Complete</h1>
+          <h1 className="text-[20px] font-bold text-[var(--color-text-primary)] tracking-tight leading-none mb-3">
+            {txHash ? "Swap Complete" : "Reload Complete"}
+          </h1>
           <p className="text-[13px] font-medium text-[var(--color-text-muted)] text-center leading-[1.6]">
-            Your reload was successful.<br />This window will close automatically.
+            {txHash ? (
+              <>
+                Swap confirmed on Base.
+                <br />
+                <a
+                  href={`https://basescan.org/tx/${txHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-[11px] text-[var(--color-primary)] hover:underline"
+                >
+                  {txHash.slice(0, 10)}…{txHash.slice(-8)}
+                </a>
+              </>
+            ) : (
+              <>
+                Your reload was successful.
+                <br />
+                This window will close automatically.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -644,7 +698,13 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
   ref,
 ) {
   const { data: session } = useAppSession();
+  const worldIdEnabled = isWorldIdConfigured();
+  const verifiedSwapMode = worldIdEnabled;
+  const worldSignal = session?.user?.id ?? session?.user?.email ?? "nuro-reload-anon";
   const [step, setStep] = useState(1);
+  const [swapTxHash, setSwapTxHash] = useState<string | null>(null);
+  const [worldVerified, setWorldVerified] = useState(!worldIdEnabled);
+  const [worldGateOpen, setWorldGateOpen] = useState(false);
   const [depositAddresses, setDepositAddresses] = useState({ evm: "", base: "", solana: "" });
   const [depositAddressesReady, setDepositAddressesReady] = useState(false);
   type PickerView = "token" | "chain";
@@ -1002,10 +1062,45 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
   }, [isPanePicker, isPickerOpen, closePickers]);
 
   const handleSetAmount = React.useCallback((v: string) => setAmount(v), []);
+
+  useEffect(() => {
+    if (!worldIdEnabled || typeof window === "undefined") return;
+    const key = worldReloadSessionKey(worldSignal);
+    if (sessionStorage.getItem(key) === "1") {
+      setWorldVerified(true);
+    }
+  }, [worldIdEnabled, worldSignal]);
+
   const handleNextStep2 = React.useCallback(() => {
     stepSlideDirRef.current = 1;
     setStep(2);
   }, []);
+
+  const handleWorldVerified = React.useCallback(() => {
+    setWorldVerified(true);
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem(worldReloadSessionKey(worldSignal), "1");
+    }
+    handleNextStep2();
+  }, [worldSignal, handleNextStep2]);
+
+  const handleReloadClick = React.useCallback(() => {
+    if (!worldIdEnabled || worldVerified) {
+      handleNextStep2();
+      return;
+    }
+    setWorldGateOpen(true);
+  }, [worldIdEnabled, worldVerified, handleNextStep2]);
+
+  const handleSwapSuccess = React.useCallback(
+    (txHash: string) => {
+      setSwapTxHash(txHash);
+      stepSlideDirRef.current = 1;
+      setStep(4);
+      emitFirstDepositSuccess();
+    },
+    [],
+  );
 
   useEffect(() => {
     onStepChange?.(step);
@@ -1056,6 +1151,14 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
 
   return (
     <div ref={reloadFlowRootRef} className="relative flex h-full min-h-0 w-full flex-col">
+      {worldIdEnabled ? (
+        <WorldIdReloadGate
+          open={worldGateOpen}
+          onOpenChange={setWorldGateOpen}
+          signal={worldSignal}
+          onVerified={handleWorldVerified}
+        />
+      ) : null}
       {variant === "modal" ? null : (
         <div className="relative w-full shrink-0 pb-[20px] z-10">
           <div className="flex min-w-0 flex-1 items-start gap-2 pr-10">
@@ -1117,7 +1220,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
                     transition: stepPresenceMotion.transition,
                   })}
             >
-              <ReloadOverview amountFieldAnchorRef={amountFieldAnchorRef} pickerTriggersRef={pickerTriggersRef} onNext={handleNextStep2} onOpenToken={handleOpenToken} onOpenChain={handleOpenChain} selectedToken={selectedToken} selectedChain={selectedChain} amount={amount} setAmount={handleSetAmount} />
+              <ReloadOverview amountFieldAnchorRef={amountFieldAnchorRef} pickerTriggersRef={pickerTriggersRef} onReloadClick={handleReloadClick} onOpenToken={handleOpenToken} onOpenChain={handleOpenChain} selectedToken={selectedToken} selectedChain={selectedChain} amount={amount} setAmount={handleSetAmount} worldVerified={worldVerified} worldIdEnabled={worldIdEnabled} verifiedSwapMode={verifiedSwapMode} />
             </motion.div>
           )}
           {step === 2 && (
@@ -1138,14 +1241,18 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
                     transition: stepPresenceMotion.transition,
                   })}
             >
-              <SendFunds
-                onNext={handleNextStep3}
-                selectedToken={selectedToken}
-                selectedChain={selectedChain}
-                amount={amount}
-                userDepositAddress={userDepositAddress}
-                depositAddressesReady={depositAddressesReady}
-              />
+              {verifiedSwapMode ? (
+                <ReloadSwapFunds amount={amount} onSuccess={handleSwapSuccess} />
+              ) : (
+                <SendFunds
+                  onNext={handleNextStep3}
+                  selectedToken={selectedToken}
+                  selectedChain={selectedChain}
+                  amount={amount}
+                  userDepositAddress={userDepositAddress}
+                  depositAddressesReady={depositAddressesReady}
+                />
+              )}
             </motion.div>
           )}
           {step === 3 && (
@@ -1188,7 +1295,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
                     transition: stepPresenceMotion.transition,
                   })}
             >
-              <ReloadSuccessScreen onClose={onClose} selectedToken={selectedToken} />
+              <ReloadSuccessScreen onClose={onClose} selectedToken={selectedToken} txHash={swapTxHash} />
             </motion.div>
           )}
         </AnimatePresence>
