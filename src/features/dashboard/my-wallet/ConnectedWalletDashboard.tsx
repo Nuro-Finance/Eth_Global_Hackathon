@@ -3,8 +3,10 @@
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useAccount, useBalance, useReadContract, useSendTransaction, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { erc20Abi, parseUnits } from "viem";
+import { useAccount, useBalance, useGasPrice, useReadContract, useSendTransaction, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { useWallets } from "@privy-io/react-auth";
+import { createWalletClient, custom, erc20Abi, formatEther, parseUnits, type Hash } from "viem";
+import { SUPPORTED_CHAINS } from "@/lib/wagmi.config";
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -74,11 +76,13 @@ import { type WalletRightShell, walletSwapShellMotion } from "./WalletSendReceiv
 import {
   SwapAssetPickerOverlay,
   buildSwapPickerTokenRows,
+  buildBuyPickerTokenRows,
   type SwapPickerAsset,
   type SwapPickerKind,
 } from "./SwapAssetPickerOverlay";
 import { ChainIcon } from "@/lib/chainIcons";
-import { resolveWalletTokenIconSrc } from "@/lib/walletTokenIcons";
+import { isBaseEthCompositeIconSrc, resolveWalletTokenIconSrc } from "@/lib/walletTokenIcons";
+import { emitWalletSwapSuccess } from "@/lib/walletSwapSuccess";
 import {
   WALLET_GLASS_MENU_CONTENT,
   walletGlassMenuItemRowSpacing,
@@ -255,6 +259,51 @@ function formatUsd(value: number) {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function formatUsdOrDash(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return formatUsd(value);
+}
+
+const SWAP_STABLE_USD_SYMBOLS = new Set(["USDC", "USDT", "DAI"]);
+
+function resolvePortfolioUsdPrice(
+  symbol: string,
+  chainId: number | undefined,
+  portfolioTokens: WalletToken[] | undefined,
+): number | null {
+  const sym = symbol.trim().toUpperCase();
+  if (SWAP_STABLE_USD_SYMBOLS.has(sym)) return 1;
+  const tokens = portfolioTokens ?? [];
+  if (chainId != null) {
+    const onChain = tokens.find(
+      (t) => t.chainId === chainId && t.symbol.toUpperCase() === sym && t.usdPrice > 0,
+    );
+    if (onChain) return onChain.usdPrice;
+  }
+  const anyChain = tokens.find((t) => t.symbol.toUpperCase() === sym && t.usdPrice > 0);
+  return anyChain?.usdPrice ?? null;
+}
+
+/** Dev-populated swap panel only — never used on linked-wallet live path. */
+const SWAP_DEMO_USD_PRICES: Record<string, number> = {
+  ETH: 3482.9,
+  USDC: 1,
+  USDT: 1,
+  DAI: 1,
+  WBTC: 66123,
+  BNB: 612,
+};
+
+/** Sub-cent Base/ L2 gas must not round to $0.00 in the swap header chip. */
+function formatGasUsd(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "$0.00";
+  if (value < 0.01) {
+    const precise = value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+    return `$${precise}`;
+  }
+  return formatUsd(value);
+}
+
 /** `public/Gas Icon.svg` (URL-encoded for the space in the filename).
  * Ported from Chris 4.23 drop - reusable on any panel toolbar where we
  * want to surface an estimated network fee alongside an action CTA. */
@@ -266,7 +315,6 @@ const WALLET_GAS_ICON_SRC = "/Gas%20Icon.svg";
  * placeholder. Port from Chris 4.23; consumers added when gas-quote hook
  * lands.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function WalletPanelGasInline({ usd, className }: { usd: number; className?: string }) {
   return (
     <div
@@ -284,10 +332,103 @@ function WalletPanelGasInline({ usd, className }: { usd: number; className?: str
         decoding="async"
       />
       <span className="whitespace-nowrap text-[11px] font-medium tabular-nums text-white/50 sm:text-xs">
-        {formatUsd(usd)}
+        {formatGasUsd(usd)}
       </span>
     </div>
   );
+}
+
+const SWAP_HEADER_FADE = { duration: 0.22, ease: [0.4, 0, 0.2, 1] as const };
+const SWAP_ESTIMATE_GAS_UNITS = 175_000n;
+
+/** Swap panel header slot: Uniswap logo by default; fades to gas estimate when quoted. */
+function SwapPanelHeaderStatus({ gasUsd }: { gasUsd: number | null }) {
+  const mode = gasUsd != null ? "gas" : "logo";
+
+  return (
+    <div
+      className="relative flex h-[18px] min-w-[3.5rem] max-w-[9rem] items-center overflow-hidden sm:max-w-[10rem]"
+      aria-live="polite"
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        {mode === "logo" ? (
+          <motion.img
+            key="swap-header-logo"
+            src="/Uniswap_horizontallogo_pink.svg"
+            alt="Uniswap"
+            className="h-[18px] w-auto max-w-[5.25rem] shrink-0 object-contain object-left"
+            draggable={false}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={SWAP_HEADER_FADE}
+          />
+        ) : (
+          <motion.div
+            key="swap-header-gas"
+            className="min-w-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={SWAP_HEADER_FADE}
+          >
+            <WalletPanelGasInline usd={gasUsd!} className="pr-0" />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function pickPrivyEthereumWallet(wallets: ReturnType<typeof useWallets>["wallets"]) {
+  return (
+    wallets.find((w) => String(w.chainId || "").includes("eip155") && w.address?.startsWith("0x")) ??
+    wallets.find((w) => w.address?.startsWith("0x")) ??
+    null
+  );
+}
+
+function viemChainForId(chainId: number) {
+  return SUPPORTED_CHAINS.find((c) => c.id === chainId);
+}
+
+async function switchPrivyWalletChain(
+  wallet: NonNullable<ReturnType<typeof pickPrivyEthereumWallet>>,
+  chainId: number,
+) {
+  const provider = await wallet.getEthereumProvider();
+  const chainHex = `0x${chainId.toString(16)}`;
+  try {
+    await provider.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: chainHex }],
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Chain switch failed";
+    throw new Error(/reject|denied|cancel/i.test(msg) ? "Chain switch canceled" : msg);
+  }
+}
+
+async function sendPrivySwapTransaction(
+  wallet: NonNullable<ReturnType<typeof pickPrivyEthereumWallet>>,
+  taker: `0x${string}`,
+  chainId: number,
+  firm: { to: `0x${string}`; data: `0x${string}`; value: string; gas?: string },
+): Promise<Hash> {
+  const viemChain = viemChainForId(chainId);
+  if (!viemChain) throw new Error("Unsupported chain");
+  const provider = await wallet.getEthereumProvider();
+  const client = createWalletClient({
+    account: taker,
+    chain: viemChain,
+    transport: custom(provider),
+  });
+  return client.sendTransaction({
+    to: firm.to,
+    data: firm.data,
+    value: firm.value ? BigInt(firm.value) : BigInt(0),
+    gas: firm.gas ? BigInt(firm.gas) : undefined,
+  });
 }
 
 /** Demo / fallback address (matches header mock `0x742d…f44e`). */
@@ -2353,6 +2494,16 @@ function SwapTokenIcon({
   if (!src) {
     return <span className={cn("block shrink-0 rounded-full", className, fallbackBg)} aria-hidden />;
   }
+  if (isBaseEthCompositeIconSrc(src)) {
+    return (
+      <img
+        src={src}
+        alt=""
+        decoding="async"
+        className={cn("shrink-0 object-contain", className)}
+      />
+    );
+  }
   return (
     <img
       src={src}
@@ -2425,7 +2576,18 @@ function SwapWidgetPanel({
  // Fetches a real 0x quote via the backend /quote/swap endpoint as the user
  // types. Phase 5 extended this to support any sellable token from the
  // portfolio - native uses 'native' sentinel, ERC-20 passes the symbol.
-  const { chain: connectedChain } = useAccount();
+  const { chain: connectedChain, address: wagmiAddress } = useAccount();
+  const { wallets: privyWallets } = useWallets();
+  const privyEthWallet = useMemo(() => pickPrivyEthereumWallet(privyWallets), [privyWallets]);
+  const resolvedTakerAddress = useMemo(() => {
+    const wagmi = wagmiAddress?.trim();
+    if (wagmi) return wagmi as `0x${string}`;
+    const panel = panelWalletAddress?.trim();
+    if (panel && isLiveWalletAddress(panel)) return panel as `0x${string}`;
+    const privy = privyEthWallet?.address?.trim();
+    if (privy?.startsWith("0x")) return privy as `0x${string}`;
+    return undefined;
+  }, [wagmiAddress, panelWalletAddress, privyEthWallet?.address]);
   const [quoteBuyUsd, setQuoteBuyUsd] = useState<number | null>(null);
   const [quoteMinUsd, setQuoteMinUsd] = useState<number | null>(null);
   const [quoteStatus, setQuoteStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
@@ -2454,6 +2616,8 @@ function SwapWidgetPanel({
     [sellableTokens]
   );
 
+  const [buyPickerTokens, setBuyPickerTokens] = useState<ReturnType<typeof buildBuyPickerTokenRows>>([]);
+
   const applySellAssetFromPicker = useCallback(
     (asset: SwapPickerAsset) => {
       setSellPickerIcon({ iconSrc: asset.iconSrc, fallbackBg: asset.fallbackBg });
@@ -2469,7 +2633,6 @@ function SwapWidgetPanel({
         }
       }
       setSellAmount("");
-      setSwapError(null);
     },
     [sellableTokens]
   );
@@ -2486,8 +2649,57 @@ function SwapWidgetPanel({
   const sellBalanceNum = selectedSellToken ? Number(selectedSellToken.balance) : 0;
 
   useEffect(() => {
+    const chainId = selectedSellToken?.chainId;
+    const chainName = selectedSellToken?.chainName;
+    if (chainId == null || !chainName) {
+      setBuyPickerTokens([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/supported-tokens?chainId=${chainId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setBuyPickerTokens(
+          buildBuyPickerTokenRows(
+            chainId,
+            chainName,
+            data,
+            portfolioTokens ?? [],
+            isNativeSell ? sellSymbol : undefined,
+          ),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setBuyPickerTokens([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    selectedSellToken?.chainId,
+    selectedSellToken?.chainName,
+    portfolioTokens,
+    isNativeSell,
+    sellSymbol,
+  ]);
+
+  const buyHeldBalanceLabel = useMemo(() => {
+    if (!swapToAsset || !selectedSellToken) return null;
+    const held = (portfolioTokens ?? []).find(
+      (t) =>
+        t.chainId === selectedSellToken.chainId &&
+        t.symbol.toUpperCase() === swapToAsset.symbol.toUpperCase(),
+    );
+    if (!held) return `0 ${swapToAsset.symbol}`;
+    const bal = Number(held.balance);
+    if (bal > 0 && bal < 0.001) return `<0.001 ${swapToAsset.symbol}`;
+    return `${bal < 1 ? bal.toFixed(6).replace(/\.?0+$/, "") : bal.toFixed(4)} ${swapToAsset.symbol}`;
+  }, [swapToAsset, selectedSellToken, portfolioTokens]);
+
+  useEffect(() => {
     const amt = parsePositiveDecimalInput(sellAmount);
-    if (!amt || !connectedChain || !selectedSellToken) {
+    if (!amt || !selectedSellToken?.chainId) {
       setQuoteStatus("idle");
       setQuoteBuyUsd(null);
       setQuoteMinUsd(null);
@@ -2496,8 +2708,7 @@ function SwapWidgetPanel({
  // Session 26 - multi-chain sell: quote uses the SELECTED TOKEN's
  // chain, not the connected wallet's chain. Lets the user preview a
  // swap before committing to the chain switch at execution time.
- //
- // S31 H1: pass the buy-side asset symbol (default USDC) so the backend
+ // Buy-side token is always resolved on this same chain (no cross-chain buy).
  // can quote arbitrary destination tokens, not just the card-credit
  // USDC pipeline. When the user picks a memecoin / bluechip / native
  // destination, buyAmountUsd may be NaN; we fall back to displaying
@@ -2519,6 +2730,8 @@ function SwapWidgetPanel({
           const data = (await res.json().catch(() => ({}))) as {
             buyAmountUsd?: number;
             minBuyAmountUsd?: number;
+            buyAmountRaw?: string;
+            buyTokenDecimals?: number;
             degraded?: boolean;
           };
           if (cancelled) return;
@@ -2526,6 +2739,7 @@ function SwapWidgetPanel({
             setQuoteStatus("error");
             setQuoteBuyUsd(null);
             setQuoteMinUsd(null);
+            setBuyAmount("");
             return;
           }
  // For non-USDC buys without a backend price hint, buyAmountUsd
@@ -2539,6 +2753,14 @@ function SwapWidgetPanel({
             : null;
           setQuoteBuyUsd(buyUsd);
           setQuoteMinUsd(minUsd);
+          if (typeof data.buyAmountRaw === "string" && typeof data.buyTokenDecimals === "number") {
+            const human = Number(data.buyAmountRaw) / 10 ** data.buyTokenDecimals;
+            const formatted =
+              human < 1
+                ? human.toFixed(6).replace(/\.?0+$/, "")
+                : human.toFixed(4).replace(/\.?0+$/, "");
+            setBuyAmount(formatted || "");
+          }
           setQuoteStatus("success");
         })
         .catch(() => {
@@ -2550,7 +2772,7 @@ function SwapWidgetPanel({
       };
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [sellAmount, connectedChain, isNativeSell, selectedSellToken?.symbol, selectedSellToken?.chainId, swapToAsset?.symbol]);
+  }, [sellAmount, isNativeSell, selectedSellToken?.symbol, selectedSellToken?.chainId, swapToAsset?.symbol]);
 
   const onSellInputChange = (value: string) => {
     const next = value.replace(/,/g, "");
@@ -2562,20 +2784,7 @@ function SwapWidgetPanel({
     if (next === "" || /^[0-9]*\.?[0-9]*$/.test(next)) setBuyAmount(next);
   };
 
-  const getSwapMockUsdPrice = useCallback((symbol: string) => {
-    switch (symbol) {
-      case "ETH":
-        return 3482.9;
-      case "USDC":
-      case "USDT":
-      case "DAI":
-        return 1;
-      case "WBTC":
-        return 66123;
-      default:
-        return 1;
-    }
-  }, []);
+  const swapPanelDemoMode = shouldUseDevPopulatedData();
 
   const swapDemoAvailableAmount = useMemo(() => {
     switch (sellSymbol) {
@@ -2593,8 +2802,8 @@ function SwapWidgetPanel({
  // - Native token (ETH/MATIC): single tx via useSendTransaction
  // - Allowlisted ERC-20: check allowance → ERC20.approve if short →
  // wait → fetch firm quote → swap tx
-  const { address: takerAddress } = useAccount();
-  const { data: nativeBalance } = useBalance({ address: takerAddress });
+  const swapTakerAddress = resolvedTakerAddress ?? (wagmiAddress as `0x${string}` | undefined);
+  const { data: nativeBalance } = useBalance({ address: swapTakerAddress });
  // Session 26 - multi-chain sell support: wallet-initiated switch before
  // firm quote + tx signing when picked token lives on a different chain.
   const { switchChainAsync } = useSwitchChain();
@@ -2603,38 +2812,177 @@ function SwapWidgetPanel({
  // native for gas but can spend 100% of the token.
   const GAS_BUFFER_NATIVE = 0.0005;
   const sellAmountNum = parsePositiveDecimalInput(sellAmount);
+  const sellUsdEstimate = useMemo((): number | null => {
+    if (!sellAmountNum) return null;
+    if (quoteStatus === "success" && quoteBuyUsd != null) return quoteBuyUsd;
+    if (swapPanelDemoMode) {
+      return sellAmountNum * (SWAP_DEMO_USD_PRICES[sellSymbol] ?? 1);
+    }
+    const livePrice = selectedSellToken?.usdPrice;
+    if (typeof livePrice === "number" && livePrice > 0) return sellAmountNum * livePrice;
+    const resolved = resolvePortfolioUsdPrice(
+      sellSymbol,
+      selectedSellToken?.chainId,
+      portfolioTokens,
+    );
+    return resolved != null ? sellAmountNum * resolved : null;
+  }, [
+    sellAmountNum,
+    quoteStatus,
+    quoteBuyUsd,
+    swapPanelDemoMode,
+    selectedSellToken?.usdPrice,
+    selectedSellToken?.chainId,
+    sellSymbol,
+    portfolioTokens,
+  ]);
+  const buyUsdEstimate = useMemo((): number | null => {
+    if (quoteBuyUsd != null) return quoteBuyUsd;
+    if (!swapToAsset) return null;
+    const amt = parsePositiveDecimalInput(buyAmount);
+    if (!amt) return null;
+    if (swapPanelDemoMode) {
+      return amt * (SWAP_DEMO_USD_PRICES[swapToAsset.symbol] ?? 1);
+    }
+    const resolved = resolvePortfolioUsdPrice(
+      swapToAsset.symbol,
+      selectedSellToken?.chainId,
+      portfolioTokens,
+    );
+    return resolved != null ? amt * resolved : null;
+  }, [
+    quoteBuyUsd,
+    swapToAsset,
+    buyAmount,
+    swapPanelDemoMode,
+    selectedSellToken?.chainId,
+    portfolioTokens,
+  ]);
   const maxSpendable = isNativeSell
     ? Math.max(0, sellBalanceNum - GAS_BUFFER_NATIVE)
     : sellBalanceNum;
   const insufficientBalance =
     showSwapCta && sellAmountNum > 0 && selectedSellToken != null && sellAmountNum > maxSpendable;
+  const reportSwapToolbarError = useCallback(
+    (message: string | null) => {
+      if (!onSendTransactionToolbarChange) return;
+      if (!message) return;
+      onSendTransactionToolbarChange({ phase: "error", kind: "swap", message });
+    },
+    [onSendTransactionToolbarChange],
+  );
+  const swapUsesPrivySigner = Boolean(
+    privyEthWallet?.address &&
+      swapTakerAddress &&
+      privyEthWallet.address.toLowerCase() === swapTakerAddress.toLowerCase(),
+  );
   const { sendTransaction: sendSwapTx, data: swapTxHash, isPending: isSwapSigning, reset: resetSwap } =
     useSendTransaction({
       mutation: {
-        onError: (err) => setSwapError(err.message.split("\n")[0].slice(0, 220)),
+        onError: (err) => reportSwapToolbarError(err.message.split("\n")[0].slice(0, 220)),
       },
     });
+  const [privySwapHash, setPrivySwapHash] = useState<Hash | undefined>(undefined);
+  const [isPrivySwapSigning, setIsPrivySwapSigning] = useState(false);
+  const activeSwapHash = swapTxHash ?? privySwapHash;
+  const isSwapSigningAny = isSwapSigning || isPrivySwapSigning;
   const { isLoading: isSwapConfirming, isSuccess: isSwapConfirmed } = useWaitForTransactionReceipt({
-    hash: swapTxHash,
-    chainId: connectedChain?.id,
+    hash: activeSwapHash,
+    chainId: connectedChain?.id ?? selectedSellToken?.chainId,
   });
-  const [swapError, setSwapError] = useState<string | null>(null);
   const [isFetchingFirm, setIsFetchingFirm] = useState(false);
-
- // Phase 5 polish - dispatch activity-bump when a swap confirms so the
- // dashboard re-fetches portfolio + activity after ~5s.
-  useEffect(() => {
-    if (isSwapConfirmed) {
-      window.dispatchEvent(new CustomEvent("wallet-activity-bump"));
-    }
-  }, [isSwapConfirmed]);
+  const swapSuccessHashRef = useRef<string | null>(null);
+  const swapToolbarPendingRef = useRef(false);
 
  // Phase 5 - ERC-20 approval state
   const { writeContractAsync: writeApproval } = useWriteContract();
   const [approvalHash, setApprovalHash] = useState<`0x${string}` | undefined>(undefined);
   const [isApproving, setIsApproving] = useState(false);
   const { isLoading: isApprovalConfirming, isSuccess: isApprovalConfirmed } =
-    useWaitForTransactionReceipt({ hash: approvalHash, chainId: connectedChain?.id });
+    useWaitForTransactionReceipt({
+      hash: approvalHash,
+      chainId: connectedChain?.id ?? selectedSellToken?.chainId,
+    });
+
+  useEffect(() => {
+    if (!onSendTransactionToolbarChange) return;
+    const inFlight =
+      isFetchingFirm ||
+      isSwapSigningAny ||
+      isSwapConfirming ||
+      isApproving ||
+      isApprovalConfirming;
+    const iconSrc =
+      sellPickerIcon?.iconSrc ?? iconSrcForToken(selectedSellToken);
+    if (inFlight && sellHasAmount && selectedSellToken) {
+      if (!swapToolbarPendingRef.current) {
+        swapToolbarPendingRef.current = true;
+        onSendTransactionToolbarChange({
+          phase: "pending",
+          kind: "swap",
+          amount: sellAmount,
+          symbol: sellSymbol,
+          buySymbol: swapToAsset?.symbol ?? "USDC",
+          iconSrc,
+        });
+      }
+      return;
+    }
+    if (swapToolbarPendingRef.current && !isSwapConfirmed) {
+      swapToolbarPendingRef.current = false;
+      onSendTransactionToolbarChange(null);
+    }
+  }, [
+    onSendTransactionToolbarChange,
+    isFetchingFirm,
+    isSwapSigningAny,
+    isSwapConfirming,
+    isApproving,
+    isApprovalConfirming,
+    isSwapConfirmed,
+    sellHasAmount,
+    selectedSellToken,
+    sellAmount,
+    sellSymbol,
+    swapToAsset?.symbol,
+    sellPickerIcon?.iconSrc,
+    iconSrcForToken,
+  ]);
+
+  useEffect(() => {
+    if (!isSwapConfirmed || !activeSwapHash) return;
+    if (swapSuccessHashRef.current === activeSwapHash) return;
+    swapSuccessHashRef.current = activeSwapHash;
+    swapToolbarPendingRef.current = false;
+    const iconSrc =
+      sellPickerIcon?.iconSrc ?? iconSrcForToken(selectedSellToken);
+    onSendTransactionToolbarChange?.({
+      phase: "success",
+      kind: "swap",
+      amount: sellAmount,
+      symbol: sellSymbol,
+      buySymbol: swapToAsset?.symbol ?? "USDC",
+      iconSrc,
+    });
+    emitWalletSwapSuccess({
+      txHash: activeSwapHash,
+      sellAmount,
+      sellSymbol,
+      buySymbol: swapToAsset?.symbol ?? "USDC",
+      iconSrc,
+      chainId: selectedSellToken?.chainId,
+    });
+  }, [
+    isSwapConfirmed,
+    activeSwapHash,
+    onSendTransactionToolbarChange,
+    sellAmount,
+    sellSymbol,
+    swapToAsset?.symbol,
+    sellPickerIcon?.iconSrc,
+    iconSrcForToken,
+    selectedSellToken,
+  ]);
 
   const swapStatus:
     | "idle"
@@ -2643,20 +2991,17 @@ function SwapWidgetPanel({
     | "approved"
     | "signing"
     | "confirming"
-    | "confirmed"
-    | "error" = isSwapConfirmed
+    | "confirmed" = isSwapConfirmed
     ? "confirmed"
     : isSwapConfirming
       ? "confirming"
-      : isSwapSigning
+      : isSwapSigningAny
         ? "signing"
         : isApprovalConfirming || isApproving
           ? "approving"
           : isFetchingFirm
             ? "fetching"
-            : swapError
-              ? "error"
-              : "idle";
+            : "idle";
 
   async function fetchFirmQuote(
     chainId: number,
@@ -2696,8 +3041,12 @@ function SwapWidgetPanel({
   }
 
   const handleExecuteSwap = async () => {
-    if (!takerAddress || !connectedChain || !sellHasAmount || !selectedSellToken) return;
-    setSwapError(null);
+    if (!sellHasAmount || !selectedSellToken) return;
+    if (!swapTakerAddress) {
+      reportSwapToolbarError("Connect your wallet to swap.");
+      onConnectWallet?.();
+      return;
+    }
     setIsFetchingFirm(true);
     try {
  // Session 26 - multi-chain sell: if the selected token's chain
@@ -2706,15 +3055,19 @@ function SwapWidgetPanel({
  // taker + chainId match up, and BEFORE submitting the tx so the
  // wallet signs on the right network.
       const chainId = selectedSellToken.chainId;
-      if (connectedChain.id !== chainId) {
+      if (!connectedChain || connectedChain.id !== chainId) {
         try {
-          await switchChainAsync({ chainId });
+          if (swapUsesPrivySigner && privyEthWallet) {
+            await switchPrivyWalletChain(privyEthWallet, chainId);
+          } else {
+            await switchChainAsync({ chainId });
+          }
         } catch (err) {
           setIsFetchingFirm(false);
-          setSwapError(
+          reportSwapToolbarError(
             err instanceof Error
-              ? `Chain switch declined: ${err.message.split("\n")[0].slice(0, 180)}`
-              : "Chain switch failed"
+              ? err.message.split("\n")[0].slice(0, 220)
+              : "Chain switch failed",
           );
           return;
         }
@@ -2724,7 +3077,13 @@ function SwapWidgetPanel({
  // backend produces an executable quote for any allowlisted target,
  // not just USDC. Defaults to USDC when no asset is selected.
       const buyTokenParam = swapToAsset?.symbol || "USDC";
-      const firm = await fetchFirmQuote(chainId, sellTokenParam, sellAmount, takerAddress, buyTokenParam);
+      const firm = await fetchFirmQuote(
+        chainId,
+        sellTokenParam,
+        sellAmount,
+        swapTakerAddress,
+        buyTokenParam,
+      );
 
  // Phase 5: ERC-20 path needs an allowance check + approve tx before
  // submitting the swap. AllowanceHolder is the spender (it's at
@@ -2748,7 +3107,12 @@ function SwapWidgetPanel({
  // we then re-fetch the firm quote since gas prices + 0x routes
  // may have moved, and submit the swap in a follow-up effect.
  // See: "approval confirmation effect" below.
-          setPendingSwapContext({ chainId, sellTokenParam, sellAmount, takerAddress });
+          setPendingSwapContext({
+            chainId,
+            sellTokenParam,
+            sellAmount,
+            takerAddress: swapTakerAddress,
+          });
         } catch (err) {
           setIsApproving(false);
           throw err;
@@ -2757,6 +3121,30 @@ function SwapWidgetPanel({
       }
 
  // Native path - single tx, no approval needed
+      if (swapUsesPrivySigner && privyEthWallet) {
+        setIsFetchingFirm(false);
+        setIsPrivySwapSigning(true);
+        try {
+          const hash = await sendPrivySwapTransaction(
+            privyEthWallet,
+            swapTakerAddress,
+            chainId,
+            firm,
+          );
+          setPrivySwapHash(hash);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Swap failed";
+          reportSwapToolbarError(
+            /reject|denied|cancel/i.test(msg)
+              ? "Signature canceled"
+              : msg.split("\n")[0].slice(0, 220),
+          );
+        } finally {
+          setIsPrivySwapSigning(false);
+        }
+        return;
+      }
+
       sendSwapTx({
         to: firm.to,
         data: firm.data,
@@ -2765,7 +3153,9 @@ function SwapWidgetPanel({
         chainId,
       });
     } catch (err) {
-      setSwapError(err instanceof Error ? err.message.split("\n")[0].slice(0, 220) : "Swap failed");
+      reportSwapToolbarError(
+        err instanceof Error ? err.message.split("\n")[0].slice(0, 220) : "Swap failed",
+      );
     } finally {
       setIsFetchingFirm(false);
     }
@@ -2785,37 +3175,84 @@ function SwapWidgetPanel({
       try {
         const { chainId, sellTokenParam, sellAmount: amt, takerAddress: taker } = pendingSwapContext;
         const fresh = await fetchFirmQuote(chainId, sellTokenParam, amt, taker);
-        sendSwapTx({
-          to: fresh.to,
-          data: fresh.data,
-          value: fresh.value ? BigInt(fresh.value) : BigInt(0),
-          gas: fresh.gas ? BigInt(fresh.gas) : undefined,
-          chainId,
-        });
+        if (swapUsesPrivySigner && privyEthWallet) {
+          setIsPrivySwapSigning(true);
+          try {
+            const hash = await sendPrivySwapTransaction(privyEthWallet, taker as `0x${string}`, chainId, fresh);
+            setPrivySwapHash(hash);
+          } finally {
+            setIsPrivySwapSigning(false);
+          }
+        } else {
+          sendSwapTx({
+            to: fresh.to,
+            data: fresh.data,
+            value: fresh.value ? BigInt(fresh.value) : BigInt(0),
+            gas: fresh.gas ? BigInt(fresh.gas) : undefined,
+            chainId,
+          });
+        }
         setPendingSwapContext(null);
       } catch (err) {
-        setSwapError(err instanceof Error ? err.message.split("\n")[0].slice(0, 220) : "Post-approval swap failed");
+        reportSwapToolbarError(
+          err instanceof Error ? err.message.split("\n")[0].slice(0, 220) : "Post-approval swap failed",
+        );
         setPendingSwapContext(null);
       }
     })();
-  }, [isApprovalConfirmed, pendingSwapContext, sendSwapTx]);
+  }, [
+    isApprovalConfirmed,
+    pendingSwapContext,
+    sendSwapTx,
+    swapUsesPrivySigner,
+    privyEthWallet,
+    reportSwapToolbarError,
+  ]);
 
  // Button disabled when: no wallet, no amount, no live quote yet, a tx is
  // in flight, approval in flight, or the user is trying to spend more
  // than they have.
-  const swapPanelDemoMode = shouldUseDevPopulatedData();
-
   useEffect(() => {
     if (!swapPanelDemoMode || !swapToAsset || !sellHasAmount) return;
     const from = parsePositiveDecimalInput(sellAmount);
     if (!from) return;
-    const toUsd = getSwapMockUsdPrice(swapToAsset.symbol);
-    const fromUsd = getSwapMockUsdPrice(sellSymbol);
+    const toUsd = SWAP_DEMO_USD_PRICES[swapToAsset.symbol] ?? 1;
+    const fromUsd = SWAP_DEMO_USD_PRICES[sellSymbol] ?? 1;
     if (!toUsd || !fromUsd) return;
     const next = (from * fromUsd) / toUsd;
     const fixed = next.toFixed(6).replace(/\.?0+$/, "");
     setBuyAmount(fixed || "");
-  }, [swapPanelDemoMode, sellAmount, sellHasAmount, sellSymbol, swapToAsset, getSwapMockUsdPrice]);
+  }, [swapPanelDemoMode, sellAmount, sellHasAmount, sellSymbol, swapToAsset]);
+
+  const { data: swapGasPriceWei } = useGasPrice({
+    chainId: selectedSellToken?.chainId,
+    query: { enabled: activeTab === "Swap" && selectedSellToken?.chainId != null },
+  });
+
+  const swapChainNativeUsd = useMemo(() => {
+    const chainId = selectedSellToken?.chainId;
+    if (chainId == null) return null;
+    const native = (portfolioTokens ?? []).find((t) => t.chainId === chainId && t.isNative);
+    if (native?.usdPrice && native.usdPrice > 0) return native.usdPrice;
+    return null;
+  }, [selectedSellToken?.chainId, portfolioTokens]);
+
+  const swapHeaderGasUsd = useMemo(() => {
+    if (activeTab !== "Swap" || swapPanelDemoMode) return null;
+    if (quoteStatus !== "success" || !sellHasAmount || !swapToAsset) return null;
+    if (!swapGasPriceWei || swapChainNativeUsd == null) return null;
+    const costNative = Number(formatEther(swapGasPriceWei * SWAP_ESTIMATE_GAS_UNITS));
+    if (!Number.isFinite(costNative) || costNative <= 0) return null;
+    return costNative * swapChainNativeUsd;
+  }, [
+    activeTab,
+    swapPanelDemoMode,
+    quoteStatus,
+    sellHasAmount,
+    swapToAsset,
+    swapGasPriceWei,
+    swapChainNativeUsd,
+  ]);
 
   const ctaDisabled =
     !showSwapCta ||
@@ -2823,7 +3260,7 @@ function SwapWidgetPanel({
     !sellHasAmount ||
     (!swapPanelDemoMode && quoteStatus !== "success") ||
     isFetchingFirm ||
-    isSwapSigning ||
+    isSwapSigningAny ||
     isSwapConfirming ||
     isApproving ||
     isApprovalConfirming ||
@@ -2898,7 +3335,18 @@ function SwapWidgetPanel({
             );
           })}
         </div>
-        <DropdownMenu>
+        <div className="flex shrink-0 items-center gap-2">
+          {activeTab === "Swap" ? (
+            <SwapPanelHeaderStatus gasUsd={swapHeaderGasUsd} />
+          ) : (
+            <img
+              src="/Uniswap_horizontallogo_pink.svg"
+              alt="Uniswap"
+              className="h-[18px] w-auto max-w-[4.5rem] shrink-0 object-contain object-left sm:max-w-[5.25rem]"
+              draggable={false}
+            />
+          )}
+          <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
@@ -2942,21 +3390,22 @@ function SwapWidgetPanel({
             })}
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </div>
 
       {activeTab === "Buy" && (
         <BuyPanel
-          walletAddress={takerAddress}
+          walletAddress={swapTakerAddress}
           chainId={connectedChain?.id}
           onConnectWallet={onConnectWallet}
         />
       )}
       {activeTab === "Sell" && (
-        <SellPanel walletAddress={takerAddress} chainId={connectedChain?.id} />
+        <SellPanel walletAddress={swapTakerAddress} chainId={connectedChain?.id} />
       )}
       {activeTab === "Limit" && (
         <LimitOrderPanel
-          walletAddress={takerAddress}
+          walletAddress={swapTakerAddress}
           chainId={connectedChain?.id}
           sellableTokens={sellableTokens}
         />
@@ -2990,7 +3439,7 @@ function SwapWidgetPanel({
                   />
                 </label>
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  {formatUsd(sellAmountNum * getSwapMockUsdPrice(sellSymbol))}
+                  {formatUsdOrDash(sellUsdEstimate)}
                 </p>
               </div>
               <div className="relative flex shrink-0 flex-col items-end justify-center self-center">
@@ -3060,11 +3509,7 @@ function SwapWidgetPanel({
                       />
                     </label>
                     <p className="text-xs text-[var(--color-text-muted)]">
-                      {quoteBuyUsd != null
-                        ? formatUsd(quoteBuyUsd)
-                        : formatUsd(
-                            parsePositiveDecimalInput(buyAmount) * getSwapMockUsdPrice(swapToAsset.symbol)
-                          )}
+                      {formatUsdOrDash(buyUsdEstimate)}
                     </p>
                   </>
                 ) : (
@@ -3098,7 +3543,10 @@ function SwapWidgetPanel({
                         {swapToAsset.symbol}
                       </button>
                       <p className="mt-1 text-xs font-semibold text-white/45 tabular-nums">
-                        {"<0.001"} {swapToAsset.symbol}
+                        {buyHeldBalanceLabel ?? `0 ${swapToAsset.symbol}`}
+                        {selectedSellToken?.chainName
+                          ? ` ${selectedSellToken.chainName.toUpperCase()}`
+                          : ""}
                       </p>
                     </div>
                   </div>
@@ -3187,56 +3635,6 @@ function SwapWidgetPanel({
           </div>
         </div>
 
-        {swapStatus === "confirmed" && swapTxHash && (
-          <div className="shrink-0 rounded-[10px] border border-[var(--color-success)]/30 bg-[var(--color-success)]/[0.07] px-3 py-2.5 text-[11px]">
-            <div className="font-semibold text-[var(--color-success)]">Swap confirmed ✓</div>
-            <a
-              href={
-                connectedChain?.id === 1
-                  ? `https://etherscan.io/tx/${swapTxHash}`
-                  : connectedChain?.id === 8453
-                    ? `https://basescan.org/tx/${swapTxHash}`
-                    : connectedChain?.id === 42161
-                      ? `https://arbiscan.io/tx/${swapTxHash}`
-                      : connectedChain?.id === 137
-                        ? `https://polygonscan.com/tx/${swapTxHash}`
-                        : "#"
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-0.5 inline-block text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:underline"
-            >
-              View transaction →
-            </a>
-          </div>
-        )}
-
-        {insufficientBalance && swapStatus === "idle" && (
-          <div className="shrink-0 rounded-[10px] border border-amber-500/30 bg-amber-500/[0.05] px-3 py-2 text-[11px] text-amber-400">
-            <span className="font-semibold">Insufficient balance.</span>{" "}
-            {nativeBalance ? (
-              <>
-                You have {Number(nativeBalance.formatted).toFixed(6)} {nativeBalance.symbol}; leave ≈{GAS_BUFFER_NATIVE} for gas. Max swappable: {maxSpendable.toFixed(6)} {nativeBalance.symbol}.
-              </>
-            ) : (
-              "Wallet balance still loading."
-            )}
-          </div>
-        )}
-
-        {selectedSellToken && connectedChain && selectedSellToken.chainId !== connectedChain.id && swapStatus === "idle" && !insufficientBalance && (
-          <div className="shrink-0 rounded-[10px] border border-[var(--color-primary)]/25 bg-[var(--color-primary)]/[0.05] px-3 py-2 text-[11px] text-[var(--color-text-muted)]">
-            <span className="font-semibold text-[var(--color-primary)]">Cross-chain swap.</span>{" "}
-            Your wallet is on {connectedChain.name}; this {selectedSellToken.symbol} lives on {selectedSellToken.chainName}. We'll ask your wallet to switch when you hit Swap.
-          </div>
-        )}
-
-        {swapError && (
-          <div className="shrink-0 rounded-[10px] border border-red-500/30 bg-red-500/[0.05] px-3 py-2 text-[11px] text-red-400">
-            {swapError}
-          </div>
-        )}
-
         <Button
           type="button"
           disabled={ctaDisabled}
@@ -3245,7 +3643,7 @@ function SwapWidgetPanel({
               onConnectWallet?.();
             } else if (swapStatus === "confirmed") {
               resetSwap();
-              setSwapError(null);
+              setPrivySwapHash(undefined);
               setSellAmount("");
               setBuyAmount("");
               setQuoteBuyUsd(null);
@@ -3254,9 +3652,7 @@ function SwapWidgetPanel({
               setApprovalHash(undefined);
               setIsApproving(false);
               setPendingSwapContext(null);
-            } else if (swapPanelDemoMode) {
-              setSwapError(null);
-            } else {
+            } else if (!swapPanelDemoMode) {
               void handleExecuteSwap();
             }
           }}
@@ -3287,7 +3683,15 @@ function SwapWidgetPanel({
         pickerKind={assetPickerPanelOpen === "send" ? "buy" : (assetPickerPanelOpen ?? "buy")}
         query={assetPickerQuery}
         onQueryChange={setAssetPickerQuery}
-        walletTokens={pickerWalletTokens.length > 0 ? pickerWalletTokens : undefined}
+        walletTokens={
+          assetPickerPanelOpen === "buy"
+            ? buyPickerTokens.length > 0
+              ? buyPickerTokens
+              : undefined
+            : pickerWalletTokens.length > 0
+              ? pickerWalletTokens
+              : undefined
+        }
         onClose={() => {
           setAssetPickerPanelOpen(null);
           setAssetPickerQuery("");
@@ -4560,7 +4964,8 @@ export function ConnectedWalletDashboard({
  // isSuccess. 5s delay lets the indexer catch up before we re-query.
   useEffect(() => {
     const onBump = () => {
-      window.setTimeout(() => bumpFetchOnly(), 5_000);
+      bumpFetchOnly();
+      window.setTimeout(() => bumpFetchOnly(), 8_000);
     };
     window.addEventListener("wallet-activity-bump", onBump);
     return () => window.removeEventListener("wallet-activity-bump", onBump);

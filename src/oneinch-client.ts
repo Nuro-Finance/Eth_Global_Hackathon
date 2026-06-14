@@ -71,6 +71,81 @@ export interface OneInchQuoteResult {
   source: '1inch'
 }
 
+export interface OneInchSwapResult {
+  to: string
+  data: string
+  value: string
+  gas?: string
+  dstAmount: string
+  buyAmountUsd: number
+  minBuyAmountUsd: number
+  slippageBps: number
+  routeProtocols: string[]
+}
+
+export async function getOneInchSwap(
+  chainId: number,
+  sellTokenAddress: string,
+  sellAmountRaw: string,
+  fromAddress: string,
+  slippageBps: number = 50,
+  buyTokenAddress?: string,
+  buyDecimals: number = 6,
+): Promise<OneInchSwapResult | null> {
+  const c = client()
+  if (!c) return null
+
+  const usdc = USDC_BY_CHAIN[chainId]
+  const dst = buyTokenAddress ?? usdc
+  if (!dst) return null
+
+  try {
+    const res = await c.get<{
+      dstAmount: string
+      tx: { to: string; data: string; value: string; gas?: number | string }
+      protocols?: Array<Array<Array<{ name: string; part: number }>>>
+    }>(`/swap/v6.0/${chainId}/swap`, {
+      params: {
+        src: sellTokenAddress,
+        dst,
+        amount: sellAmountRaw,
+        from: fromAddress,
+        slippage: slippageBps / 100,
+        disableEstimate: true,
+      },
+    })
+    const data = res.data
+    if (!data?.tx?.to || !data?.tx?.data) return null
+
+    const isUsdc = dst.toLowerCase() === (usdc ?? '').toLowerCase()
+    const buyAmountFloat = Number(data.dstAmount) / 10 ** buyDecimals
+    const buyAmountUsd = isUsdc ? buyAmountFloat : Number.NaN
+    const minBuyAmountUsd = isUsdc ? buyAmountUsd * (1 - slippageBps / 10_000) : Number.NaN
+    const routeProtocols = Array.from(
+      new Set(
+        (data.protocols || []).flatMap((path) =>
+          path.flatMap((hop) => hop.map((step) => step.name)),
+        ),
+      ),
+    )
+
+    return {
+      to: data.tx.to,
+      data: data.tx.data,
+      value: data.tx.value ?? '0',
+      gas: data.tx.gas != null ? String(data.tx.gas) : undefined,
+      dstAmount: data.dstAmount,
+      buyAmountUsd,
+      minBuyAmountUsd,
+      slippageBps,
+      routeProtocols,
+    }
+  } catch (err: any) {
+    console.warn(`[1inch] swap error chain=${chainId}:`, err?.message || err)
+    return null
+  }
+}
+
 export async function getOneInchQuote(
   chainId: number,
   sellTokenAddress: string,          // '0x…' or NATIVE_SENTINEL

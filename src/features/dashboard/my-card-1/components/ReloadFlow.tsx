@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
 import { emitDashboardInFlightOperation, emitFirstDepositSuccess } from "@/lib/dashboardInFlightOperation";
+import { emitWalletSwapSuccess } from "@/lib/walletSwapSuccess";
 import { useFitMonospaceAddressRow } from "./useFitMonospaceAddressRow";
 import { ReloadSwapFunds } from "./ReloadSwapFunds";
 
@@ -1056,8 +1057,16 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
       stepSlideDirRef.current = 1;
       setStep(4);
       emitFirstDepositSuccess();
+      emitWalletSwapSuccess({
+        txHash,
+        sellAmount: amount,
+        sellSymbol: "ETH",
+        buySymbol: "USDC",
+        iconSrc: "/Base%20Eth.svg",
+        chainId: 8453,
+      });
     },
-    [],
+    [amount],
   );
 
   useEffect(() => {

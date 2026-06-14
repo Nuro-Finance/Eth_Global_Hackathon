@@ -66,6 +66,9 @@ export const CONFIG = {
  // 0x Aggregator v2 API key. Sign up at dashboard.0x.org (free: 1M req/mo).
  // Without this set, swap path is disabled - monitor still works for USDC.
     ZEROX_API_KEY: process.env.ZEROX_API_KEY || '',
+ // Uniswap Trading API (ETHGlobal reload: Base ETH → USDC). Sign up at
+ // https://hub.uniswap.org/ — key goes in UNISWAP_API_KEY.
+    UNISWAP_API_KEY: process.env.UNISWAP_API_KEY || '',
  // Slippage in basis points. 300 = 3% - MVP default (Session 23).
     ZEROX_SLIPPAGE_BPS: Number(process.env.ZEROX_SLIPPAGE_BPS) || 300,
  // Minimum USD value to auto-swap. Below this, dust accumulates - don't spend

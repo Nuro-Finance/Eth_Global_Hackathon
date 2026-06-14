@@ -464,13 +464,35 @@ function MyWalletHeaderSendPillMiddle({
 }: {
   sendTransactionPill: null | {
     id: number;
+    kind: "send" | "swap";
+    phase: "pending" | "success" | "error";
     amount: string;
     symbol: string;
-    usd: string;
+    usd?: string;
     to: string;
+    buySymbol?: string;
     iconSrc?: string;
+    errorMessage?: string;
   };
 }) {
+  const isSwap = sendTransactionPill?.kind === "swap";
+  const isError = sendTransactionPill?.phase === "error";
+  const isSuccess = sendTransactionPill?.phase === "success";
+  const statusLabel = isError
+    ? "Notice"
+    : isSuccess
+      ? isSwap
+        ? "Swap complete"
+        : "Sent"
+      : isSwap
+        ? "Swapping"
+        : "Sending";
+  const detailLine = isError
+    ? (sendTransactionPill?.errorMessage ?? "Something went wrong")
+    : isSwap
+      ? `${sendTransactionPill?.amount ?? ""} ${sendTransactionPill?.symbol ?? ""} → ${sendTransactionPill?.buySymbol ?? "USDC"}`
+      : `${sendTransactionPill?.amount ?? ""} ${sendTransactionPill?.symbol ?? ""} to ${sendTransactionPill?.to ?? "-"}`;
+
   return (
     <div className="min-w-0 shrink overflow-visible pr-0.5">
       <div className="flex justify-end">
@@ -484,9 +506,12 @@ function MyWalletHeaderSendPillMiddle({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.33, 1, 0.68, 1] }}
-              className="inline-flex w-auto max-w-[min(28rem,calc(100vw-6rem))] shrink-0 items-center gap-2 rounded-[var(--radius-sm)] bg-white/[0.04] py-1.5 pl-3.5 pr-3.5"
+              className={cn(
+                "inline-flex w-auto max-w-[min(28rem,calc(100vw-6rem))] shrink-0 items-center gap-2 rounded-[var(--radius-sm)] py-1.5 pl-3.5 pr-3.5",
+                isError ? "bg-[var(--color-error)]/[0.08]" : "bg-white/[0.04]"
+              )}
             >
-              {sendTransactionPill.iconSrc ? (
+              {!isError && sendTransactionPill.iconSrc ? (
                 <img
                   src={sendTransactionPill.iconSrc}
                   alt=""
@@ -494,19 +519,30 @@ function MyWalletHeaderSendPillMiddle({
                   width={28}
                   height={28}
                 />
-              ) : (
+              ) : !isError ? (
                 <span className="h-7 w-7 shrink-0 rounded-full bg-white/10" aria-hidden />
-              )}
+              ) : null}
               <div className="min-w-0 text-left">
-                <p className="text-[10px] font-medium text-white/50">Sending</p>
-                <p className="whitespace-nowrap text-[11px] font-semibold leading-tight text-[var(--color-text-primary)] sm:text-xs">
-                  {sendTransactionPill.amount} {sendTransactionPill.symbol} to {sendTransactionPill.to}
+                <p className={cn("text-[10px] font-medium", isError ? "text-[var(--color-error)]/80" : "text-white/50")}>
+                  {statusLabel}
+                </p>
+                <p
+                  className={cn(
+                    "text-[11px] font-semibold leading-tight sm:text-xs",
+                    isError ? "text-[var(--color-error)]" : "whitespace-nowrap text-[var(--color-text-primary)]"
+                  )}
+                >
+                  {detailLine}
                 </p>
               </div>
-              <div
-                className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[var(--color-primary)]/20 border-t-[var(--color-primary)] animate-spin"
-                aria-hidden
-              />
+              {isError ? null : isSuccess ? (
+                <Check className="h-3.5 w-3.5 shrink-0 text-[var(--color-success)]" strokeWidth={2.5} aria-hidden />
+              ) : (
+                <div
+                  className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[var(--color-primary)]/20 border-t-[var(--color-primary)] animate-spin"
+                  aria-hidden
+                />
+              )}
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -759,11 +795,15 @@ function Wallet1ConnectedContent({
 
   const [sendTxPill, setSendTxPill] = useState<null | {
     id: number;
+    kind: "send" | "swap";
+    phase: "pending" | "success" | "error";
     amount: string;
     symbol: string;
-    usd: string;
+    usd?: string;
     to: string;
+    buySymbol?: string;
     iconSrc?: string;
+    errorMessage?: string;
   }>(null);
   const sendTxPillTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -781,26 +821,66 @@ function Wallet1ConnectedContent({
         setSendTxPill(null);
         return;
       }
+      if (ev.phase === "error") {
+        clearSendTxPillTimeout();
+        setSendTxPill({
+          id: Date.now(),
+          kind: ev.kind,
+          phase: "error",
+          amount: "",
+          symbol: "",
+          to: "",
+          errorMessage: ev.message,
+        });
+        sendTxPillTimeoutRef.current = setTimeout(() => {
+          setSendTxPill(null);
+          sendTxPillTimeoutRef.current = null;
+        }, 8_000);
+        return;
+      }
       if (ev.phase === "success") {
-        if (DISMISS_SEND_TX_PILL_ON_CHAIN_SUCCESS) {
+        if (ev.kind === "send" && DISMISS_SEND_TX_PILL_ON_CHAIN_SUCCESS) {
           clearSendTxPillTimeout();
           setSendTxPill(null);
+          return;
+        }
+        if (ev.kind === "swap") {
+          clearSendTxPillTimeout();
+          setSendTxPill({
+            id: Date.now(),
+            kind: "swap",
+            phase: "success",
+            amount: ev.amount ?? "",
+            symbol: ev.symbol ?? "",
+            buySymbol: ev.buySymbol ?? "USDC",
+            to: "",
+            iconSrc: ev.iconSrc,
+          });
+          sendTxPillTimeoutRef.current = setTimeout(() => {
+            setSendTxPill(null);
+            sendTxPillTimeoutRef.current = null;
+          }, 10_000);
         }
         return;
       }
       clearSendTxPillTimeout();
       setSendTxPill({
         id: Date.now(),
+        kind: ev.kind,
+        phase: "pending",
         amount: ev.amount,
         symbol: ev.symbol,
         usd: ev.usd,
-        to: ev.toLabel,
+        to: ev.toLabel ?? "-",
+        buySymbol: ev.buySymbol,
         iconSrc: ev.iconSrc,
       });
-      sendTxPillTimeoutRef.current = setTimeout(() => {
-        setSendTxPill(null);
-        sendTxPillTimeoutRef.current = null;
-      }, 10_000);
+      if (ev.kind === "send") {
+        sendTxPillTimeoutRef.current = setTimeout(() => {
+          setSendTxPill(null);
+          sendTxPillTimeoutRef.current = null;
+        }, 10_000);
+      }
     },
     [clearSendTxPillTimeout]
   );
@@ -883,6 +963,26 @@ function Wallet1FeatureWithPrivy() {
     } finally {
       setHeaderRefreshing(false);
     }
+  }, [headerRefreshing, runRefresh]);
+
+  const bumpRefreshInFlightRef = useRef(false);
+
+  useEffect(() => {
+    const onBump = () => {
+      if (headerRefreshing || bumpRefreshInFlightRef.current) return;
+      bumpRefreshInFlightRef.current = true;
+      void runRefresh(async () => {
+        dispatchWalletPortfolioRefresh();
+        await new Promise((r) => window.setTimeout(r, 450));
+        setLastUpdatedAt(Date.now());
+      }).finally(() => {
+        window.setTimeout(() => {
+          bumpRefreshInFlightRef.current = false;
+        }, 2_000);
+      });
+    };
+    window.addEventListener("wallet-activity-bump", onBump);
+    return () => window.removeEventListener("wallet-activity-bump", onBump);
   }, [headerRefreshing, runRefresh]);
 
   useEffect(() => {

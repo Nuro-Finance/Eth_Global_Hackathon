@@ -10,6 +10,7 @@ import type { Notification } from "../types";
 import { DESIGN_MODE } from "@/config/design-mode";
 import { MOCK_NOTIFICATIONS } from "@/config/mock-data";
 import { subscribeDashboardInFlightOperation } from "@/lib/dashboardInFlightOperation";
+import { subscribeWalletSwapSuccess } from "@/lib/walletSwapSuccess";
 import { readOnboardingProgress } from "@/lib/account-onboarding-progress";
 import { getWelcomeUserId } from "@/lib/welcome-onboarding";
 import { resolveDisplayFirstName } from "@/lib/displayName";
@@ -23,6 +24,15 @@ import {
 } from "@/lib/new-account-notifications";
 
 const LOCAL_IN_FLIGHT_ID_PREFIX = "local-in-flight-";
+const LOCAL_SWAP_SUCCESS_ID_PREFIX = "local-swap-success-";
+
+function keepLocalEphemeralNotifications(notifications: Notification[]): Notification[] {
+  return notifications.filter(
+    (n) =>
+      n.id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX) ||
+      n.id.startsWith(LOCAL_SWAP_SUCCESS_ID_PREFIX),
+  );
+}
 
 /**
  * useNotifications - fetches real notifications from backend via proxy
@@ -128,7 +138,7 @@ export function useNotifications() {
       .then((data: unknown[]) => {
         const rows = Array.isArray(data) ? data : [];
         setNotifications((prev) => {
-          const inFlight = prev.filter((n) => n.id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX));
+          const inFlight = keepLocalEphemeralNotifications(prev);
           return [...inFlight, ...mapApiNotifications(rows)];
         });
       })
@@ -185,7 +195,7 @@ export function useNotifications() {
 
     if (useSetupNotifications) {
       setNotifications((prev) => {
-        const inFlight = prev.filter((n) => n.id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX));
+        const inFlight = keepLocalEphemeralNotifications(prev);
         return [...inFlight, ...setupNotifications];
       });
       setIsLoading(false);
@@ -204,13 +214,13 @@ export function useNotifications() {
       .then((data: unknown[]) => {
         const rows = Array.isArray(data) ? data : [];
         setNotifications((prev) => {
-          const inFlight = prev.filter((n) => n.id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX));
+          const inFlight = keepLocalEphemeralNotifications(prev);
           return [...inFlight, ...mapApiNotifications(rows)];
         });
       })
       .catch((err) => {
         console.error("[useNotifications] fetch failed:", err);
-        setNotifications((prev) => prev.filter((n) => n.id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX)));
+        setNotifications((prev) => keepLocalEphemeralNotifications(prev));
       })
       .finally(() => setIsLoading(false));
   }, [
@@ -225,7 +235,7 @@ export function useNotifications() {
   useEffect(() => {
     if (!useSetupNotifications) return;
     setNotifications((prev) => {
-      const inFlight = prev.filter((n) => n.id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX));
+      const inFlight = keepLocalEphemeralNotifications(prev);
       return [...inFlight, ...setupNotifications];
     });
   }, [useSetupNotifications, setupNotifications]);
@@ -255,12 +265,35 @@ export function useNotifications() {
     return unsub;
   }, [refetchNotifications]);
 
+  useEffect(() => {
+    const unsub = subscribeWalletSwapSuccess((detail) => {
+      const id = `${LOCAL_SWAP_SUCCESS_ID_PREFIX}${Date.now()}`;
+      const now = new Date().toISOString();
+      const item: Notification = {
+        id,
+        title: "Swap confirmed",
+        message: `Swapped ${detail.sellAmount} ${detail.sellSymbol} → ${detail.buySymbol}. Tx ${detail.txHash.slice(0, 10)}…`,
+        time: formatRelativeTime(now),
+        timeShort: formatShortTime(now),
+        isRead: false,
+        type: "success",
+      };
+      setNotifications((prev) => [
+        item,
+        ...prev.filter((n) => !n.id.startsWith(LOCAL_SWAP_SUCCESS_ID_PREFIX)),
+      ]);
+      void refetchNotifications();
+    });
+    return unsub;
+  }, [refetchNotifications]);
+
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const markAsRead = useCallback(
     async (id: string) => {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
       if (id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX)) return;
+      if (id.startsWith(LOCAL_SWAP_SUCCESS_ID_PREFIX)) return;
       if (isSetupNotificationId(id)) {
         persistDismissedSetupNotificationId(userId, id);
         setDismissedTick((n) => n + 1);
@@ -300,6 +333,7 @@ export function useNotifications() {
     async (id: string) => {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
       if (id.startsWith(LOCAL_IN_FLIGHT_ID_PREFIX)) return;
+      if (id.startsWith(LOCAL_SWAP_SUCCESS_ID_PREFIX)) return;
       if (isSetupNotificationId(id)) {
         persistDismissedSetupNotificationId(userId, id);
         setDismissedTick((n) => n + 1);

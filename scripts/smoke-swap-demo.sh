@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test: Base ETH → USDC swap quote path (0x / Uniswap demo route)
+# Smoke test: Base ETH → USDC swap quote path (Uniswap API primary, 0x fallback)
 # Usage: ./scripts/smoke-swap-demo.sh [base_url] [taker_address]
 # Example: ./scripts/smoke-swap-demo.sh http://localhost:3000 0x3282...B80c
 
@@ -27,21 +27,30 @@ check_json() {
   body=$(curl -sf "$url" 2>/dev/null) || { echo "  ✗ request failed"; fail=1; echo ""; return; }
   echo "$body" | python3 -m json.tool 2>/dev/null | head -20 | sed 's/^/  /'
 
-  if echo "$body" | grep -q 'ZEROX_API_KEY not configured'; then
+  if echo "$body" | grep -q 'No swap API key configured\|ZEROX_API_KEY not configured'; then
     echo ""
-    echo "  ✗ BLOCKER: ZEROX_API_KEY missing on server"
-    echo "    1. Get free key: https://dashboard.0x.org/"
-    echo "    2. doppler secrets set ZEROX_API_KEY=\"YOUR_KEY\" --project nuro-ethglobal --config dev"
-    echo "    3. doppler secrets set ZEROX_API_KEY=\"YOUR_KEY\" --project nuro-ethglobal --config prd"
-    echo "    4. Restart API (pnpm dev:api locally / redeploy prod backend)"
+    echo "  ✗ BLOCKER: no swap API key on server"
+    echo "    Option A (hackathon): https://hub.uniswap.org"
+    echo "      doppler secrets set UNISWAP_API_KEY=\"YOUR_KEY\" --project nuro-ethglobal --config dev"
+    echo "    Option B: https://dashboard.0x.org/create-account"
+    echo "      doppler secrets set ZEROX_API_KEY=\"YOUR_KEY\" --project nuro-ethglobal --config dev"
+    echo "    Then restart API (pnpm dev:api locally / redeploy prod backend)"
     fail=1
   elif echo "$body" | grep -q '"degraded"[[:space:]]*:[[:space:]]*true'; then
     echo "  ✗ degraded response"
     fail=1
   elif echo "$body" | grep -q '"buyAmountUsd"'; then
-    echo "  ✓ quote OK"
+    if echo "$body" | grep -q '"source"[[:space:]]*:[[:space:]]*"uniswap"'; then
+      echo "  ✓ quote OK (Uniswap Trading API)"
+    else
+      echo "  ✓ quote OK"
+    fi
   elif echo "$body" | grep -q '"to"'; then
-    echo "  ✓ firm quote OK (executable tx payload)"
+    if echo "$body" | grep -q '"source"[[:space:]]*:[[:space:]]*"uniswap"'; then
+      echo "  ✓ firm quote OK — Uniswap Universal Router calldata"
+    else
+      echo "  ✓ firm quote OK (executable tx payload)"
+    fi
   else
     echo "  ? unexpected response shape"
     fail=1

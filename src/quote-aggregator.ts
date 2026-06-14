@@ -39,6 +39,10 @@ import {
   isOneInchSupportedChain,
   ONEINCH_NATIVE_SENTINEL,
 } from './oneinch-client'
+import {
+  getUniswapBaseNativePreview,
+  UNISWAP_BASE_CHAIN_ID,
+} from './uniswap-client'
 
 // ─── TYPES ──────────────────────────────────────────────────────────────────
 
@@ -216,10 +220,61 @@ async function probeOneInch(req: QuoteRequest): Promise<UnifiedQuote | null> {
   }
 }
 
+async function probeUniswap(req: QuoteRequest): Promise<UnifiedQuote | null> {
+  if (req.chainId !== UNISWAP_BASE_CHAIN_ID) return null
+  if (!CONFIG.UNISWAP_API_KEY) return null
+  const nativeInfo = NATIVE_TOKENS[req.chainId]
+  if (!nativeInfo) return null
+
+  const st = req.sellToken.trim()
+  if (st !== 'native' && st !== nativeInfo.nativeSymbol) return null
+
+  const buySym = (req.buyToken || 'USDC').trim()
+  let buyAddress = nativeInfo.usdcAddress
+  let buyDecimals = nativeInfo.usdcDecimals
+  if (buySym.toUpperCase() !== 'USDC') {
+    if (buySym === 'native' || buySym === nativeInfo.nativeSymbol) return null
+    await ensureAllowlistFresh()
+    const buyErc20 = findErc20(req.chainId, buySym)
+    if (!buyErc20) return null
+    buyAddress = buyErc20.address
+    buyDecimals = buyErc20.decimals
+  }
+
+  const amountNum = parseFloat(req.amount)
+  if (!isFinite(amountNum) || amountNum <= 0) return null
+  const sellAmountRaw = ethers.utils.parseUnits(req.amount, nativeInfo.nativeDecimals).toString()
+  const previewSwapper = '0x0000000000000000000000000000000000000001'
+
+  const uni = await getUniswapBaseNativePreview(
+    sellAmountRaw,
+    previewSwapper,
+    buyAddress,
+    buyDecimals,
+  )
+  if (!uni) return null
+
+  const buyAmountUsdFinite = Number.isFinite(uni.buyAmountUsd)
+
+  return {
+    source: 'uniswap',
+    chainId: req.chainId,
+    chainName: nativeInfo.chainName,
+    buyAmountUsd: uni.buyAmountUsd,
+    minBuyAmountUsd: uni.minBuyAmountUsd,
+    meetsThreshold: buyAmountUsdFinite ? uni.buyAmountUsd >= CONFIG.SWAP_MIN_USD : true,
+    slippageBps: uni.slippageBps,
+    routeLabels: uni.routeLabels,
+    minSwapUsd: CONFIG.SWAP_MIN_USD,
+    fetchedAtMs: Date.now(),
+  }
+}
+
 // Declarative probe registry. Add Uniswap-direct / Kyber here when they
 // land; aggregator iterates this list in parallel. 1inch is inert when
 // ONEINCH_API_KEY is not set in the env - the probe returns null silently.
 const PROBES: Array<{ source: QuoteSource; run: (r: QuoteRequest) => Promise<UnifiedQuote | null> }> = [
+  { source: 'uniswap', run: probeUniswap },
   { source: 'zerox',   run: probeZeroX   },
   { source: 'jupiter', run: probeJupiter },
   { source: '1inch',   run: probeOneInch },
@@ -272,8 +327,19 @@ export async function getBestQuote(req: QuoteRequest): Promise<AggregatedQuote |
   }
 
   wins.sort((a, b) => b.q.buyAmountUsd - a.q.buyAmountUsd)
-  const best = wins[0].q
-  const alternatives = wins.slice(1).map((w) => w.q)
+
+  // ETHGlobal reload: prefer explicit Uniswap API routing on Base ETH→USDC
+  // when available (sponsor integration), even if 0x quotes slightly higher.
+  const nativeInfo = NATIVE_TOKENS[req.chainId]
+  const buySym = (req.buyToken || 'USDC').trim().toUpperCase()
+  const sellIsNative =
+    req.sellToken === 'native' ||
+    (nativeInfo && req.sellToken.trim() === nativeInfo.nativeSymbol)
+  const preferUniswap =
+    req.chainId === UNISWAP_BASE_CHAIN_ID && sellIsNative && buySym === 'USDC'
+  const uniswapWin = preferUniswap ? wins.find((w) => w.source === 'uniswap') : undefined
+  const best = (uniswapWin ?? wins[0]).q
+  const alternatives = wins.filter((w) => w.q !== best).map((w) => w.q)
 
   return {
     ...best,

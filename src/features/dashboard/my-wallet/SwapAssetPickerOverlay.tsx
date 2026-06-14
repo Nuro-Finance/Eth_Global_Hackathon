@@ -78,6 +78,73 @@ export function buildSwapPickerTokenRows(tokens: WalletToken[]): SwapPickerToken
   });
 }
 
+type SupportedTokensPayload = {
+  stablecoins?: Array<{ symbol: string; name: string; chainId?: number }>;
+  natives?: Array<{ symbol: string; name: string; chainId?: number }>;
+  bluechips?: Array<{ symbol: string; name: string; chainId?: number; contractAddress?: string }>;
+  memecoins?: Array<{ symbol: string; name: string; chainId?: number; contractAddress?: string }>;
+};
+
+/** Swappable buy-side rows for the sell token's chain (not limited to wallet holdings). */
+export function buildBuyPickerTokenRows(
+  chainId: number,
+  chainName: string,
+  supported: SupportedTokensPayload,
+  portfolioTokens: WalletToken[],
+  excludeNativeSymbol?: string,
+): SwapPickerTokenRow[] {
+  const portfolioByKey = new Map(
+    portfolioTokens.map((t) => [`${t.chainId}-${t.contract ?? "native"}`, t] as const),
+  );
+  const seen = new Set<string>();
+  const rows: SwapPickerTokenRow[] = [];
+
+  const push = (symbol: string, name: string, isNative: boolean, tokenKey: string) => {
+    if (seen.has(tokenKey)) return;
+    if (excludeNativeSymbol && isNative && symbol.toUpperCase() === excludeNativeSymbol.toUpperCase()) {
+      return;
+    }
+    seen.add(tokenKey);
+    const held = portfolioByKey.get(tokenKey);
+    const bal = held ? Number(held.balance) : 0;
+    rows.push({
+      name: name || symbol,
+      symbol,
+      chain: chainName,
+      usd: held ? formatPickerUsd(held.usdValue) : "—",
+      qty: held ? (bal < 1 ? bal.toFixed(4) : bal.toFixed(2)) : "0",
+      iconSrc: resolveWalletTokenIconSrc({
+        symbol,
+        chainId,
+        isNative,
+        logo: held?.logo,
+      }),
+      tokenKey,
+    });
+  };
+
+  for (const s of supported.stablecoins ?? []) {
+    if (s.chainId != null && s.chainId !== chainId) continue;
+    if (s.chainId == null && chainId < 0) continue;
+    push(s.symbol, s.name, false, `${chainId}-${s.symbol.toLowerCase()}`);
+  }
+
+  for (const n of supported.natives ?? []) {
+    if (n.chainId !== chainId) continue;
+    push(n.symbol, n.name, true, `${chainId}-native`);
+  }
+
+  for (const list of [supported.bluechips, supported.memecoins]) {
+    for (const t of list ?? []) {
+      if (t.chainId !== chainId) continue;
+      const keySuffix = (t.contractAddress ?? t.symbol).toLowerCase();
+      push(t.symbol, t.name, false, `${chainId}-${keySuffix}`);
+    }
+  }
+
+  return rows;
+}
+
 export type SwapPickerKind = "sell" | "buy" | "send";
 
 const DEMO_ASSET_PICKER_SUGGESTIONS: SwapPickerAsset[] = [

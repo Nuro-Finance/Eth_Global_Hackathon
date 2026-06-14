@@ -46,13 +46,27 @@ export type SendTransactionToolbarEvent =
   | null
   | {
       phase: "pending";
+      kind: "send" | "swap";
       amount: string;
       symbol: string;
-      usd: string;
-      toLabel: string;
+      usd?: string;
+      toLabel?: string;
+      buySymbol?: string;
       iconSrc?: string;
     }
-  | { phase: "success" };
+  | {
+      phase: "success";
+      kind: "send" | "swap";
+      amount?: string;
+      symbol?: string;
+      buySymbol?: string;
+      iconSrc?: string;
+    }
+  | {
+      phase: "error";
+      kind: "send" | "swap";
+      message: string;
+    };
 
 export function WalletSendReceivePanel({
   shell,
@@ -166,6 +180,7 @@ export function WalletSendReceivePanel({
     if (sendFlowStep === "pending" && prev !== "pending") {
       onSendTransactionToolbarChange?.({
         phase: "pending",
+        kind: "send",
         amount: formatSendEthDisplay(sendPanelAmount),
         symbol: sendPanelAsset.symbol,
         usd: sendPanelAmountUsd,
@@ -173,7 +188,7 @@ export function WalletSendReceivePanel({
         iconSrc: sendPanelAsset.iconSrc,
       });
     } else if (sendFlowStep === "success" && prev !== "success") {
-      onSendTransactionToolbarChange?.({ phase: "success" });
+      onSendTransactionToolbarChange?.({ phase: "success", kind: "send" });
     } else if (
       (sendFlowStep === "form" || sendFlowStep === "review") &&
       (prev === "pending" || prev === "success")

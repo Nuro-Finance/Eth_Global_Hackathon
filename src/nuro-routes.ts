@@ -3019,6 +3019,36 @@ export function createNuroRouter(db: Pool): Router {
  // Human amount → raw BigNumber string
       const sellAmountRaw = ethers.utils.parseUnits(amount, decimals).toString()
 
+      const sellIsNative = sellToken === 'native' || sellToken === nativeInfo.nativeSymbol
+      const previewSwapper = String(req.query.taker || req.query.swapper || '0x0000000000000000000000000000000000000001').trim()
+
+      const { getUniswapBaseNativePreview, isUniswapBaseNativeSwap } = await import('./uniswap-client')
+      if (CONFIG.UNISWAP_API_KEY && isUniswapBaseNativeSwap(chainId, sellIsNative)) {
+        const uni = await getUniswapBaseNativePreview(
+          sellAmountRaw,
+          previewSwapper,
+          buyTokenAddress,
+          buyTokenDecimals,
+        )
+        if (uni) {
+          return res.json({
+            buyAmountUsd: uni.buyAmountUsd,
+            minBuyAmountUsd: uni.minBuyAmountUsd,
+            buyAmountRaw: uni.buyAmountRaw,
+            minBuyAmountRaw: uni.minBuyAmountRaw,
+            buyTokenAddress,
+            buyTokenSymbol,
+            buyTokenDecimals: buyTokenDecimals,
+            meetsThreshold: uni.buyAmountUsd >= CONFIG.SWAP_MIN_USD,
+            slippageBps: uni.slippageBps,
+            minSwapUsd: CONFIG.SWAP_MIN_USD,
+            chainName: nativeInfo.chainName,
+            source: 'uniswap',
+            routeLabels: uni.routeLabels,
+          })
+        }
+      }
+
       const preview = await previewSwapQuote(chainId, sellTokenParam, sellAmountRaw, buyOverride)
       if (!preview) {
         return res.json({ degraded: true, error: 'Quote temporarily unavailable' })
@@ -3358,11 +3388,11 @@ export function createNuroRouter(db: Pool): Router {
       if (!Number.isInteger(chainId)) {
         return res.status(400).json({ error: 'chainId must be an integer (or -1 for Solana)' })
       }
-      if (chainId !== -1 && !CONFIG.ZEROX_API_KEY) {
+      if (chainId !== -1 && !CONFIG.ZEROX_API_KEY && !process.env.ONEINCH_API_KEY && !CONFIG.UNISWAP_API_KEY) {
         return res.json({
           degraded: true,
-          error: 'ZEROX_API_KEY not configured on server',
-          hint: 'Add a 0x API key to Doppler (dev + prd) and restart the API',
+          error: 'No swap API key configured on server',
+          hint: 'Add UNISWAP_API_KEY from https://hub.uniswap.org (hackathon reload) or ZEROX_API_KEY / ONEINCH_API_KEY, then restart the API',
         })
       }
       const amountNum = parseFloat(amount)
@@ -3416,10 +3446,10 @@ export function createNuroRouter(db: Pool): Router {
       if (!chainId || !sellToken || !amount || !taker) {
         return res.status(400).json({ error: 'chainId, sellToken, amount, taker required' })
       }
-      if (!CONFIG.ZEROX_API_KEY) {
+      if (!CONFIG.ZEROX_API_KEY && !process.env.ONEINCH_API_KEY && !CONFIG.UNISWAP_API_KEY) {
         return res.json({
-          error: 'ZEROX_API_KEY not configured on server',
-          hint: 'Add a 0x API key to Doppler (dev + prd) and restart the API',
+          error: 'No swap API key configured on server',
+          hint: 'Add UNISWAP_API_KEY from https://hub.uniswap.org (hackathon reload) or ZEROX_API_KEY / ONEINCH_API_KEY, then restart the API',
           degraded: true,
         })
       }
@@ -3485,9 +3515,97 @@ export function createNuroRouter(db: Pool): Router {
       }
 
       const sellAmountRaw = ethers.utils.parseUnits(amount, decimals)
-      const quote = isNative
-        ? await getNativeSwapQuote(chainId, sellAmountRaw, taker, buyOverride)
-        : await getErc20SwapQuote(chainId, sellAddress, sellAmountRaw, taker, buyOverride)
+      const slippageBps = CONFIG.ZEROX_SLIPPAGE_BPS
+
+      const { getUniswapBaseNativeFirm, isUniswapBaseNativeSwap } = await import('./uniswap-client')
+      if (CONFIG.UNISWAP_API_KEY && isUniswapBaseNativeSwap(chainId, isNative)) {
+        const uni = await getUniswapBaseNativeFirm(
+          sellAmountRaw.toString(),
+          taker,
+          buyTokenAddress,
+          buyTokenDecimals,
+        )
+        if (uni) {
+          return res.json({
+            to: uni.to,
+            data: uni.data,
+            value: uni.value,
+            gas: uni.gas,
+            allowanceTarget: null,
+            buyAmount: uni.buyAmount,
+            minBuyAmount: uni.minBuyAmount,
+            buyAmountUsd: uni.buyAmountUsd,
+            slippageBps: uni.slippageBps,
+            sellTokenAddress: sellAddress,
+            sellDecimals: decimals,
+            sellIsNative: isNative,
+            buyTokenAddress,
+            buyTokenSymbol,
+            buyTokenDecimals,
+            chainName: nativeInfo.chainName,
+            source: 'uniswap',
+            routeLabels: uni.routeLabels,
+          })
+        }
+      }
+
+      let quote: Awaited<ReturnType<typeof getNativeSwapQuote>> | null = null
+      let source: 'zerox' | '1inch' = 'zerox'
+
+      if (CONFIG.ZEROX_API_KEY) {
+        try {
+          quote = isNative
+            ? await getNativeSwapQuote(chainId, sellAmountRaw, taker, buyOverride)
+            : await getErc20SwapQuote(chainId, sellAddress, sellAmountRaw, taker, buyOverride)
+        } catch (zeroErr: any) {
+          console.warn('[firm] 0x quote failed, trying 1inch:', zeroErr?.message || zeroErr)
+        }
+      }
+
+      if (!quote && process.env.ONEINCH_API_KEY) {
+        const { getOneInchSwap } = await import('./oneinch-client')
+        const oneInch = await getOneInchSwap(
+          chainId,
+          sellAddress,
+          sellAmountRaw.toString(),
+          taker,
+          slippageBps,
+          buyTokenAddress,
+          buyTokenDecimals,
+        )
+        if (oneInch) {
+          const minBuyAmountRaw = ethers.BigNumber.from(oneInch.dstAmount)
+            .mul(10_000 - slippageBps)
+            .div(10_000)
+          return res.json({
+            to: oneInch.to,
+            data: oneInch.data,
+            value: oneInch.value,
+            gas: oneInch.gas,
+            allowanceTarget: isNative ? null : oneInch.to,
+            buyAmount: oneInch.dstAmount,
+            minBuyAmount: minBuyAmountRaw.toString(),
+            buyAmountUsd: oneInch.buyAmountUsd,
+            slippageBps,
+            sellTokenAddress: sellAddress,
+            sellDecimals: decimals,
+            sellIsNative: isNative,
+            buyTokenAddress,
+            buyTokenSymbol,
+            buyTokenDecimals,
+            chainName: nativeInfo.chainName,
+            source: '1inch',
+          })
+        }
+      }
+
+      if (!quote) {
+        return res.status(502).json({
+          error: 'Firm quote unavailable from all configured swap sources',
+          hint: 'Check ONEINCH_API_KEY / ZEROX_API_KEY and restart the API',
+          degraded: true,
+        })
+      }
 
       res.json({
         to: quote.to,
@@ -3510,7 +3628,7 @@ export function createNuroRouter(db: Pool): Router {
         buyTokenSymbol,
         buyTokenDecimals,
         chainName: nativeInfo.chainName,
-        source: 'zerox',
+        source,
       })
     } catch (err: any) {
       console.error("GET /quote/swap/firm error:", err.message)
