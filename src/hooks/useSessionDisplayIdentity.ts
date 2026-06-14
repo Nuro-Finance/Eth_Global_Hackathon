@@ -30,15 +30,16 @@ export function useSessionDisplayIdentity() {
     return { name, email };
   }
 
+  if (isAuthenticated && user?.email && !isDemoDevSession(user)) {
+    const name = user.name?.trim() || user.email.split("@")[0] || "User";
+    return { name, email: user.email };
+  }
+
   if (isDemoDev) {
     return {
       name: DEMO_USER_FULL_NAME,
       email: DEMO_USER_EMAIL,
     };
-  }
-
-  if (isAuthenticated && user?.name?.trim() && user?.email) {
-    return { name: user.name, email: user.email };
   }
 
   return { name: undefined, email: undefined };

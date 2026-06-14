@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { usePrivyRuntime } from "@/providers/PrivyRuntimeContext";
 import type { DataState } from "@/lib/dataState";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { isDemoDevSession } from "@/config/demo-user";
 import { useExternalWalletDisplayAddress } from "@/lib/privyExternalWallet";
 import { writeDevPopulatedPreview } from "@/lib/devPreviewMode";
 import { useDevPreviewMode } from "@/providers/DevPreviewModeProvider";
@@ -1116,16 +1117,26 @@ function Wallet1FeatureWithPrivy() {
   const isNuroLoggedIn =
     nuroSessionStatus === "authenticated" && Boolean(nuroSession?.user);
 
+  const hasRealNuroSession = useMemo(() => {
+    if (nuroSessionStatus !== "authenticated") return false;
+    const sessionUser = nuroSession?.user as
+      | { email?: string | null; id?: string | null }
+      | undefined;
+    if (!sessionUser?.email?.trim()) return false;
+    return !isDemoDevSession(sessionUser);
+  }, [nuroSessionStatus, nuroSession?.user]);
+
   const shouldShowConnectedDashboard = useMemo(() => {
-    if (effectiveWalletAddress) return true;
     if (devPopulatedPreview) return true;
+    if (!hasRealNuroSession) return false;
+    if (effectiveWalletAddress) return true;
     if (linkedExternalAddress && (walletAuthenticated || isNuroLoggedIn)) return true;
-    // Logged-in Nuro user — show wallet dash, not first-time setup.
     if (isNuroLoggedIn && ready) return true;
     if (walletAuthenticated && ready) return true;
     return false;
   }, [
     devPopulatedPreview,
+    hasRealNuroSession,
     effectiveWalletAddress,
     isNuroLoggedIn,
     linkedExternalAddress,

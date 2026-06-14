@@ -5,6 +5,7 @@ import { useDispatch } from "react-redux";
 import { useSession } from "next-auth/react";
 import { usePrivy } from "@privy-io/react-auth";
 import { mapPrivyUserToAppUser } from "@/lib/mapPrivyUser";
+import { isDemoDevSession } from "@/config/demo-user";
 import {
   hydrateFromPrivyUser,
   logoutUser,
@@ -42,6 +43,21 @@ export default function PrivyAuthSync() {
     if (sessionStatus === "authenticated" && nuroEmail) {
       // Email/password or OAuth Nuro session owns identity - Privy is wallet-only.
       return;
+    }
+
+    if (typeof window !== "undefined") {
+      try {
+        const cachedStr = localStorage.getItem("user");
+        if (cachedStr) {
+          const cached = JSON.parse(cachedStr) as { email?: string; id?: string };
+          if (cached?.email && !isDemoDevSession(cached) && cached.email !== "privy") {
+            // Real Nuro account persisted locally - do not replace with Privy fallback identity.
+            return;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
     }
 
     if (lastSyncedPrivyId.current === user.id) {

@@ -6,6 +6,7 @@ import {
   DEMO_USER_EMAIL,
   DEMO_USER_FULL_NAME,
   DEMO_USER_ID,
+  isDemoDevSession,
 } from "@/config/demo-user";
 import { isDesignMockSessionSuppressed } from "@/lib/design-session-suppress";
 
@@ -46,6 +47,20 @@ export function useAppSession() {
 
   if (isDesignMockSessionSuppressed()) {
     return nextAuthSession;
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      const userStr = window.localStorage.getItem("user");
+      if (userStr) {
+        const cached = JSON.parse(userStr) as { email?: string; id?: string };
+        if (cached?.email && !isDemoDevSession(cached)) {
+          return nextAuthSession;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
   }
 
   return MOCK_DESIGN_SESSION as typeof nextAuthSession;
