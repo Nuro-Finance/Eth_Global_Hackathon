@@ -191,6 +191,35 @@ const CG_NATIVE_CACHE_KEY = `cg:native:${GLOBAL_NATIVE_IDS.join(',')}`
 const CG_NATIVE_TTL_MS = 5 * 60_000 // 5 min - prices don't move that fast
 const CG_NATIVE_STALE_TTL_MS = 60 * 60_000 // 1 hr stale-ok window on rate limit
 
+// When CoinGecko is rate-limited, stables still need a sane USD peg so totals
+// and hide-scams filters don't drop real USDT/USDC balances.
+const STABLE_SYMBOLS = new Set(['usdt', 'usdc', 'dai', 'usde', 'frax', 'tusd', 'lusd'])
+const STABLE_PEG_BY_CONTRACT: Record<string, number> = {
+  '1-0xdac17f958d2ee523a2206206994597c13d831ec7': 1, // USDT Ethereum
+  '1-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': 1, // USDC Ethereum
+  '1-0x6b175474e89094c44da98b954eedeac495271d0f': 1, // DAI Ethereum
+  '8453-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913': 1, // USDC Base
+  '8453-0xfde4c96c8595176ef24f8d8df371079a89331841': 1, // USDT Base
+  '8453-0x50c5725949a6f0c72e6c4a641f24049a917db0cb': 1, // DAI Base
+  '42161-0xaf88d065e77c8cc2239327c5edb3a432268e5831': 1, // USDC Arbitrum
+  '42161-0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9': 1, // USDT Arbitrum
+  '137-0x3c499c542cef5e3811e1192ce70d8cc03d5c3359': 1, // USDC Polygon
+  '137-0xc2132d05d31c914a87c6611c10748aeb04b58e8f': 1, // USDT Polygon
+  '10-0x0b2c639c533813f4aa9d7837cca76534bb77702e': 1, // USDC Optimism
+  '10-0x94b008aa00579c1307b0ef2c499ad98a8ce585e': 1, // USDT Optimism
+  '56-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': 1, // USDC BSC
+  '56-0x55d398326f99059ff775485246999027b3197955': 1, // USDT BSC
+}
+
+function stablePegUsd(chainId: number, contract: string | null, symbol: string): number | null {
+  if (contract) {
+    const peg = STABLE_PEG_BY_CONTRACT[`${chainId}-${contract.toLowerCase()}`]
+    if (peg != null) return peg
+  }
+  if (STABLE_SYMBOLS.has(symbol.toLowerCase())) return 1
+  return null
+}
+
 async function fetchCoinGeckoNativePrices(_ids: string[]): Promise<Record<string, CoinGeckoPrice>> {
   const cached = cacheGet<Record<string, CoinGeckoPrice>>(CG_NATIVE_CACHE_KEY)
   if (cached) return cached
@@ -228,7 +257,9 @@ async function fetchCoinGeckoTokenPrices(
     try {
       const url = `https://api.coingecko.com/api/v3/simple/token_price/${platform}?contract_addresses=${slice.join(',')}&vs_currencies=usd&include_24hr_change=true`
       const res = await axios.get<Record<string, CoinGeckoPrice>>(url, { timeout: 6_000 })
-      Object.assign(merged, res.data)
+      for (const [addr, price] of Object.entries(res.data)) {
+        merged[addr.toLowerCase()] = price
+      }
     } catch (err: any) {
  // Swallow individual-chunk failures - partial pricing is better than
  // none. Log once per chunk for observability.
@@ -257,6 +288,16 @@ export type WalletToken = {
   usdValue: number
   delta24h: number | null
   isNative: boolean
+}
+
+function applyStablePegPricing(tokens: WalletToken[]): void {
+  for (const t of tokens) {
+    if (t.usdPrice > 0 || Number(t.balance) <= 0) continue
+    const peg = stablePegUsd(t.chainId, t.contract, t.symbol)
+    if (peg == null) continue
+    t.usdPrice = peg
+    t.usdValue = Number(t.balance) * peg
+  }
 }
 
 export type WalletPortfolioResponse = {
@@ -385,7 +426,7 @@ async function buildPortfolio(address: string, chainIds: number[]): Promise<Wall
       }
     } else if (t.contract) {
       const platform = CHAIN_META[t.chainId]?.coingeckoPlatform
-      const p = platform ? platformPriceMaps[platform]?.[t.contract] : undefined
+      const p = platform ? platformPriceMaps[platform]?.[t.contract.toLowerCase()] : undefined
       if (p?.usd) {
         t.usdPrice = p.usd
         t.usdValue = Number(t.balance) * p.usd
@@ -393,6 +434,8 @@ async function buildPortfolio(address: string, chainIds: number[]): Promise<Wall
       }
     }
   }
+
+  applyStablePegPricing(allTokens)
 
  // Sort by USD desc
   allTokens.sort((a, b) => b.usdValue - a.usdValue)

@@ -8,31 +8,11 @@ import Dropdown from "@/components/dropdown";
 import { useHeaderMenu } from "@/layouts/Header/HeaderMenuContext";
 import { usePrivyRuntime } from "@/providers/PrivyRuntimeContext";
 import { DESIGN_MODE } from "@/config/design-mode";
-import { mapPrivyUserToAppUser } from "@/lib/mapPrivyUser";
 import {
-  clearRequireWalletRelinkClient,
-  requiresWalletRelinkClient,
-} from "@/lib/welcome-onboarding";
-
-function isWalletOnlyPrivyEmail(email: string): boolean {
-  const normalized = email.trim().toLowerCase();
-  return (
-    normalized.startsWith("privy_") ||
-    normalized.endsWith("@privy.local") ||
-    normalized.endsWith("@telegram.local")
-  );
-}
-
-function shouldSuppressWalletForSession(
-  nuroEmail: string | undefined,
-  privyUser: ReturnType<typeof usePrivy>["user"],
-): boolean {
-  if (requiresWalletRelinkClient()) return true;
-  if (!nuroEmail || !privyUser) return false;
-  const privyEmail = mapPrivyUserToAppUser(privyUser).email.trim().toLowerCase();
-  if (isWalletOnlyPrivyEmail(privyEmail)) return false;
-  return privyEmail !== nuroEmail.trim().toLowerCase();
-}
+  resolveExternalWalletAddress,
+  shouldSuppressWalletForSession,
+} from "@/lib/privyExternalWallet";
+import { clearRequireWalletRelinkClient } from "@/lib/welcome-onboarding";
 
 /** Must match `appearance.walletList` in Providers.tsx */
 const EXTERNAL_WALLET_LIST = [
@@ -144,18 +124,7 @@ function ConnectWalletPrivy({
   const pendingConnectRef = useRef(false);
   const userInitiatedConnectRef = useRef(false);
 
-  const externalWallet = wallets.find(
-    (w) => String((w as { connectorType?: string }).connectorType || "") !== "embedded",
-  );
-  const externalLinkedWalletAddress = (user?.linkedAccounts?.find(
-    (a) =>
-      (a.type === "wallet" || a.type === "smart_wallet") &&
-      "address" in a &&
-      "walletClientType" in a &&
-      a.walletClientType !== "privy"
-  )?.address as string | undefined) || "";
-
-  const resolvedAddress = externalWallet?.address ?? externalLinkedWalletAddress ?? "";
+  const resolvedAddress = resolveExternalWalletAddress(wallets, user);
   const hasExternalWallet = Boolean(resolvedAddress);
 
   const suppressStaleWallet = shouldSuppressWalletForSession(

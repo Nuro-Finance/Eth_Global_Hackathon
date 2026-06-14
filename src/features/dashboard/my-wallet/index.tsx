@@ -2,17 +2,28 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { useCreateWallet, usePrivy, useWallets } from "@privy-io/react-auth";
-import { Check, CheckCircle2, Copy, Eye, EyeOff, Globe, RefreshCw, Wallet } from "lucide-react";
+import { useCreateWallet, usePrivy } from "@privy-io/react-auth";
+import { Check, CheckCircle2, ChevronDown, Copy, Eye, EyeOff, Globe, RefreshCw, Wallet } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   walletModalFlowLayerVariants,
   walletModalItemCascadeVariants,
 } from "@/components/createWalletModalMotion";
 import { DataStatusPill, InlineAlert, PageHeader, PageTitle } from "@/components";
+import {
+  RefreshJustNowPill,
+  useRefreshJustNowPill,
+} from "@/features/dashboard/cards/layouts/CardsGrid/refreshJustNow";
 import { CreateWalletModal } from "@/components/CreateWalletModal";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -26,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { usePrivyRuntime } from "@/providers/PrivyRuntimeContext";
 import type { DataState } from "@/lib/dataState";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
-import { DESIGN_MODE } from "@/config/design-mode";
+import { useExternalWalletDisplayAddress } from "@/lib/privyExternalWallet";
 import { writeDevPopulatedPreview } from "@/lib/devPreviewMode";
 import { useDevPreviewMode } from "@/providers/DevPreviewModeProvider";
 import {
@@ -420,16 +431,21 @@ function EvmAddressCopyBar({ address }: { address: string }) {
   );
 }
 
-const myWalletHeaderIconButtonHoverSync =
-  "hover:bg-white/[0.055] hover:text-white data-[state=delayed-open]:bg-white/[0.055] data-[state=delayed-open]:text-white data-[state=instant-open]:bg-white/[0.055] data-[state=instant-open]:text-white";
-
-const myWalletHeaderIconButtonBase =
-  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-transparent bg-white/[0.04] text-white/70 transition-[background-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent";
-
 function openInNewTab(url?: string) {
-  const target = (url ?? "").trim() || "about:blank";
-  window.open(target, "_blank", "noopener,noreferrer");
+  if (!url) return;
+  window.open(url, "_blank", "noopener,noreferrer");
 }
+
+const WALLET_CHAIN_OPTIONS: Array<{ id: number | null; label: string }> = [
+  { id: null, label: "All chains" },
+  { id: 1, label: "Ethereum" },
+  { id: 8453, label: "Base" },
+  { id: 42161, label: "Arbitrum" },
+  { id: 137, label: "Polygon" },
+  { id: 10, label: "Optimism" },
+  { id: 43114, label: "Avalanche" },
+  { id: 56, label: "BSC" },
+];
 
 /** In-place portfolio/activity refetch - never remount the wallet shell. */
 function dispatchWalletPortfolioRefresh() {
@@ -443,17 +459,9 @@ function toolbarPillIconClass(iconSrc?: string) {
   return "rounded-full object-cover";
 }
 
-function MyWalletHeaderMiddleActions({
-  walletAddress,
-  onRefresh,
-  refreshing,
-  showJustNow,
+function MyWalletHeaderSendPillMiddle({
   sendTransactionPill,
 }: {
-  walletAddress?: string;
-  onRefresh?: () => void | Promise<void>;
-  refreshing: boolean;
-  showJustNow: boolean;
   sendTransactionPill: null | {
     id: number;
     amount: string;
@@ -463,90 +471,141 @@ function MyWalletHeaderMiddleActions({
     iconSrc?: string;
   };
 }) {
-  const fullAddress = (walletAddress ?? "").trim();
   return (
-    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-      <div className="flex w-full min-w-0 max-w-full items-center justify-end gap-2 sm:pl-1">
-        <div className="min-w-0 shrink overflow-visible pr-0.5">
-          <div className="flex justify-end">
-            <AnimatePresence initial={false} mode="popLayout">
-              {sendTransactionPill ? (
-                <motion.div
-                  key={sendTransactionPill.id}
-                  role="status"
-                  layout
-                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                  transition={{ duration: 0.3, ease: [0.33, 1, 0.68, 1] }}
-                  className="inline-flex w-auto max-w-[min(28rem,calc(100vw-6rem))] shrink-0 items-center gap-2 rounded-[var(--radius-sm)] bg-white/[0.04] py-1.5 pl-3.5 pr-3.5"
-                >
-                  {sendTransactionPill.iconSrc ? (
-                    <img
-                      src={sendTransactionPill.iconSrc}
-                      alt=""
-                      className={cn("h-7 w-7 shrink-0", toolbarPillIconClass(sendTransactionPill.iconSrc))}
-                      width={28}
-                      height={28}
-                    />
-                  ) : (
-                    <span
-                      className="h-7 w-7 shrink-0 rounded-full bg-white/10"
-                      aria-hidden
-                    />
-                  )}
-                  <div className="min-w-0 text-left">
-                    <p className="text-[10px] font-medium text-white/50">Sending</p>
-                    <p className="whitespace-nowrap text-[11px] font-semibold leading-tight text-[var(--color-text-primary)] sm:text-xs">
-                      {sendTransactionPill.amount} {sendTransactionPill.symbol} to {sendTransactionPill.to}
-                    </p>
-                  </div>
-                  <div
-                    className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[var(--color-primary)]/20 border-t-[var(--color-primary)] animate-spin"
-                    aria-hidden
-                  />
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center justify-end gap-2">
-        <AnimatePresence>
-          {showJustNow ? (
-            <motion.span
-              className="inline-flex h-6 shrink-0 items-center rounded-full bg-white/[0.04] px-2.5 text-[11px] font-semibold text-[var(--color-success)]"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.35, ease: [0.33, 1, 0.68, 1] }}
+    <div className="min-w-0 shrink overflow-visible pr-0.5">
+      <div className="flex justify-end">
+        <AnimatePresence initial={false} mode="popLayout">
+          {sendTransactionPill ? (
+            <motion.div
+              key={sendTransactionPill.id}
+              role="status"
+              layout
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.33, 1, 0.68, 1] }}
+              className="inline-flex w-auto max-w-[min(28rem,calc(100vw-6rem))] shrink-0 items-center gap-2 rounded-[var(--radius-sm)] bg-white/[0.04] py-1.5 pl-3.5 pr-3.5"
             >
-              Just now
-            </motion.span>
+              {sendTransactionPill.iconSrc ? (
+                <img
+                  src={sendTransactionPill.iconSrc}
+                  alt=""
+                  className={cn("h-7 w-7 shrink-0", toolbarPillIconClass(sendTransactionPill.iconSrc))}
+                  width={28}
+                  height={28}
+                />
+              ) : (
+                <span className="h-7 w-7 shrink-0 rounded-full bg-white/10" aria-hidden />
+              )}
+              <div className="min-w-0 text-left">
+                <p className="text-[10px] font-medium text-white/50">Sending</p>
+                <p className="whitespace-nowrap text-[11px] font-semibold leading-tight text-[var(--color-text-primary)] sm:text-xs">
+                  {sendTransactionPill.amount} {sendTransactionPill.symbol} to {sendTransactionPill.to}
+                </p>
+              </div>
+              <div
+                className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[var(--color-primary)]/20 border-t-[var(--color-primary)] animate-spin"
+                aria-hidden
+              />
+            </motion.div>
           ) : null}
         </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+function MyWalletHeaderToolbar({
+  walletAddress,
+  dataState,
+  onRefresh,
+  refreshing,
+  justNowVisible,
+  showPill,
+  chainFilter,
+  onChainFilterChange,
+}: {
+  walletAddress?: string;
+  dataState: DataState;
+  onRefresh?: () => void | Promise<void>;
+  refreshing: boolean;
+  justNowVisible: boolean;
+  showPill?: boolean;
+  chainFilter: number | null;
+  onChainFilterChange: (chainId: number | null) => void;
+}) {
+  const fullAddress = (walletAddress ?? "").trim();
+  const chainLabel =
+    WALLET_CHAIN_OPTIONS.find((c) => c.id === chainFilter)?.label ?? "All chains";
+  return (
+    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+      <div className="flex items-center gap-2">
+        <RefreshJustNowPill visible={justNowVisible} />
+        {showPill ? <DataStatusPill state={dataState} variant="toolbar" /> : null}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "inline-flex h-10 shrink-0 items-center gap-1 rounded-[10px] border border-transparent bg-[var(--color-bg-chrome-on-canvas)] px-2.5 text-[11px] font-semibold text-white/70 transition-all hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent sm:px-3 sm:text-xs",
+                chainFilter != null && "border-white/15 bg-white/[0.08] text-[var(--color-text-primary)]"
+              )}
+              aria-label="Filter by chain"
+            >
+              <span className="max-w-[7.5rem] truncate whitespace-nowrap">{chainLabel}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={6} className="min-w-[10rem]">
+            {WALLET_CHAIN_OPTIONS.map((chain) => (
+              <DropdownMenuItem
+                key={chain.id ?? "all"}
+                onSelect={() => onChainFilterChange(chain.id)}
+                className={cn(
+                  "cursor-pointer text-[11px] font-semibold sm:text-xs",
+                  chainFilter === chain.id && "text-[var(--color-primary)]"
+                )}
+              >
+                <span className="flex w-full items-center gap-2">
+                  <span className="flex h-3.5 w-3.5 items-center justify-center">
+                    {chainFilter === chain.id ? (
+                      <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden />
+                    ) : null}
+                  </span>
+                  {chain.label}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
-              className={cn(myWalletHeaderIconButtonBase, myWalletHeaderIconButtonHoverSync)}
-              aria-label="Block Scanner"
+              className={cn(
+                "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border-none bg-[var(--color-bg-chrome-on-canvas)] text-white/70 transition-all hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+              )}
+              aria-label="View on Etherscan"
               onClick={() => {
-                const base = (process.env.NEXT_PUBLIC_BLOCK_SCANNER_ADDRESS_BASE_URL ?? "").trim();
-                openInNewTab(base && fullAddress ? `${base}${fullAddress}` : undefined);
+                if (!fullAddress) return;
+                openInNewTab(`https://etherscan.io/address/${fullAddress}`);
               }}
             >
               <Globe className="h-4 w-4 shrink-0 opacity-90" strokeWidth={2} aria-hidden />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom" align="end">
-            Block Scanner
+            Etherscan
           </TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
-              className={cn(myWalletHeaderIconButtonBase, myWalletHeaderIconButtonHoverSync)}
+              className={cn(
+                "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border-none bg-[var(--color-bg-chrome-on-canvas)] text-white/70 transition-all hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
+                refreshing && "cursor-default opacity-60"
+              )}
               aria-label="Refresh"
               disabled={refreshing}
               onClick={async () => {
@@ -556,8 +615,7 @@ function MyWalletHeaderMiddleActions({
               }}
             >
               <RefreshCw
-                className={cn("h-4 w-4 shrink-0 opacity-90", refreshing ? "animate-spin" : "")}
-                style={refreshing ? { animation: "spin 0.9s linear infinite" } : undefined}
+                className={cn("h-4 w-4 shrink-0 origin-center opacity-90", refreshing && "animate-spin")}
                 strokeWidth={2}
                 aria-hidden
               />
@@ -567,7 +625,6 @@ function MyWalletHeaderMiddleActions({
             Refresh
           </TooltipContent>
         </Tooltip>
-        </div>
       </div>
     </TooltipProvider>
   );
@@ -681,7 +738,7 @@ function Wallet1ConnectedContent({
   onSwapPanelConnectWallet,
   onHeaderRefresh,
   headerRefreshing,
-  showJustNowPill,
+  justNowVisible,
 }: {
   dataState: DataState;
   showPill?: boolean;
@@ -690,13 +747,15 @@ function Wallet1ConnectedContent({
   onSwapPanelConnectWallet?: () => void;
   onHeaderRefresh: () => void | Promise<void>;
   headerRefreshing: boolean;
-  showJustNowPill: boolean;
+  justNowVisible: boolean;
 }) {
  /**
  * `true` - dismiss the header tx bar when the send flow reaches success (mined/approved).
  * `false` (current) - QA: bar stays for the full 10s from `pending` so it’s visible; flip when shipping the “clear on success” behavior.
  */
   const DISMISS_SEND_TX_PILL_ON_CHAIN_SUCCESS = false;
+
+  const [chainFilter, setChainFilter] = useState<number | null>(null);
 
   const [sendTxPill, setSendTxPill] = useState<null | {
     id: number;
@@ -753,15 +812,20 @@ function Wallet1ConnectedContent({
       <PageHeader
           leftSection={<PageTitle title="My Wallet" subtitle="Manage your connected wallet." />}
           middleSection={
-            <MyWalletHeaderMiddleActions
+            sendTxPill ? <MyWalletHeaderSendPillMiddle sendTransactionPill={sendTxPill} /> : null
+          }
+          rightSection={
+            <MyWalletHeaderToolbar
               walletAddress={walletAddress}
+              dataState={dataState}
               onRefresh={onHeaderRefresh}
               refreshing={headerRefreshing}
-              showJustNow={showJustNowPill}
-              sendTransactionPill={sendTxPill}
+              justNowVisible={justNowVisible}
+              showPill={showPill}
+              chainFilter={chainFilter}
+              onChainFilterChange={setChainFilter}
             />
           }
-          rightSection={showPill ? <DataStatusPill state={dataState} showStatusLabel={false} /> : null}
       />
 
       {dataState.status === "offline" && (
@@ -778,6 +842,7 @@ function Wallet1ConnectedContent({
 
       <ConnectedWalletDashboard
         walletAddress={walletAddress}
+        chainFilter={chainFilter}
         swapCtaMode={swapCtaMode}
         onSwapPanelConnectWallet={onSwapPanelConnectWallet}
         onSendTransactionToolbarChange={onSendTransactionToolbarChange}
@@ -788,8 +853,15 @@ function Wallet1ConnectedContent({
 
 function Wallet1FeatureWithPrivy() {
   const { privyEnabled } = usePrivyRuntime();
-  const { ready, authenticated, login, user, linkWallet } = usePrivy();
-  const { wallets } = useWallets();
+  const { data: nuroSession, status: nuroSessionStatus } = useSession();
+  const { ready, authenticated, login, linkWallet } = usePrivy();
+  const {
+    address: headerWalletAddress,
+    resolvedAddress: linkedExternalAddress,
+    hasExternalWallet,
+    ready: walletReady,
+    authenticated: walletAuthenticated,
+  } = useExternalWalletDisplayAddress();
   const [isCreating, setIsCreating] = useState(false);
   const { online } = useOnlineStatus();
   const router = useRouter();
@@ -797,26 +869,21 @@ function Wallet1FeatureWithPrivy() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(() => Date.now());
   const { populated: devPopulatedPreview } = useDevPreviewMode();
   const [headerRefreshing, setHeaderRefreshing] = useState(false);
-  const [headerJustNowVisible, setHeaderJustNowVisible] = useState(false);
-  const headerJustNowTimerRef = useRef<number | null>(null);
+  const { justNowVisible, runRefresh } = useRefreshJustNowPill();
 
   const runHeaderRefresh = useCallback(async () => {
     if (headerRefreshing) return;
     setHeaderRefreshing(true);
     try {
-      dispatchWalletPortfolioRefresh();
-      await new Promise((r) => window.setTimeout(r, 450));
-      setHeaderJustNowVisible(true);
-      if (headerJustNowTimerRef.current != null) {
-        window.clearTimeout(headerJustNowTimerRef.current);
-      }
-      headerJustNowTimerRef.current = window.setTimeout(() => {
-        setHeaderJustNowVisible(false);
-      }, 30_000);
+      await runRefresh(async () => {
+        dispatchWalletPortfolioRefresh();
+        await new Promise((r) => window.setTimeout(r, 450));
+        setLastUpdatedAt(Date.now());
+      });
     } finally {
       setHeaderRefreshing(false);
     }
-  }, [headerRefreshing]);
+  }, [headerRefreshing, runRefresh]);
 
   useEffect(() => {
     if (!online) return;
@@ -830,17 +897,9 @@ function Wallet1FeatureWithPrivy() {
     if (!online) return { status: "offline", meta };
     if (!privyEnabled) return { status: "error", error: "Wallet services are unavailable.", meta };
     if (!ready) return { status: "loading", meta };
+    if (headerRefreshing) return { status: "refreshing", meta };
     return { status: "success", meta };
-  }, [lastUpdatedAt, online, privyEnabled, ready]);
-
-  useEffect(() => {
-    return () => {
-      if (headerJustNowTimerRef.current != null) {
-        window.clearTimeout(headerJustNowTimerRef.current);
-        headerJustNowTimerRef.current = null;
-      }
-    };
-  }, []);
+  }, [lastUpdatedAt, online, privyEnabled, ready, headerRefreshing]);
 
   const { createWallet } = useCreateWallet({
     onError: (error) => {
@@ -873,20 +932,6 @@ function Wallet1FeatureWithPrivy() {
       walletList: [...walletList],
     });
   }, [authenticated, linkWallet, login, privyEnabled, ready]);
-
-  const connectedWalletAddress = useMemo(() => {
-    if (!authenticated || !ready) return "";
-    const linkedWalletAddress = user?.linkedAccounts
-      ?.filter((a) => a.type === "wallet" || a.type === "smart_wallet")
-      .map((a) => ("address" in a ? a.address : ""))
-      .find((addr) => typeof addr === "string" && addr.length > 0);
-    const primaryWallet = wallets[0];
-    const fromLinked = user?.linkedAccounts?.find(
-      (a) => (a.type === "wallet" || a.type === "smart_wallet") && "address" in a
-    ) as { address?: string } | undefined;
-    const anyWalletAddress = fromLinked?.address ?? "";
-    return (primaryWallet?.address ?? anyWalletAddress ?? linkedWalletAddress ?? "").trim();
-  }, [authenticated, ready, user?.linkedAccounts, wallets]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [createFlowStep, setCreateFlowStep] = useState<
@@ -953,17 +998,40 @@ function Wallet1FeatureWithPrivy() {
   };
 
   const effectiveWalletAddress = useMemo(() => {
-    const fromPrivy = connectedWalletAddress.trim();
+    const fromPrivy = headerWalletAddress.trim();
     if (fromPrivy) return fromPrivy;
+    const fromLinked = linkedExternalAddress.trim();
+    if (fromLinked && walletAuthenticated && hasExternalWallet) return fromLinked;
     const fromCreateFlow = createdEvmAddress.trim();
     if (fromCreateFlow) return fromCreateFlow;
     return "";
-  }, [connectedWalletAddress, createdEvmAddress]);
+  }, [
+    headerWalletAddress,
+    linkedExternalAddress,
+    walletAuthenticated,
+    hasExternalWallet,
+    createdEvmAddress,
+  ]);
+
+  const isNuroLoggedIn =
+    nuroSessionStatus === "authenticated" && Boolean(nuroSession?.user);
 
   const shouldShowConnectedDashboard = useMemo(() => {
     if (effectiveWalletAddress) return true;
-    return devPopulatedPreview;
-  }, [devPopulatedPreview, effectiveWalletAddress]);
+    if (devPopulatedPreview) return true;
+    if (linkedExternalAddress && (walletAuthenticated || isNuroLoggedIn)) return true;
+    // Logged-in Nuro user — show wallet dash, not first-time setup.
+    if (isNuroLoggedIn && ready) return true;
+    if (walletAuthenticated && ready) return true;
+    return false;
+  }, [
+    devPopulatedPreview,
+    effectiveWalletAddress,
+    isNuroLoggedIn,
+    linkedExternalAddress,
+    ready,
+    walletAuthenticated,
+  ]);
 
   return (
     <>
@@ -971,15 +1039,15 @@ function Wallet1FeatureWithPrivy() {
         <Wallet1ConnectedContent
           dataState={dataState}
           showPill={authenticated}
-          walletAddress={effectiveWalletAddress || undefined}
+          walletAddress={(effectiveWalletAddress || linkedExternalAddress || undefined)}
           swapCtaMode={
-            effectiveWalletAddress
+            effectiveWalletAddress || linkedExternalAddress
               ? "swap"
               : "connect"
           }
           onSwapPanelConnectWallet={handleConnectWallet}
           headerRefreshing={headerRefreshing}
-          showJustNowPill={headerJustNowVisible}
+          justNowVisible={justNowVisible}
           onHeaderRefresh={runHeaderRefresh}
         />
       ) : (
@@ -1735,9 +1803,18 @@ function Wallet1FeatureWithPrivy() {
   );
 }
 
+function Wallet1FeatureGate() {
+  const { privyEnabled } = usePrivyRuntime();
+  // Real Privy when configured — do not force the setup stub in DESIGN_MODE.
+  // Header already uses live Privy; this page must match.
+  if (privyEnabled || privyConfigured) {
+    return <Wallet1FeatureWithPrivy />;
+  }
+  return <Wallet1FeatureStub />;
+}
+
 export default function Wallet1Feature() {
-  if (DESIGN_MODE || !privyConfigured) return <Wallet1FeatureStub />;
-  return <Wallet1FeatureWithPrivy />;
+  return <Wallet1FeatureGate />;
 }
 
 function Wallet1FeatureStub() {
@@ -1746,35 +1823,20 @@ function Wallet1FeatureStub() {
   const pathname = usePathname();
   const { populated: devPopulatedPreview } = useDevPreviewMode();
   const [headerRefreshing, setHeaderRefreshing] = useState(false);
-  const [headerJustNowVisible, setHeaderJustNowVisible] = useState(false);
-  const headerJustNowTimerRef = useRef<number | null>(null);
+  const { justNowVisible, runRefresh } = useRefreshJustNowPill();
 
   const runHeaderRefresh = useCallback(async () => {
     if (headerRefreshing) return;
     setHeaderRefreshing(true);
     try {
-      dispatchWalletPortfolioRefresh();
-      await new Promise((r) => window.setTimeout(r, 450));
-      setHeaderJustNowVisible(true);
-      if (headerJustNowTimerRef.current != null) {
-        window.clearTimeout(headerJustNowTimerRef.current);
-      }
-      headerJustNowTimerRef.current = window.setTimeout(() => {
-        setHeaderJustNowVisible(false);
-      }, 30_000);
+      await runRefresh(async () => {
+        dispatchWalletPortfolioRefresh();
+        await new Promise((r) => window.setTimeout(r, 450));
+      });
     } finally {
       setHeaderRefreshing(false);
     }
-  }, [headerRefreshing]);
-
-  useEffect(() => {
-    return () => {
-      if (headerJustNowTimerRef.current != null) {
-        window.clearTimeout(headerJustNowTimerRef.current);
-        headerJustNowTimerRef.current = null;
-      }
-    };
-  }, []);
+  }, [headerRefreshing, runRefresh]);
 
  // Fallback / Stub experience for when Privy is not configured (e.g. Design Mode)
   const stubState: DataState = {
@@ -1833,7 +1895,7 @@ function Wallet1FeatureStub() {
           showPill={false}
           walletAddress={DEMO_CONNECTED_WALLET_ADDRESS}
           headerRefreshing={headerRefreshing}
-          showJustNowPill={headerJustNowVisible}
+          justNowVisible={justNowVisible}
           onHeaderRefresh={runHeaderRefresh}
         />
       ) : (

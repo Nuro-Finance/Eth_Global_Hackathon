@@ -66,13 +66,19 @@ export function usePersistedIdOrder<T extends { id: string }>({
   useEffect(() => {
     const currentIds = new Set(items.map((i) => i.id));
     const stored = loadOrder(storageKey);
-    if (stored) {
-      const valid = stored.filter((id) => currentIds.has(id));
-      const newIds = items.map((i) => i.id).filter((id) => !valid.includes(id));
-      setOrder([...valid, ...newIds]);
-    } else {
-      setOrder(items.map((i) => i.id));
-    }
+    const nextOrder = stored
+      ? (() => {
+          const valid = stored.filter((id) => currentIds.has(id));
+          const newIds = items.map((i) => i.id).filter((id) => !valid.includes(id));
+          return [...valid, ...newIds];
+        })()
+      : items.map((i) => i.id);
+    setOrder((prev) => {
+      if (prev.length === nextOrder.length && prev.every((id, index) => id === nextOrder[index])) {
+        return prev;
+      }
+      return nextOrder;
+    });
   }, [items, storageKey]);
 
   const handleDragStart = useCallback((e: DragStartEvent) => {

@@ -4,7 +4,9 @@ import { useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { mapPrivyUserToAppUser } from "@/lib/mapPrivyUser";
+import { resolveExternalWalletAddress } from "@/lib/privyExternalWallet";
 import {
+  clearRequireWalletRelinkClient,
   requiresWalletRelinkClient,
 } from "@/lib/welcome-onboarding";
 
@@ -17,23 +19,16 @@ function isWalletOnlyPrivyEmail(email: string): boolean {
   );
 }
 
-function resolveExternalWalletAddress(
-  wallets: ReturnType<typeof useWallets>["wallets"],
-  user: ReturnType<typeof usePrivy>["user"],
-): string {
-  const externalWallet = wallets.find(
-    (w) => String((w as { connectorType?: string }).connectorType || "") !== "embedded",
-  );
-  const externalLinkedWalletAddress =
-    (user?.linkedAccounts?.find(
+function hasLinkedWalletAccount(user: ReturnType<typeof usePrivy>["user"]): boolean {
+  return Boolean(
+    user?.linkedAccounts?.some(
       (a) =>
         (a.type === "wallet" || a.type === "smart_wallet") &&
         "address" in a &&
-        "walletClientType" in a &&
-        a.walletClientType !== "privy",
-    )?.address as string | undefined) || "";
-
-  return externalWallet?.address ?? externalLinkedWalletAddress ?? "";
+        typeof a.address === "string" &&
+        a.address.length > 0,
+    ),
+  );
 }
 
 /**
@@ -52,6 +47,13 @@ export default function PrivyNuroSessionSync() {
 
   const externalAddress = resolveExternalWalletAddress(wallets, user);
   const hasExternalWallet = Boolean(externalAddress);
+  const linkedWalletAccount = hasLinkedWalletAccount(user);
+
+  useEffect(() => {
+    if (hasExternalWallet || linkedWalletAccount) {
+      clearRequireWalletRelinkClient();
+    }
+  }, [hasExternalWallet, linkedWalletAccount]);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -65,8 +67,13 @@ export default function PrivyNuroSessionSync() {
     if (logoutInFlightRef.current) return;
 
     // Fresh signup: clear stale Privy session before the user connects a wallet.
+    // Wait until linkedAccounts are visible — wallets[] can hydrate later.
     const forceLogoutForFreshSignup =
-      requiresWalletRelinkClient() && authenticated && Boolean(user) && !hasExternalWallet;
+      requiresWalletRelinkClient() &&
+      authenticated &&
+      Boolean(user) &&
+      !hasExternalWallet &&
+      !linkedWalletAccount;
 
     if (!forceLogoutForFreshSignup && (!authenticated || !user)) {
       return;
@@ -94,6 +101,7 @@ export default function PrivyNuroSessionSync() {
     session?.user?.email,
     status,
     hasExternalWallet,
+    linkedWalletAccount,
   ]);
 
   return null;

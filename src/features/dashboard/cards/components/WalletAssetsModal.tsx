@@ -216,7 +216,8 @@ export function WalletAssetsModal({
         q.length === 0 ||
         r.asset.toLowerCase().includes(q) ||
         r.sym.toLowerCase().includes(q);
-      const passesDust = !hideDust || valueUsd >= DUST_THRESHOLD_USD;
+      const passesDust =
+        !hideDust || Boolean(r.isNative) || valueUsd >= DUST_THRESHOLD_USD;
       const isScam = Boolean(r.isScam);
       const passesScams = !hideScams || !isScam;
       const isPinned = pinnedKeys.has(r.key);

@@ -36,6 +36,7 @@ import {
 } from "@dnd-kit/sortable";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -290,6 +291,12 @@ function WalletPanelGasInline({ usd, className }: { usd: number; className?: str
 /** Demo / fallback address (matches header mock `0x742d…f44e`). */
 export const DEMO_CONNECTED_WALLET_ADDRESS =
   "0x742d35Cc6634C0532925a3b844Bc9e7590f44e" as const;
+
+function isLiveWalletAddress(address: string | undefined): boolean {
+  const trimmed = address?.trim() ?? "";
+  if (!trimmed) return false;
+  return trimmed.toLowerCase() !== DEMO_CONNECTED_WALLET_ADDRESS.toLowerCase();
+}
 
 function truncateAddressMiddle(address: string, headChars = 6, tailChars = 4) {
   const a = address.trim();
@@ -617,7 +624,47 @@ function pickTopAssetCards(holdings: WalletHolding[], maxCards = 3): TopAssetCar
   });
 }
 
-/** Dev-preview / design parity only - not used when live portfolio tokens exist. */
+const TOP_ASSET_CARD_SLOT_COUNT = 3;
+
+const LIVE_TOP_ASSET_CARD_SHELLS: TopAssetCardModel[] = [
+  {
+    id: "asset-shell-1",
+    name: "—",
+    symbol: "—",
+    balanceUsd: "$0.00",
+    holdings: "—",
+    fill: 0,
+    color: "rgba(59, 130, 246, 0.35)",
+  },
+  {
+    id: "asset-shell-2",
+    name: "—",
+    symbol: "—",
+    balanceUsd: "$0.00",
+    holdings: "—",
+    fill: 0,
+    color: "rgba(167, 139, 250, 0.35)",
+  },
+  {
+    id: "asset-shell-3",
+    name: "—",
+    symbol: "—",
+    balanceUsd: "$0.00",
+    holdings: "—",
+    fill: 0,
+    color: "rgba(247, 147, 26, 0.35)",
+  },
+];
+
+
+const ASSETS_TABLE_PAGINATION = {
+  showing: "Showing",
+  to: "to",
+  of: "of",
+  previous: "Previous",
+  next: "Next",
+} as const;
+
 const WALLET_ASSET_TABLE_MOCK_ROWS = [
   {
     key: "eth-mainnet",
@@ -982,6 +1029,7 @@ type WalletBalanceBannerProps = {
 function WalletBalanceBanner(props: WalletBalanceBannerProps) {
   const { address, portfolio, onSend, onReceive, onTransferAction, onRefresh } = props;
   const balanceShowSkeleton = props.showSkeleton === true;
+  const isLiveWallet = isLiveWalletAddress(address);
   const balanceSparkFillId = useId().replace(/:/g, "");
   const fullAddress = address.trim() || DEMO_CONNECTED_WALLET_ADDRESS;
   const shortAddress = truncateAddressMiddle(fullAddress);
@@ -1196,9 +1244,13 @@ function WalletBalanceBanner(props: WalletBalanceBannerProps) {
                   aria-live="polite"
                 >
                   {(() => {
-                    const balanceLabel = formatUsd(
-                      portfolio?.status === "success" ? portfolio.totalUsd : PORTFOLIO_TOTAL_USD
-                    );
+                    const balanceUsd =
+                      portfolio?.status === "success"
+                        ? portfolio.totalUsd
+                        : isLiveWallet
+                          ? 0
+                          : PORTFOLIO_TOTAL_USD;
+                    const balanceLabel = formatUsd(balanceUsd);
                     return balanceShowSkeleton ? (
                       <WalletSkeletonText className="block text-3xl font-semibold leading-[1.05] tracking-tighter sm:text-4xl md:text-5xl">
                         {balanceLabel}
@@ -1226,7 +1278,7 @@ function WalletBalanceBanner(props: WalletBalanceBannerProps) {
                   >
                     {formatSignedPctOneDecimal(portfolio.delta24h)} 24h
                   </span>
-                ) : (
+                ) : isLiveWallet ? null : (
                   <span
                     className={cn(
                       "tabular-nums",
@@ -1439,6 +1491,8 @@ function TopAssetCardsStrip(props: {
 }) {
   const { cards, orderStorageKey, portfolio } = props;
   const stripShowSkeleton = props.showSkeleton === true;
+  const isLiveWallet = isLiveWalletAddress(orderStorageKey);
+  const whitelist = useTokenWhitelist();
  // When the portfolio fetch has resolved (success), we trust the live data
  // unconditionally - even if it's empty. Falling back to the demo cards on
  // an empty live wallet was producing the cardinal sin of this dashboard:
@@ -1455,20 +1509,28 @@ function TopAssetCardsStrip(props: {
     const ARB_COLOR = "rgba(45, 166, 255, 0.92)";
     const POLY_COLOR = "rgba(167, 139, 250, 0.95)";
     const COLOR_BY_ID: Record<number, string> = { 1: ETH_COLOR, 8453: BASE_COLOR, 42161: ARB_COLOR, 137: POLY_COLOR };
-    const sorted = [...portfolio.chains]
-      .filter((c) => c.usd > 0 || c.native > 0)
-      .sort((a, b) => b.usd - a.usd);
+    const sorted = [...portfolio.tokens]
+      .filter((t) => {
+        if (looksLikeScam(t, whitelist)) return false;
+        return t.usdValue > 0 || (t.isNative && Number(t.balance) > 0);
+      })
+      .sort((a, b) => b.usdValue - a.usdValue);
     const top = sorted.slice(0, 3);
-    return top.map<TopAssetCardModel>((c) => ({
-      id: `chain-${c.chainId}`,
-      name: c.chainName,
-      symbol: c.symbol,
-      balanceUsd: formatUsd(c.usd),
-      holdings: `${c.native.toFixed(c.native < 1 ? 4 : 2)} ${c.symbol}`,
-      fill: totalUsd > 0 ? c.usd / totalUsd : 0,
-      color: COLOR_BY_ID[c.chainId] ?? ETH_COLOR,
-    }));
-  }, [portfolio]);
+    return top.map<TopAssetCardModel>((t) => {
+      const bal = Number(t.balance);
+      const balStr = bal < 1 ? bal.toFixed(4) : bal.toFixed(2);
+      const cardName = t.isNative ? t.chainName : t.name.trim() || t.symbol;
+      return {
+        id: `${t.chainId}-${t.contract ?? "native"}`,
+        name: cardName,
+        symbol: t.symbol,
+        balanceUsd: formatUsd(t.usdValue),
+        holdings: `${balStr} ${t.symbol}`,
+        fill: totalUsd > 0 ? t.usdValue / totalUsd : 0,
+        color: COLOR_BY_ID[t.chainId] ?? ETH_COLOR,
+      };
+    });
+  }, [portfolio, whitelist]);
 
   useEffect(() => {
     if (livecards.length > 0) lastLiveCardsRef.current = livecards;
@@ -1479,12 +1541,21 @@ function TopAssetCardsStrip(props: {
   }, [orderStorageKey]);
 
  // Keep last successful cards mounted during reload (avoid demo-card swap + layout jump).
-  const effectiveCards =
-    livecards.length > 0
-      ? livecards
-      : lastLiveCardsRef.current.length > 0
-        ? lastLiveCardsRef.current
-        : cards;
+  const effectiveCards = useMemo(
+    () =>
+      livecards.length > 0
+        ? livecards
+        : portfolio?.status === "success"
+          ? isLiveWallet
+            ? LIVE_TOP_ASSET_CARD_SHELLS
+            : cards
+          : lastLiveCardsRef.current.length > 0
+            ? lastLiveCardsRef.current
+            : isLiveWallet
+              ? LIVE_TOP_ASSET_CARD_SHELLS
+              : cards,
+    [livecards, portfolio?.status, isLiveWallet, cards]
+  );
   const sensors = useDragSensors();
   const { orderedItems, itemIds, activeItem, handleDragStart, handleDragEnd, handleDragCancel } =
     usePersistedIdOrder<TopAssetCardModel>({ storageKey: orderStorageKey, items: effectiveCards });
@@ -1498,8 +1569,17 @@ function TopAssetCardsStrip(props: {
   );
 
   if (orderedItems.length === 0) {
-    if (!stripShowSkeleton) return null;
-    const placeholderCount = Math.min(Math.max(cards.length, 1), 3);
+    const shellModels: TopAssetCardModel[] = isLiveWallet
+      ? LIVE_TOP_ASSET_CARD_SHELLS
+      : cards.slice(0, Math.min(Math.max(cards.length, TOP_ASSET_CARD_SLOT_COUNT), TOP_ASSET_CARD_SLOT_COUNT));
+    const placeholderCount = Math.max(shellModels.length, TOP_ASSET_CARD_SLOT_COUNT);
+    const modelsToRender =
+      shellModels.length >= TOP_ASSET_CARD_SLOT_COUNT
+        ? shellModels.slice(0, TOP_ASSET_CARD_SLOT_COUNT)
+        : [
+            ...shellModels,
+            ...LIVE_TOP_ASSET_CARD_SHELLS.slice(shellModels.length, TOP_ASSET_CARD_SLOT_COUNT),
+          ];
     return (
       <div
         className={cn(
@@ -1510,7 +1590,7 @@ function TopAssetCardsStrip(props: {
           placeholderCount >= 3 && "sm:grid-cols-3"
         )}
       >
-        {cards.slice(0, placeholderCount).map((c) => (
+        {modelsToRender.map((c) => (
           <TopAssetCard
             key={c.id}
             name={c.name}
@@ -1519,7 +1599,7 @@ function TopAssetCardsStrip(props: {
             holdings={c.holdings}
             fill={c.fill}
             color={c.color}
-            showSkeleton
+            showSkeleton={stripShowSkeleton}
           />
         ))}
       </div>
@@ -1628,8 +1708,11 @@ const SPAM_REGEXES: RegExp[] = [
   /https?:\/\//i,
 ];
 
+const LEGIT_STABLE_SYMBOLS = new Set(["usdt", "usdc", "dai", "usde", "frax", "tusd", "lusd"]);
+
 function looksLikeScam(token: WalletToken, whitelist?: TokenWhitelist): boolean {
   if (token.isNative) return false;
+  if (LEGIT_STABLE_SYMBOLS.has(token.symbol.toLowerCase()) && Number(token.balance) > 0) return false;
  // Session 26 - positive whitelist override. A token on our erc20_allowlist
  // is DEFINITIVELY legit (we audited it for the swap pipeline) and MUST
  // never be flagged as scam, even if CoinGecko hasn't priced it yet.
@@ -1656,18 +1739,22 @@ function looksLikeScam(token: WalletToken, whitelist?: TokenWhitelist): boolean 
 function AssetsTable(props: {
   tokens?: WalletToken[];
   showSkeleton?: boolean;
+  isLiveWallet?: boolean;
 }) {
   const { tokens } = props;
   const tableShowSkeleton = props.showSkeleton === true;
+  const isLiveWallet = props.isLiveWallet === true;
  // Session 26 - positive allowlist override for the scam filter
   const whitelist = useTokenWhitelist();
   const [query, setQuery] = useState("");
   const [hideDust, setHideDust] = useState(false);
-  const [hideScams, setHideScams] = useState(false);
+  const [hideScams, setHideScams] = useState(() => isLiveWallet);
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [pinnedKeys, setPinnedKeys] = useState<Set<string>>(() => new Set());
   const [sort, setSort] = useState<AssetsSortKey>("value_desc");
   const [allAssetsModalOpen, setAllAssetsModalOpen] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
   const DUST_THRESHOLD_USD = 10;
 
@@ -1696,7 +1783,8 @@ function AssetsTable(props: {
   }, [tokens, whitelist]);
 
   const rowSource =
-    liveRows ?? (shouldUseDevPopulatedData() ? [...WALLET_ASSET_TABLE_MOCK_ROWS] : []);
+    liveRows ??
+    (isLiveWallet || !shouldUseDevPopulatedData() ? [] : [...WALLET_ASSET_TABLE_MOCK_ROWS]);
 
   const modalAssetRows = useMemo(() => {
     const parseUsd = (s: string) => {
@@ -1723,7 +1811,8 @@ function AssetsTable(props: {
         q.length === 0 ||
         r.asset.toLowerCase().includes(q) ||
         r.sym.toLowerCase().includes(q);
-      const passesDust = !hideDust || valueUsd >= DUST_THRESHOLD_USD;
+      const isNative = Boolean((r as { isNative?: boolean }).isNative);
+      const passesDust = !hideDust || isNative || valueUsd >= DUST_THRESHOLD_USD;
       const isScam = Boolean((r as { isScam?: boolean }).isScam);
       const passesScams = !hideScams || !isScam;
       const isPinned = pinnedKeys.has(r.key);
@@ -1760,9 +1849,24 @@ function AssetsTable(props: {
   const displayRows =
     rows.length > 0
       ? rows
-      : tableShowSkeleton
+      : tableShowSkeleton && !isLiveWallet
         ? [...WALLET_ASSET_TABLE_MOCK_ROWS]
         : [];
+
+  useEffect(() => {
+    setPageIndex(0);
+  }, [query, hideDust, hideScams, pageSize, pinnedOnly, pinnedKeys, sort, rowSource]);
+
+  const maxPage = Math.max(0, Math.ceil(displayRows.length / pageSize) - 1);
+  const safePage = Math.min(pageIndex, maxPage);
+
+  useEffect(() => {
+    setPageIndex((p) => Math.min(p, maxPage));
+  }, [maxPage]);
+
+  const pageRows = displayRows.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  const isFilterEmpty =
+    !tableShowSkeleton && rowSource.length > 0 && rows.length === 0;
 
   return (
     <div className={cn(surfaceCard(), "flex min-h-0 flex-1 flex-col overflow-hidden")}>
@@ -1963,6 +2067,7 @@ function AssetsTable(props: {
                 <col className="w-[12%]" />
                 <col className="w-[8%]" />
               </colgroup>
+              {displayRows.length > 0 ? (
               <thead>
                 <tr className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
                   <th className="py-3.5 pl-6 pr-5 sm:pl-7 sm:pr-6">Asset</th>
@@ -1975,12 +2080,44 @@ function AssetsTable(props: {
                   </th>
                 </tr>
               </thead>
+              ) : null}
               <tbody className="text-[var(--color-text-primary)]">
-                {displayRows.map((row, index) => (
+                {displayRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-0">
+                      <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-6 py-6 text-center">
+                        <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] text-white/50">
+                          <ArrowDownLeft className="h-5 w-5" strokeWidth={2} />
+                        </div>
+                        <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                          {tableShowSkeleton ? (
+                            <WalletSkeletonText>No assets yet</WalletSkeletonText>
+                          ) : isFilterEmpty ? (
+                            "No assets match your filters"
+                          ) : (
+                            "No assets yet"
+                          )}
+                        </p>
+                        <p className="mt-1 max-w-[280px] text-xs text-[var(--color-text-muted)]">
+                          {tableShowSkeleton ? (
+                            <WalletSkeletonText>Deposit some tokens</WalletSkeletonText>
+                          ) : isFilterEmpty ? (
+                            "Try turning off Hide Dust or Hide Scams."
+                          ) : isLiveWallet ? (
+                            "Deposit some tokens"
+                          ) : (
+                            "Connect your wallet to load your holdings."
+                          )}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                pageRows.map((row, index) => (
                   <tr
                     key={row.key}
                     className={cn(
-                      index % 2 === 1
+                      (safePage * pageSize + index) % 2 === 1
                         ? "bg-white/[0.02] hover:bg-white/[0.03]"
                         : "hover:bg-white/[0.01]"
                     )}
@@ -2132,11 +2269,38 @@ function AssetsTable(props: {
                       </div>
                     </td>
                   </tr>
-                ))}
+                ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
+        {displayRows.length > 0 ? (
+          <div className="mt-3 flex shrink-0 flex-col justify-start">
+            <Pagination
+              pagination={{
+                pageIndex: safePage,
+                pageSize,
+                totalItems: displayRows.length,
+              }}
+              onPageChange={setPageIndex}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPageIndex(0);
+              }}
+              pageSizeMenuSide="top"
+              pageSizes={[5, 10, 20]}
+              showPageNumbers
+              visiblePageCount={5}
+              showingLabel={ASSETS_TABLE_PAGINATION.showing}
+              toLabel={ASSETS_TABLE_PAGINATION.to}
+              ofLabel={ASSETS_TABLE_PAGINATION.of}
+              itemsLabel="assets"
+              previousLabel={ASSETS_TABLE_PAGINATION.previous}
+              nextLabel={ASSETS_TABLE_PAGINATION.next}
+            />
+          </div>
+        ) : null}
       </div>
 
       <WalletAssetsModal
@@ -4012,9 +4176,11 @@ function RecentActivityPanel(props: {
   activity?: WalletActivityEntry[];
   portfolioTokens?: WalletToken[];
   showSkeleton?: boolean;
+  isLiveWallet?: boolean;
 }) {
   const { walletAddress, activity, portfolioTokens } = props;
   const activityShowSkeleton = props.showSkeleton === true;
+  const isLiveWallet = props.isLiveWallet === true;
   const MAX_VISIBLE = 5;
   const [showSpam, setShowSpam] = useState(false);
  // Session 26 - positive allowlist override
@@ -4067,14 +4233,14 @@ function RecentActivityPanel(props: {
   const walletIsConnectedWithNoActivity = activity != null && effectiveTransfers.length === 0;
   const rowSource =
     liveRows ??
-    (walletIsConnectedWithNoActivity && !shouldUseDevPopulatedData()
+    (isLiveWallet || (walletIsConnectedWithNoActivity && !shouldUseDevPopulatedData())
       ? []
       : WALLET_RECENT_ACTIVITY_ROWS);
   const visible = rowSource.slice(0, MAX_VISIBLE);
   const displayActivity =
     visible.length > 0
       ? visible
-      : activityShowSkeleton
+      : activityShowSkeleton && !isLiveWallet
         ? WALLET_RECENT_ACTIVITY_ROWS.slice(0, MAX_VISIBLE)
         : [];
   const shouldScroll = displayActivity.length >= MAX_VISIBLE;
@@ -4115,14 +4281,14 @@ function RecentActivityPanel(props: {
             )}
           >
             {displayActivity.length === 0 ? (
-              <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-6 py-10 text-center">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] text-white/50">
+              <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-6 py-6 text-center">
+                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] text-white/50">
                   <ArrowDownLeft className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <p className="text-sm font-semibold text-[var(--color-text-primary)]">No recent activity</p>
                 <p className="mt-1 max-w-[280px] text-xs text-[var(--color-text-muted)]">
-                  {activity != null
-                    ? "This wallet has no transfers on Ethereum, Base, Arbitrum, or Polygon yet."
+                  {isLiveWallet
+                    ? "Make your first transaction"
                     : "Connect your wallet to load live transfer history."}
                 </p>
               </div>
@@ -4215,9 +4381,27 @@ function RecentActivityPanel(props: {
  * Row-1 at `xl`: left stack uses `xl:self-start` (content-sized). Swap column stretches (`xl:h-full`) so the swap
  * card grows to the row-1 track height - only `gap-4` (16px) between swap and Recent activity, no dead band.
  */
+function applyChainFilter(portfolio: WalletPortfolio, chainFilter?: number | null): WalletPortfolio {
+  if (chainFilter == null || portfolio.status !== "success") return portfolio;
+  const tokens = portfolio.tokens.filter((t) => t.chainId === chainFilter);
+  const totalUsd = tokens.reduce((s, t) => s + t.usdValue, 0);
+  let weighted = 0;
+  let weightSum = 0;
+  for (const t of tokens) {
+    if (t.delta24h == null) continue;
+    weighted += t.delta24h * t.usdValue;
+    weightSum += t.usdValue;
+  }
+  const delta24h = weightSum > 0 ? Number((weighted / weightSum).toFixed(2)) : null;
+  const chains = portfolio.chains.filter((c) => c.chainId === chainFilter);
+  return { ...portfolio, tokens, totalUsd, delta24h, chains };
+}
+
 export type ConnectedWalletDashboardProps = {
  /** Optional `0x…` for the pill; falls back to demo when omitted. */
   walletAddress?: string;
+ /** When set, portfolio + activity views are scoped to this chain. */
+  chainFilter?: number | null;
  /**
  * When provided, top asset cards are the highest-`balanceUsdNumber` holdings (up to 3).
  * Omit to use demo holdings (also supports 1–N assets: only that many cards render).
@@ -4234,20 +4418,24 @@ export type ConnectedWalletDashboardProps = {
 export function ConnectedWalletDashboard({
   walletAddress,
   walletHoldings,
+  chainFilter = null,
   swapCtaMode = "swap",
   onSwapPanelConnectWallet,
   onSendTransactionToolbarChange,
 }: ConnectedWalletDashboardProps = {}) {
   const [rightShell, setRightShell] = useState<WalletRightShell>({ kind: "swap" });
-  const resolvedAddress = (walletAddress ?? DEMO_CONNECTED_WALLET_ADDRESS).trim();
-  const holdingsSource = walletHoldings ?? DEMO_WALLET_HOLDINGS;
+  const isLiveWallet = isLiveWalletAddress(walletAddress);
+  const resolvedAddress = (
+    walletAddress?.trim() ||
+    (shouldUseDevPopulatedData() ? DEMO_CONNECTED_WALLET_ADDRESS : "")
+  ).trim();
+  const holdingsSource = walletHoldings ?? (isLiveWallet ? [] : DEMO_WALLET_HOLDINGS);
   const topAssetCards = useMemo(() => pickTopAssetCards(holdingsSource, 3), [holdingsSource]);
 
  // --- Session 25 Phase 2 + 3 wiring ---
  // Portfolio (balances + prices) + activity (recent transfers) - both via
  // the backend /wallet-portfolio + /wallet-activity Alchemy proxies.
- // Falls back to mock values when status is idle/error so the UI never
- // shows a blank page.
+ // Live wallets never fall back to Richard-era demo constants.
   const [fetchRefreshKey, setFetchRefreshKey] = useState(0);
   const [userRefreshKey, setUserRefreshKey] = useState(0);
   const [isUserRefreshing, setIsUserRefreshing] = useState(false);
@@ -4266,8 +4454,12 @@ export function ConnectedWalletDashboard({
     lastPortfolioRef.current = null;
   }, [resolvedAddress]);
 
-  const portfolioForUi =
+  const rawPortfolioForUi =
     portfolio.status === "success" ? portfolio : lastPortfolioRef.current ?? portfolio;
+  const portfolioForUi = useMemo(
+    () => applyChainFilter(rawPortfolioForUi, chainFilter),
+    [rawPortfolioForUi, chainFilter]
+  );
   const tokensForUi =
     portfolioForUi.status === "success" ? portfolioForUi.tokens : undefined;
   const lastActivityTransfersRef = useRef<WalletActivityEntry[]>([]);
@@ -4280,12 +4472,16 @@ export function ConnectedWalletDashboard({
     lastActivityTransfersRef.current = [];
   }, [resolvedAddress]);
 
-  const activityTransfersForUi =
-    activity.transfers.length > 0
-      ? activity.transfers
-      : lastActivityTransfersRef.current.length > 0
-        ? lastActivityTransfersRef.current
-        : undefined;
+  const activityTransfersForUi = useMemo(() => {
+    const base =
+      activity.transfers.length > 0
+        ? activity.transfers
+        : lastActivityTransfersRef.current.length > 0
+          ? lastActivityTransfersRef.current
+          : undefined;
+    if (!base || chainFilter == null) return base;
+    return base.filter((t) => t.chainId === chainFilter);
+  }, [activity.transfers, chainFilter]);
 
   const requestUserRefresh = useCallback(() => {
     userRefreshGuard.current = { active: true, sawLoading: false };
@@ -4431,7 +4627,7 @@ export function ConnectedWalletDashboard({
           "xl:order-none xl:col-start-1 xl:row-start-2 xl:h-full xl:min-h-0"
         )}
       >
-        <AssetsTable tokens={tokensForUi} showSkeleton={showDataSkeleton} />
+        <AssetsTable tokens={tokensForUi} showSkeleton={showDataSkeleton} isLiveWallet={isLiveWallet} />
       </div>
 
       <div
@@ -4464,6 +4660,7 @@ export function ConnectedWalletDashboard({
           activity={activityTransfersForUi}
           portfolioTokens={tokensForUi}
           showSkeleton={showDataSkeleton}
+          isLiveWallet={isLiveWallet}
         />
       </div>
 
