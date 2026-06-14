@@ -4,8 +4,8 @@ import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAccount, useBalance, useGasPrice, useReadContract, useSendTransaction as useWagmiSendTransaction, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { useSendTransaction as usePrivySendTransaction, useWallets } from "@privy-io/react-auth";
-import { erc20Abi, formatEther, parseUnits, type Hash } from "viem";
+import { useWallets } from "@privy-io/react-auth";
+import { erc20Abi, createWalletClient, custom, formatEther, getAddress, parseUnits, type Hash } from "viem";
 import { SUPPORTED_CHAINS } from "@/lib/wagmi.config";
 import {
   ArrowDown,
@@ -406,21 +406,34 @@ function pickPrivySigningWallet(
   );
 }
 
+function isPrivyExternalSigningWallet(
+  wallet: ReturnType<typeof pickPrivySigningWallet>,
+): wallet is NonNullable<ReturnType<typeof pickPrivySigningWallet>> {
+  if (!wallet?.address?.startsWith("0x")) return false;
+  const connectorType = String((wallet as { connectorType?: string }).connectorType || "");
+  const clientType = String((wallet as { walletClientType?: string }).walletClientType || "");
+  return connectorType !== "embedded" && clientType !== "privy";
+}
+
 function isRemotePrivyWallet(wallet: ReturnType<typeof pickPrivySigningWallet>): boolean {
   if (!wallet) return false;
   const connectorType = String((wallet as { connectorType?: string }).connectorType || "").toLowerCase();
   const clientType = String((wallet as { walletClientType?: string }).walletClientType || "").toLowerCase();
-  return (
-    connectorType.includes("wallet_connect") ||
-    clientType.includes("wallet_connect") ||
-    clientType.includes("uniswap")
-  );
+  if (connectorType === "embedded" || clientType === "privy") return false;
+  if (connectorType === "injected") return false;
+  if (
+    clientType.includes("metamask") ||
+    clientType.includes("coinbase") ||
+    clientType.includes("rabby") ||
+    clientType.includes("brave")
+  ) {
+    return false;
+  }
+  return true;
 }
 
 const SWAP_SIGNING_TIMEOUT_MS = 120_000;
-const PRIVY_SESSION_PING_MS = 8_000;
-
-type PrivySendTransactionFn = ReturnType<typeof usePrivySendTransaction>["sendTransaction"];
+const CHAIN_ENSURE_TIMEOUT_MS = 25_000;
 
 async function withSwapSigningTimeout<T>(promise: Promise<T>, message: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -470,46 +483,17 @@ function formatWalletProviderError(err: unknown): string {
   return "Wallet request failed";
 }
 
-async function assertPrivyWalletSession(
-  wallet: NonNullable<ReturnType<typeof pickPrivySigningWallet>>,
-  taker: `0x${string}`,
-) {
-  const provider = await wallet.getEthereumProvider();
-  const accounts = await Promise.race([
-    provider.request({ method: "eth_accounts" }) as Promise<string[]>,
-    new Promise<never>((_, reject) =>
-      setTimeout(
-        () => reject(new Error("Uniswap Wallet link expired. Tap Connect wallet to re-link.")),
-        PRIVY_SESSION_PING_MS,
-      ),
-    ),
-  ]);
-  const lower = accounts?.map((a) => a.toLowerCase()) ?? [];
-  if (!lower.includes(taker.toLowerCase())) {
-    throw new Error("Uniswap Wallet link expired. Tap Connect wallet to re-link.");
-  }
-}
-
-async function switchPrivyWalletChain(
-  wallet: NonNullable<ReturnType<typeof pickPrivySigningWallet>>,
+async function ensureProviderOnChain(
+  provider: Awaited<ReturnType<NonNullable<ReturnType<typeof pickPrivySigningWallet>>["getEthereumProvider"]>>,
   chainId: number,
 ) {
-  const switchChain = (wallet as { switchChain?: (id: number) => Promise<void> }).switchChain;
-  if (typeof switchChain === "function") {
-    try {
-      await switchChain.call(wallet, chainId);
-      return;
-    } catch (err) {
-      const msg = formatWalletProviderError(err);
-      if (/reject|denied|cancel/i.test(msg)) throw new Error("Chain switch canceled");
-      if (/same chain|already/i.test(msg)) return;
-      throw new Error(msg);
-    }
-  }
-
-  const provider = await wallet.getEthereumProvider();
   const chainHex = `0x${chainId.toString(16)}`;
   const viemChain = viemChainForId(chainId);
+  const readChainId = async () =>
+    parseInt((await provider.request({ method: "eth_chainId" })) as string, 16);
+
+  if ((await readChainId()) === chainId) return;
+
   try {
     await provider.request({
       method: "wallet_switchEthereumChain",
@@ -517,10 +501,8 @@ async function switchPrivyWalletChain(
     });
   } catch (err) {
     const code = (err as { code?: number })?.code;
-    const msg = err instanceof Error ? err.message : "Chain switch failed";
-    if (/reject|denied|cancel/i.test(msg)) {
-      throw new Error("Chain switch canceled");
-    }
+    const msg = formatWalletProviderError(err);
+    if (/reject|denied|cancel/i.test(msg)) throw new Error("Chain switch canceled");
     if (code === 4902 && viemChain) {
       await provider.request({
         method: "wallet_addEthereumChain",
@@ -540,44 +522,64 @@ async function switchPrivyWalletChain(
         method: "wallet_switchEthereumChain",
         params: [{ chainId: chainHex }],
       });
-      return;
+    } else if (!/same chain|already/i.test(msg)) {
+      throw new Error(msg);
     }
-    if (/same chain|already/i.test(msg)) return;
-    throw new Error(msg.split("\n")[0].slice(0, 220));
+  }
+
+  if ((await readChainId()) !== chainId) {
+    const label = chainId === 8453 ? "Base" : `chain ${chainId}`;
+    throw new Error(
+      `Wallet is not on ${label}. In Uniswap Wallet, switch to ${label}, then retry the swap.`,
+    );
   }
 }
 
 async function sendPrivySwapTransaction(
-  privySendTransaction: PrivySendTransactionFn,
   wallet: NonNullable<ReturnType<typeof pickPrivySigningWallet>>,
   taker: `0x${string}`,
   chainId: number,
   firm: { to: `0x${string}`; data: `0x${string}`; value: string; gas?: string },
 ): Promise<Hash> {
-  if (!viemChainForId(chainId)) throw new Error("Unsupported chain");
+  const viemChain = viemChainForId(chainId);
+  if (!viemChain) throw new Error("Unsupported chain");
+
   const remote = isRemotePrivyWallet(wallet);
   const value = firm.value.startsWith("0x") ? BigInt(firm.value) : BigInt(firm.value);
+  const provider = await wallet.getEthereumProvider();
 
-  // Privy docs: switchChain on ConnectedWallet routes WC prompts to the phone app.
-  await switchPrivyWalletChain(wallet, chainId);
-  await assertPrivyWalletSession(wallet, taker);
-
-  const { hash } = await withSwapSigningTimeout(
-    privySendTransaction(
-      {
-        to: firm.to,
-        data: firm.data,
-        value,
-        chainId,
-        ...(remote ? {} : { gas: firm.gas ? BigInt(firm.gas) : undefined }),
-      },
-      { address: taker },
+  await Promise.race([
+    ensureProviderOnChain(provider, chainId),
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () =>
+          reject(
+            new Error(
+              "Network switch timed out. Open Uniswap Wallet, approve Base if prompted, then tap Swap again.",
+            ),
+          ),
+        CHAIN_ENSURE_TIMEOUT_MS,
+      ),
     ),
+  ]);
+
+  const client = createWalletClient({
+    account: taker,
+    chain: viemChain,
+    transport: custom(provider),
+  });
+
+  return withSwapSigningTimeout(
+    client.sendTransaction({
+      to: getAddress(firm.to),
+      data: firm.data,
+      value,
+      gas: firm.gas ? BigInt(firm.gas) : undefined,
+    }),
     remote
-      ? "No response from Uniswap Wallet. Open the app — if nothing appears, tap Connect wallet to re-link."
-      : "No signature received. Check your wallet extension for a pending approval.",
+      ? "No response from Uniswap Wallet. Open the app — if Accept stays gray, switch to Base and reconnect."
+      : "No signature received. Check your wallet for a pending approval.",
   );
-  return hash;
 }
 
 /** Demo / fallback address (matches header mock `0x742d…f44e`). */
@@ -2728,20 +2730,20 @@ function SwapWidgetPanel({
  // types. Phase 5 extended this to support any sellable token from the
  // portfolio - native uses 'native' sentinel, ERC-20 passes the symbol.
   const { chain: connectedChain, address: wagmiAddress } = useAccount();
-  const { wallets: privyWallets } = useWallets();
+  const { wallets: privyWallets, ready: privyWalletsReady } = useWallets();
   const privySigningWallet = useMemo(
     () => pickPrivySigningWallet(privyWallets, panelWalletAddress),
     [privyWallets, panelWalletAddress],
   );
   const resolvedTakerAddress = useMemo(() => {
-    const wagmi = wagmiAddress?.trim();
-    if (wagmi) return wagmi as `0x${string}`;
-    const panel = panelWalletAddress?.trim();
-    if (panel && isLiveWalletAddress(panel)) return panel as `0x${string}`;
     const privy = privySigningWallet?.address?.trim();
     if (privy?.startsWith("0x")) return privy as `0x${string}`;
+    const panel = panelWalletAddress?.trim();
+    if (panel && isLiveWalletAddress(panel)) return panel as `0x${string}`;
+    const wagmi = wagmiAddress?.trim();
+    if (wagmi) return wagmi as `0x${string}`;
     return undefined;
-  }, [wagmiAddress, panelWalletAddress, privySigningWallet?.address]);
+  }, [privySigningWallet?.address, panelWalletAddress, wagmiAddress]);
   const [quoteBuyUsd, setQuoteBuyUsd] = useState<number | null>(null);
   const [quoteMinUsd, setQuoteMinUsd] = useState<number | null>(null);
   const [quoteStatus, setQuoteStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
@@ -3025,13 +3027,8 @@ function SwapWidgetPanel({
     },
     [onSendTransactionToolbarChange],
   );
-  const swapUsesPrivySigner = Boolean(
-    privySigningWallet?.address &&
-      swapTakerAddress &&
-      privySigningWallet.address.toLowerCase() === swapTakerAddress.toLowerCase(),
-  );
+  const swapUsesPrivySigner = isPrivyExternalSigningWallet(privySigningWallet);
   const swapUsesRemoteWallet = isRemotePrivyWallet(privySigningWallet);
-  const { sendTransaction: privySendTransaction } = usePrivySendTransaction();
   const { sendTransaction: sendSwapTx, data: swapTxHash, isPending: isSwapSigning, reset: resetSwap } =
     useWagmiSendTransaction({
       mutation: {
@@ -3084,9 +3081,8 @@ function SwapWidgetPanel({
       }
       return;
     }
-    if (swapToolbarPendingRef.current && !isSwapConfirmed) {
+    if (swapToolbarPendingRef.current && !isSwapConfirmed && !inFlight) {
       swapToolbarPendingRef.current = false;
-      onSendTransactionToolbarChange(null);
     }
   }, [
     onSendTransactionToolbarChange,
@@ -3203,23 +3199,26 @@ function SwapWidgetPanel({
       onConnectWallet?.();
       return;
     }
+    if (!swapPanelDemoMode && !privyWalletsReady) {
+      reportSwapToolbarError("Wallet still connecting. Wait a moment, then retry.");
+      return;
+    }
+    if (!swapPanelDemoMode && !privySigningWallet && !wagmiAddress) {
+      reportSwapToolbarError("Wallet session not active. Tap Connect wallet.");
+      onConnectWallet?.();
+      return;
+    }
     setIsFetchingFirm(true);
     try {
- // Session 26 - multi-chain sell: if the selected token's chain
- // differs from the wallet's connected chain, request the wallet
- // to switch first. Must happen BEFORE fetching the firm quote so
- // taker + chainId match up, and BEFORE submitting the tx so the
- // wallet signs on the right network.
       const chainId = selectedSellToken.chainId;
-      if (!connectedChain || connectedChain.id !== chainId) {
+      if (
+        !swapUsesRemoteWallet &&
+        !swapUsesPrivySigner &&
+        (!connectedChain || connectedChain.id !== chainId)
+      ) {
         try {
-          if (swapUsesPrivySigner && privySigningWallet) {
-            await switchPrivyWalletChain(privySigningWallet, chainId);
-          } else {
-            await switchChainAsync({ chainId });
-          }
+          await switchChainAsync({ chainId });
         } catch (err) {
-          setIsFetchingFirm(false);
           reportSwapToolbarError(formatWalletProviderError(err));
           return;
         }
@@ -3278,7 +3277,6 @@ function SwapWidgetPanel({
         setIsPrivySwapSigning(true);
         try {
           const hash = await sendPrivySwapTransaction(
-            privySendTransaction,
             privySigningWallet,
             swapTakerAddress,
             chainId,
@@ -3342,7 +3340,6 @@ function SwapWidgetPanel({
           setIsPrivySwapSigning(true);
           try {
             const hash = await sendPrivySwapTransaction(
-              privySendTransaction,
               privySigningWallet,
               taker as `0x${string}`,
               chainId,
@@ -3373,7 +3370,6 @@ function SwapWidgetPanel({
     sendSwapTx,
     swapUsesPrivySigner,
     privySigningWallet,
-    privySendTransaction,
     reportSwapToolbarError,
     wagmiAddress,
   ]);

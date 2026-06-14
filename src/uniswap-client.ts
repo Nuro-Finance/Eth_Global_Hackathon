@@ -164,9 +164,9 @@ async function fetchSwapCalldata(
     const payload: Record<string, unknown> = {
       quote,
       includeGasInfo: true,
-      simulateTransaction: false,
+      simulateTransaction: true,
       safetyMode: 'SAFE',
-      urgency: 'urgent',
+      urgency: 'normal',
     }
     if (permitData) payload.permitData = permitData
 

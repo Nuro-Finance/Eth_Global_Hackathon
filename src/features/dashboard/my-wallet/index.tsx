@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { useCreateWallet, usePrivy } from "@privy-io/react-auth";
+import { useConnectWallet, useCreateWallet, usePrivy } from "@privy-io/react-auth";
 import { Check, CheckCircle2, ChevronDown, Copy, Eye, EyeOff, Globe, RefreshCw, Wallet } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
@@ -41,6 +41,7 @@ import type { DataState } from "@/lib/dataState";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { isDemoDevSession } from "@/config/demo-user";
 import { useExternalWalletDisplayAddress } from "@/lib/privyExternalWallet";
+import { nuroPrivyWalletList } from "@/lib/privyWalletList";
 import { writeDevPopulatedPreview } from "@/lib/devPreviewMode";
 import { useDevPreviewMode } from "@/providers/DevPreviewModeProvider";
 import {
@@ -940,9 +941,12 @@ function Wallet1FeatureWithPrivy() {
   const { user: authUser, isAuthenticated: authIsAuthenticated } = useSelector(
     (state: RootState) => state.auth,
   );
-  const { ready, authenticated, login, linkWallet } = usePrivy();
+  const { ready, authenticated, login } = usePrivy();
+  const { connectWallet } = useConnectWallet();
+  const pendingConnectRef = useRef(false);
   const {
     address: headerWalletAddress,
+    connectedAddress: privyConnectedAddress,
     resolvedAddress: linkedExternalAddress,
     hasExternalWallet,
     ready: walletReady,
@@ -1016,28 +1020,34 @@ function Wallet1FeatureWithPrivy() {
   });
 
   const handleConnectWallet = useCallback(() => {
-    if (!privyEnabled || !ready) return;
+    if (!privyEnabled) return;
+    if (!ready) {
+      pendingConnectRef.current = true;
+      return;
+    }
+    pendingConnectRef.current = false;
 
-    const walletList = [
-      "detected_ethereum_wallets",
-      "metamask",
-      "coinbase_wallet",
-      "wallet_connect",
-    ] as const;
+    const walletList = nuroPrivyWalletList();
 
     if (!authenticated) {
       void login({
         loginMethods: ["wallet"],
-        walletList: [...walletList],
+        walletList,
       } as Parameters<typeof login>[0]);
       return;
     }
 
-    linkWallet({
+    connectWallet({
       description: "Connect a wallet to use with your Nuro account.",
-      walletList: [...walletList],
+      walletList,
     });
-  }, [authenticated, linkWallet, login, privyEnabled, ready]);
+  }, [authenticated, connectWallet, login, privyEnabled, ready]);
+
+  useEffect(() => {
+    if (!ready || !pendingConnectRef.current) return;
+    pendingConnectRef.current = false;
+    handleConnectWallet();
+  }, [ready, handleConnectWallet]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [createFlowStep, setCreateFlowStep] = useState<
@@ -1104,18 +1114,17 @@ function Wallet1FeatureWithPrivy() {
   };
 
   const effectiveWalletAddress = useMemo(() => {
-    const fromPrivy = headerWalletAddress.trim();
-    if (fromPrivy) return fromPrivy;
-    const fromLinked = linkedExternalAddress.trim();
-    if (fromLinked && walletAuthenticated && hasExternalWallet) return fromLinked;
+    const connected = privyConnectedAddress.trim();
+    if (connected) return connected;
+    const header = headerWalletAddress.trim();
+    if (header && walletAuthenticated) return header;
     const fromCreateFlow = createdEvmAddress.trim();
     if (fromCreateFlow) return fromCreateFlow;
     return "";
   }, [
+    privyConnectedAddress,
     headerWalletAddress,
-    linkedExternalAddress,
     walletAuthenticated,
-    hasExternalWallet,
     createdEvmAddress,
   ]);
 

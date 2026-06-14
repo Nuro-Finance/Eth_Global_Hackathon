@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
-import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { useConnectWallet, usePrivy, useWallets } from "@privy-io/react-auth";
 import { Wallet, Copy, RefreshCw, LogOut } from "lucide-react";
 import Dropdown from "@/components/dropdown";
 import { useHeaderMenu } from "@/layouts/Header/HeaderMenuContext";
@@ -13,14 +13,7 @@ import {
   shouldSuppressWalletForSession,
 } from "@/lib/privyExternalWallet";
 import { clearRequireWalletRelinkClient } from "@/lib/welcome-onboarding";
-
-/** Must match `appearance.walletList` in Providers.tsx */
-const EXTERNAL_WALLET_LIST = [
-  "detected_ethereum_wallets",
-  "metamask",
-  "coinbase_wallet",
-  "wallet_connect",
-] as const;
+import { nuroPrivyWalletList } from "@/lib/privyWalletList";
 
 /**
  * Header wallet control: opens Privy connect modal, then shows truncated address + menu.
@@ -119,7 +112,8 @@ function ConnectWalletPrivy({
 }) {
   const headerMenu = useHeaderMenu();
   const { data: session } = useSession();
-  const { ready, authenticated, login, logout, user, linkWallet } = usePrivy();
+  const { ready, authenticated, login, logout, user } = usePrivy();
+  const { connectWallet } = useConnectWallet();
   const { wallets } = useWallets();
   const pendingConnectRef = useRef(false);
   const userInitiatedConnectRef = useRef(false);
@@ -147,7 +141,7 @@ function ConnectWalletPrivy({
     pendingConnectRef.current = false;
     userInitiatedConnectRef.current = true;
 
-    const walletList = [...EXTERNAL_WALLET_LIST];
+    const walletList = nuroPrivyWalletList();
 
     if (!authenticated) {
       void login({
@@ -157,12 +151,11 @@ function ConnectWalletPrivy({
       return;
     }
 
- // Email/Google users are already authenticated - linkWallet opens the modal.
-    linkWallet({
+    connectWallet({
       description: "Connect a wallet to use with your Nuro account.",
       walletList,
     });
-  }, [authenticated, linkWallet, login, ready]);
+  }, [authenticated, connectWallet, login, ready]);
 
   useEffect(() => {
     if (!ready || !pendingConnectRef.current) return;
@@ -202,7 +195,7 @@ function ConnectWalletPrivy({
       onClick: () =>
         linkWallet({
           description: "Connect a different wallet to your Nuro account.",
-          walletList: [...EXTERNAL_WALLET_LIST],
+          walletList: nuroPrivyWalletList(),
         }),
       variant: "default",
     },

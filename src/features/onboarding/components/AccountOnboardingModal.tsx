@@ -51,13 +51,7 @@ import {
 import { useAppSession } from "@/hooks/useAppSession";
 import { updateUser } from "@/store/slices/authSlice";
 import type { AppDispatch } from "@/store/store";
-
-const ONBOARDING_EXTERNAL_WALLET_LIST = [
-  "detected_ethereum_wallets",
-  "metamask",
-  "coinbase_wallet",
-  "wallet_connect",
-] as const;
+import { nuroPrivyWalletList } from "@/lib/privyWalletList";
 
 /** Planned full flow length - progress bar only (ENS, wallet, bind, theme later). */
 const PLANNED_STEP_COUNT = 8;
@@ -1423,7 +1417,7 @@ function OnboardingWalletConnectButtonPrivy({
     }
     pendingConnectRef.current = false;
 
-    const walletList = [...ONBOARDING_EXTERNAL_WALLET_LIST];
+    const walletList = nuroPrivyWalletList();
 
     if (!authenticated) {
       void login({

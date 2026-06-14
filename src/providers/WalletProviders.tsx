@@ -13,6 +13,7 @@ import {
 import BackendUserSync from "./BackendUserSync";
 import PrivyNuroSessionSync from "./PrivyNuroSessionSync";
 import { DESIGN_MODE } from "@/config/design-mode";
+import { nuroPrivyWalletList } from "@/lib/privyWalletList";
 
 const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 
@@ -39,12 +40,7 @@ export function WalletProviders({
                 accentColor: "#0D90FF",
                 logo: "/Nuro Horizontal Logo.svg",
                 showWalletLoginFirst: true,
-                walletList: [
-                  "detected_ethereum_wallets",
-                  "metamask",
-                  "coinbase_wallet",
-                  "wallet_connect",
-                ],
+                walletList: nuroPrivyWalletList(),
               },
               loginMethods: designModePrivyOnly ? ["wallet"] : ["wallet", "email", "google"],
               embeddedWallets: {
@@ -55,7 +51,7 @@ export function WalletProviders({
                   createOnLogin: "off",
                 },
               },
-              supportedChains: [mainnet, base, arbitrum],
+              supportedChains: [base, mainnet, arbitrum],
             }}
           >
             <PrivyInnerProviders>

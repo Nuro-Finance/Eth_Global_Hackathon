@@ -23,6 +23,7 @@ import { useAppSession } from "@/hooks/useAppSession";
 import { usePrivyWalletAddress } from "@/hooks/usePrivyWalletAddress";
 import { useConnectWallet, usePrivy } from "@privy-io/react-auth";
 import { usePrivyRuntime } from "@/providers/PrivyRuntimeContext";
+import { nuroPrivyWalletList } from "@/lib/privyWalletList";
 import {
   Dialog as AppDialog,
   DialogClose,
@@ -617,13 +618,6 @@ const WalletItem = ({
   );
 };
 
-const PRIVY_CONNECT_WALLET_LIST = [
-  "detected_ethereum_wallets",
-  "metamask",
-  "coinbase_wallet",
-  "wallet_connect",
-] as const;
-
 export default function WalletsContent() {
   const { newUserEmpty } = useDevPreviewMode();
   const { privyEnabled } = usePrivyRuntime();
@@ -789,13 +783,13 @@ export default function WalletsContent() {
     if (!authenticated) {
       void login({
         loginMethods: ["wallet"],
-        walletList: [...PRIVY_CONNECT_WALLET_LIST],
+        walletList: nuroPrivyWalletList(),
       } as Parameters<typeof login>[0] & { walletList?: readonly string[] });
       return;
     }
     connectWallet({
       description: "Connect a wallet to use with your Nuro account.",
-      walletList: [...PRIVY_CONNECT_WALLET_LIST],
+      walletList: nuroPrivyWalletList(),
     });
   };
 

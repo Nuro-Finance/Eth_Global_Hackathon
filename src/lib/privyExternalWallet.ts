@@ -86,15 +86,28 @@ export function useExternalWalletDisplayAddress() {
     user,
   );
 
+  const connectedAddress = useMemo(() => {
+    void relinkTick;
+    if (!authenticated || !ready) return "";
+    if (suppressStaleWallet || requiresWalletRelinkClient()) return "";
+    const external = wallets.find(
+      (w) =>
+        w.address?.startsWith("0x") &&
+        String((w as { connectorType?: string }).connectorType || "") !== "embedded",
+    );
+    return (external?.address ?? "").trim();
+  }, [authenticated, ready, suppressStaleWallet, wallets, relinkTick]);
+
   const address = useMemo(() => {
     void relinkTick;
     if (!authenticated || !ready) return "";
     if (suppressStaleWallet || requiresWalletRelinkClient()) return "";
-    return resolvedAddress;
-  }, [authenticated, ready, suppressStaleWallet, resolvedAddress, relinkTick]);
+    return connectedAddress || resolvedAddress;
+  }, [authenticated, ready, suppressStaleWallet, connectedAddress, resolvedAddress, relinkTick]);
 
   return {
     address,
+    connectedAddress,
     resolvedAddress,
     hasExternalWallet,
     ready,
