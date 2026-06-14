@@ -3,9 +3,9 @@
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useAccount, useBalance, useGasPrice, useReadContract, useSendTransaction, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { useWallets } from "@privy-io/react-auth";
-import { createWalletClient, custom, erc20Abi, formatEther, parseUnits, type Hash } from "viem";
+import { useAccount, useBalance, useGasPrice, useReadContract, useSendTransaction as useWagmiSendTransaction, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { useSendTransaction as usePrivySendTransaction, useWallets } from "@privy-io/react-auth";
+import { erc20Abi, formatEther, parseUnits, type Hash } from "viem";
 import { SUPPORTED_CHAINS } from "@/lib/wagmi.config";
 import {
   ArrowDown,
@@ -380,55 +380,204 @@ function SwapPanelHeaderStatus({ gasUsd }: { gasUsd: number | null }) {
   );
 }
 
-function pickPrivyEthereumWallet(wallets: ReturnType<typeof useWallets>["wallets"]) {
+function pickPrivySigningWallet(
+  wallets: ReturnType<typeof useWallets>["wallets"],
+  taker?: string,
+) {
+  const takerLower = taker?.trim().toLowerCase();
+  const isEmbedded = (w: (typeof wallets)[number]) => {
+    const connectorType = String((w as { connectorType?: string }).connectorType || "");
+    const clientType = String((w as { walletClientType?: string }).walletClientType || "");
+    return connectorType === "embedded" || clientType === "privy";
+  };
+  const externals = wallets.filter((w) => w.address?.startsWith("0x") && !isEmbedded(w));
+  if (takerLower) {
+    const matchedExternal = externals.find((w) => w.address?.toLowerCase() === takerLower);
+    if (matchedExternal) return matchedExternal;
+    const matchedAny = wallets.find((w) => w.address?.toLowerCase() === takerLower);
+    if (matchedAny) return matchedAny;
+  }
   return (
+    externals.find((w) => String(w.chainId || "").includes("eip155")) ??
+    externals[0] ??
     wallets.find((w) => String(w.chainId || "").includes("eip155") && w.address?.startsWith("0x")) ??
     wallets.find((w) => w.address?.startsWith("0x")) ??
     null
   );
 }
 
+function isRemotePrivyWallet(wallet: ReturnType<typeof pickPrivySigningWallet>): boolean {
+  if (!wallet) return false;
+  const connectorType = String((wallet as { connectorType?: string }).connectorType || "").toLowerCase();
+  const clientType = String((wallet as { walletClientType?: string }).walletClientType || "").toLowerCase();
+  return (
+    connectorType.includes("wallet_connect") ||
+    clientType.includes("wallet_connect") ||
+    clientType.includes("uniswap")
+  );
+}
+
+const SWAP_SIGNING_TIMEOUT_MS = 120_000;
+const PRIVY_SESSION_PING_MS = 8_000;
+
+type PrivySendTransactionFn = ReturnType<typeof usePrivySendTransaction>["sendTransaction"];
+
+async function withSwapSigningTimeout<T>(promise: Promise<T>, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), SWAP_SIGNING_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function viemChainForId(chainId: number) {
   return SUPPORTED_CHAINS.find((c) => c.id === chainId);
 }
 
-async function switchPrivyWalletChain(
-  wallet: NonNullable<ReturnType<typeof pickPrivyEthereumWallet>>,
-  chainId: number,
+function formatWalletProviderError(err: unknown): string {
+  if (err instanceof Error && err.message.trim()) {
+    return err.message.split("\n")[0].slice(0, 220);
+  }
+  if (typeof err === "object" && err !== null) {
+    const record = err as Record<string, unknown>;
+    const nested =
+      typeof record.message === "string"
+        ? record.message
+        : typeof record.shortMessage === "string"
+          ? record.shortMessage
+          : typeof record.details === "string"
+            ? record.details
+            : "";
+    if (nested.trim()) return nested.split("\n")[0].slice(0, 220);
+    if (record.code === 4001 || record.code === "ACTION_REJECTED") {
+      return "Signature canceled";
+    }
+    try {
+      const serialized = JSON.stringify(err);
+      if (serialized && serialized !== "{}" && serialized !== "[]") {
+        return serialized.slice(0, 220);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return "Wallet request failed";
+}
+
+async function assertPrivyWalletSession(
+  wallet: NonNullable<ReturnType<typeof pickPrivySigningWallet>>,
+  taker: `0x${string}`,
 ) {
   const provider = await wallet.getEthereumProvider();
+  const accounts = await Promise.race([
+    provider.request({ method: "eth_accounts" }) as Promise<string[]>,
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error("Uniswap Wallet link expired. Tap Connect wallet to re-link.")),
+        PRIVY_SESSION_PING_MS,
+      ),
+    ),
+  ]);
+  const lower = accounts?.map((a) => a.toLowerCase()) ?? [];
+  if (!lower.includes(taker.toLowerCase())) {
+    throw new Error("Uniswap Wallet link expired. Tap Connect wallet to re-link.");
+  }
+}
+
+async function switchPrivyWalletChain(
+  wallet: NonNullable<ReturnType<typeof pickPrivySigningWallet>>,
+  chainId: number,
+) {
+  const switchChain = (wallet as { switchChain?: (id: number) => Promise<void> }).switchChain;
+  if (typeof switchChain === "function") {
+    try {
+      await switchChain.call(wallet, chainId);
+      return;
+    } catch (err) {
+      const msg = formatWalletProviderError(err);
+      if (/reject|denied|cancel/i.test(msg)) throw new Error("Chain switch canceled");
+      if (/same chain|already/i.test(msg)) return;
+      throw new Error(msg);
+    }
+  }
+
+  const provider = await wallet.getEthereumProvider();
   const chainHex = `0x${chainId.toString(16)}`;
+  const viemChain = viemChainForId(chainId);
   try {
     await provider.request({
       method: "wallet_switchEthereumChain",
       params: [{ chainId: chainHex }],
     });
   } catch (err) {
+    const code = (err as { code?: number })?.code;
     const msg = err instanceof Error ? err.message : "Chain switch failed";
-    throw new Error(/reject|denied|cancel/i.test(msg) ? "Chain switch canceled" : msg);
+    if (/reject|denied|cancel/i.test(msg)) {
+      throw new Error("Chain switch canceled");
+    }
+    if (code === 4902 && viemChain) {
+      await provider.request({
+        method: "wallet_addEthereumChain",
+        params: [
+          {
+            chainId: chainHex,
+            chainName: viemChain.name,
+            nativeCurrency: viemChain.nativeCurrency,
+            rpcUrls: viemChain.rpcUrls.default.http,
+            blockExplorerUrls: viemChain.blockExplorers
+              ? [viemChain.blockExplorers.default.url]
+              : [],
+          },
+        ],
+      });
+      await provider.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: chainHex }],
+      });
+      return;
+    }
+    if (/same chain|already/i.test(msg)) return;
+    throw new Error(msg.split("\n")[0].slice(0, 220));
   }
 }
 
 async function sendPrivySwapTransaction(
-  wallet: NonNullable<ReturnType<typeof pickPrivyEthereumWallet>>,
+  privySendTransaction: PrivySendTransactionFn,
+  wallet: NonNullable<ReturnType<typeof pickPrivySigningWallet>>,
   taker: `0x${string}`,
   chainId: number,
   firm: { to: `0x${string}`; data: `0x${string}`; value: string; gas?: string },
 ): Promise<Hash> {
-  const viemChain = viemChainForId(chainId);
-  if (!viemChain) throw new Error("Unsupported chain");
-  const provider = await wallet.getEthereumProvider();
-  const client = createWalletClient({
-    account: taker,
-    chain: viemChain,
-    transport: custom(provider),
-  });
-  return client.sendTransaction({
-    to: firm.to,
-    data: firm.data,
-    value: firm.value ? BigInt(firm.value) : BigInt(0),
-    gas: firm.gas ? BigInt(firm.gas) : undefined,
-  });
+  if (!viemChainForId(chainId)) throw new Error("Unsupported chain");
+  const remote = isRemotePrivyWallet(wallet);
+  const value = firm.value.startsWith("0x") ? BigInt(firm.value) : BigInt(firm.value);
+
+  // Privy docs: switchChain on ConnectedWallet routes WC prompts to the phone app.
+  await switchPrivyWalletChain(wallet, chainId);
+  await assertPrivyWalletSession(wallet, taker);
+
+  const { hash } = await withSwapSigningTimeout(
+    privySendTransaction(
+      {
+        to: firm.to,
+        data: firm.data,
+        value,
+        chainId,
+        ...(remote ? {} : { gas: firm.gas ? BigInt(firm.gas) : undefined }),
+      },
+      { address: taker },
+    ),
+    remote
+      ? "No response from Uniswap Wallet. Open the app — if nothing appears, tap Connect wallet to re-link."
+      : "No signature received. Check your wallet extension for a pending approval.",
+  );
+  return hash;
 }
 
 /** Demo / fallback address (matches header mock `0x742d…f44e`). */
@@ -1174,7 +1323,7 @@ function WalletBalanceBanner(props: WalletBalanceBannerProps) {
   const balanceShowSkeleton = props.showSkeleton === true;
   const isLiveWallet = isLiveWalletAddress(address);
   const balanceSparkFillId = useId().replace(/:/g, "");
-  const fullAddress = address.trim() || DEMO_CONNECTED_WALLET_ADDRESS;
+  const fullAddress = address.trim() || (shouldUseDevPopulatedData() ? DEMO_CONNECTED_WALLET_ADDRESS : "");
   const shortAddress = truncateAddressMiddle(fullAddress);
   const [copied, setCopied] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(() => Date.now());
@@ -1392,7 +1541,9 @@ function WalletBalanceBanner(props: WalletBalanceBannerProps) {
                         ? portfolio.totalUsd
                         : isLiveWallet
                           ? 0
-                          : PORTFOLIO_TOTAL_USD;
+                          : shouldUseDevPopulatedData()
+                            ? PORTFOLIO_TOTAL_USD
+                            : 0;
                     const balanceLabel = formatUsd(balanceUsd);
                     return balanceShowSkeleton ? (
                       <WalletSkeletonText className="block text-3xl font-semibold leading-[1.05] tracking-tighter sm:text-4xl md:text-5xl">
@@ -2578,16 +2729,19 @@ function SwapWidgetPanel({
  // portfolio - native uses 'native' sentinel, ERC-20 passes the symbol.
   const { chain: connectedChain, address: wagmiAddress } = useAccount();
   const { wallets: privyWallets } = useWallets();
-  const privyEthWallet = useMemo(() => pickPrivyEthereumWallet(privyWallets), [privyWallets]);
+  const privySigningWallet = useMemo(
+    () => pickPrivySigningWallet(privyWallets, panelWalletAddress),
+    [privyWallets, panelWalletAddress],
+  );
   const resolvedTakerAddress = useMemo(() => {
     const wagmi = wagmiAddress?.trim();
     if (wagmi) return wagmi as `0x${string}`;
     const panel = panelWalletAddress?.trim();
     if (panel && isLiveWalletAddress(panel)) return panel as `0x${string}`;
-    const privy = privyEthWallet?.address?.trim();
+    const privy = privySigningWallet?.address?.trim();
     if (privy?.startsWith("0x")) return privy as `0x${string}`;
     return undefined;
-  }, [wagmiAddress, panelWalletAddress, privyEthWallet?.address]);
+  }, [wagmiAddress, panelWalletAddress, privySigningWallet?.address]);
   const [quoteBuyUsd, setQuoteBuyUsd] = useState<number | null>(null);
   const [quoteMinUsd, setQuoteMinUsd] = useState<number | null>(null);
   const [quoteStatus, setQuoteStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
@@ -2872,14 +3026,16 @@ function SwapWidgetPanel({
     [onSendTransactionToolbarChange],
   );
   const swapUsesPrivySigner = Boolean(
-    privyEthWallet?.address &&
+    privySigningWallet?.address &&
       swapTakerAddress &&
-      privyEthWallet.address.toLowerCase() === swapTakerAddress.toLowerCase(),
+      privySigningWallet.address.toLowerCase() === swapTakerAddress.toLowerCase(),
   );
+  const swapUsesRemoteWallet = isRemotePrivyWallet(privySigningWallet);
+  const { sendTransaction: privySendTransaction } = usePrivySendTransaction();
   const { sendTransaction: sendSwapTx, data: swapTxHash, isPending: isSwapSigning, reset: resetSwap } =
-    useSendTransaction({
+    useWagmiSendTransaction({
       mutation: {
-        onError: (err) => reportSwapToolbarError(err.message.split("\n")[0].slice(0, 220)),
+        onError: (err) => reportSwapToolbarError(formatWalletProviderError(err)),
       },
     });
   const [privySwapHash, setPrivySwapHash] = useState<Hash | undefined>(undefined);
@@ -3057,18 +3213,14 @@ function SwapWidgetPanel({
       const chainId = selectedSellToken.chainId;
       if (!connectedChain || connectedChain.id !== chainId) {
         try {
-          if (swapUsesPrivySigner && privyEthWallet) {
-            await switchPrivyWalletChain(privyEthWallet, chainId);
+          if (swapUsesPrivySigner && privySigningWallet) {
+            await switchPrivyWalletChain(privySigningWallet, chainId);
           } else {
             await switchChainAsync({ chainId });
           }
         } catch (err) {
           setIsFetchingFirm(false);
-          reportSwapToolbarError(
-            err instanceof Error
-              ? err.message.split("\n")[0].slice(0, 220)
-              : "Chain switch failed",
-          );
+          reportSwapToolbarError(formatWalletProviderError(err));
           return;
         }
       }
@@ -3121,27 +3273,40 @@ function SwapWidgetPanel({
       }
 
  // Native path - single tx, no approval needed
-      if (swapUsesPrivySigner && privyEthWallet) {
+      if (swapUsesPrivySigner && privySigningWallet) {
         setIsFetchingFirm(false);
         setIsPrivySwapSigning(true);
         try {
           const hash = await sendPrivySwapTransaction(
-            privyEthWallet,
+            privySendTransaction,
+            privySigningWallet,
             swapTakerAddress,
             chainId,
             firm,
           );
           setPrivySwapHash(hash);
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "Swap failed";
+          const msg = formatWalletProviderError(err);
+          if (/expired|re-link|timed out|session|no response/i.test(msg)) {
+            onConnectWallet?.();
+          }
           reportSwapToolbarError(
-            /reject|denied|cancel/i.test(msg)
-              ? "Signature canceled"
-              : msg.split("\n")[0].slice(0, 220),
+            /reject|denied|cancel/i.test(msg) ? "Signature canceled" : msg,
           );
         } finally {
           setIsPrivySwapSigning(false);
         }
+        return;
+      }
+
+      if (!wagmiAddress) {
+        setIsFetchingFirm(false);
+        reportSwapToolbarError(
+          swapUsesRemoteWallet
+            ? "Open the Uniswap Wallet app on your phone and reconnect if needed."
+            : "Reconnect your wallet in Nuro to sign this swap.",
+        );
+        onConnectWallet?.();
         return;
       }
 
@@ -3153,9 +3318,7 @@ function SwapWidgetPanel({
         chainId,
       });
     } catch (err) {
-      reportSwapToolbarError(
-        err instanceof Error ? err.message.split("\n")[0].slice(0, 220) : "Swap failed",
-      );
+      reportSwapToolbarError(formatWalletProviderError(err));
     } finally {
       setIsFetchingFirm(false);
     }
@@ -3175,15 +3338,21 @@ function SwapWidgetPanel({
       try {
         const { chainId, sellTokenParam, sellAmount: amt, takerAddress: taker } = pendingSwapContext;
         const fresh = await fetchFirmQuote(chainId, sellTokenParam, amt, taker);
-        if (swapUsesPrivySigner && privyEthWallet) {
+        if (swapUsesPrivySigner && privySigningWallet) {
           setIsPrivySwapSigning(true);
           try {
-            const hash = await sendPrivySwapTransaction(privyEthWallet, taker as `0x${string}`, chainId, fresh);
+            const hash = await sendPrivySwapTransaction(
+              privySendTransaction,
+              privySigningWallet,
+              taker as `0x${string}`,
+              chainId,
+              fresh,
+            );
             setPrivySwapHash(hash);
           } finally {
             setIsPrivySwapSigning(false);
           }
-        } else {
+        } else if (wagmiAddress) {
           sendSwapTx({
             to: fresh.to,
             data: fresh.data,
@@ -3194,9 +3363,7 @@ function SwapWidgetPanel({
         }
         setPendingSwapContext(null);
       } catch (err) {
-        reportSwapToolbarError(
-          err instanceof Error ? err.message.split("\n")[0].slice(0, 220) : "Post-approval swap failed",
-        );
+        reportSwapToolbarError(formatWalletProviderError(err));
         setPendingSwapContext(null);
       }
     })();
@@ -3205,8 +3372,10 @@ function SwapWidgetPanel({
     pendingSwapContext,
     sendSwapTx,
     swapUsesPrivySigner,
-    privyEthWallet,
+    privySigningWallet,
+    privySendTransaction,
     reportSwapToolbarError,
+    wagmiAddress,
   ]);
 
  // Button disabled when: no wallet, no amount, no live quote yet, a tx is
@@ -3270,7 +3439,9 @@ function SwapWidgetPanel({
     if (!showSwapCta) return "Connect wallet";
     if (swapStatus === "fetching") return "Fetching firm quote…";
     if (swapStatus === "approving") return `Approving ${sellSymbol}…`;
-    if (swapStatus === "signing") return "Confirm in wallet";
+    if (swapStatus === "signing") {
+      return swapUsesRemoteWallet ? "Approve in Uniswap app" : "Confirm in wallet";
+    }
     if (swapStatus === "confirming") return "Waiting for confirmation…";
     if (swapStatus === "confirmed") return "Swap another";
     if (insufficientBalance) return "Insufficient balance";
@@ -4841,7 +5012,9 @@ export function ConnectedWalletDashboard({
     walletAddress?.trim() ||
     (shouldUseDevPopulatedData() ? DEMO_CONNECTED_WALLET_ADDRESS : "")
   ).trim();
-  const holdingsSource = walletHoldings ?? (isLiveWallet ? [] : DEMO_WALLET_HOLDINGS);
+  const holdingsSource =
+    walletHoldings ??
+    (isLiveWallet ? [] : shouldUseDevPopulatedData() ? DEMO_WALLET_HOLDINGS : []);
   const topAssetCards = useMemo(() => pickTopAssetCards(holdingsSource, 3), [holdingsSource]);
 
  // --- Session 25 Phase 2 + 3 wiring ---
@@ -4866,8 +5039,10 @@ export function ConnectedWalletDashboard({
     lastPortfolioRef.current = null;
   }, [resolvedAddress]);
 
-  const rawPortfolioForUi =
-    portfolio.status === "success" ? portfolio : lastPortfolioRef.current ?? portfolio;
+  const rawPortfolioForUi = useMemo(() => {
+    if (!resolvedAddress) return portfolio;
+    return portfolio.status === "success" ? portfolio : lastPortfolioRef.current ?? portfolio;
+  }, [resolvedAddress, portfolio]);
   const portfolioForUi = useMemo(
     () => applyChainFilter(rawPortfolioForUi, chainFilter),
     [rawPortfolioForUi, chainFilter]
@@ -4885,6 +5060,7 @@ export function ConnectedWalletDashboard({
   }, [resolvedAddress]);
 
   const activityTransfersForUi = useMemo(() => {
+    if (!resolvedAddress) return undefined;
     const base =
       activity.transfers.length > 0
         ? activity.transfers
@@ -4893,7 +5069,7 @@ export function ConnectedWalletDashboard({
           : undefined;
     if (!base || chainFilter == null) return base;
     return base.filter((t) => t.chainId === chainFilter);
-  }, [activity.transfers, chainFilter]);
+  }, [resolvedAddress, activity.transfers, chainFilter]);
 
   const requestUserRefresh = useCallback(() => {
     userRefreshGuard.current = { active: true, sawLoading: false };

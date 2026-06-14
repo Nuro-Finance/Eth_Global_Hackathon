@@ -7,6 +7,8 @@ import { Check, CheckCircle2, ChevronDown, Copy, Eye, EyeOff, Globe, RefreshCw, 
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { useSelector } from "react-redux";
+import type { RootState } from "@/store/store";
 import {
   walletModalFlowLayerVariants,
   walletModalItemCascadeVariants,
@@ -935,6 +937,9 @@ function Wallet1ConnectedContent({
 function Wallet1FeatureWithPrivy() {
   const { privyEnabled } = usePrivyRuntime();
   const { data: nuroSession, status: nuroSessionStatus } = useSession();
+  const { user: authUser, isAuthenticated: authIsAuthenticated } = useSelector(
+    (state: RootState) => state.auth,
+  );
   const { ready, authenticated, login, linkWallet } = usePrivy();
   const {
     address: headerWalletAddress,
@@ -1114,48 +1119,43 @@ function Wallet1FeatureWithPrivy() {
     createdEvmAddress,
   ]);
 
-  const isNuroLoggedIn =
-    nuroSessionStatus === "authenticated" && Boolean(nuroSession?.user);
-
-  const hasRealNuroSession = useMemo(() => {
-    if (nuroSessionStatus !== "authenticated") return false;
+  const hasRealNuroAccount = useMemo(() => {
     const sessionUser = nuroSession?.user as
       | { email?: string | null; id?: string | null }
       | undefined;
-    if (!sessionUser?.email?.trim()) return false;
-    return !isDemoDevSession(sessionUser);
-  }, [nuroSessionStatus, nuroSession?.user]);
+    if (
+      nuroSessionStatus === "authenticated" &&
+      sessionUser?.email?.trim() &&
+      !isDemoDevSession(sessionUser)
+    ) {
+      return true;
+    }
+    if (
+      authIsAuthenticated &&
+      authUser?.email?.trim() &&
+      !isDemoDevSession(authUser)
+    ) {
+      return true;
+    }
+    return false;
+  }, [nuroSessionStatus, nuroSession?.user, authIsAuthenticated, authUser]);
 
   const shouldShowConnectedDashboard = useMemo(() => {
     if (devPopulatedPreview) return true;
-    if (!hasRealNuroSession) return false;
-    if (effectiveWalletAddress) return true;
-    if (linkedExternalAddress && (walletAuthenticated || isNuroLoggedIn)) return true;
-    if (isNuroLoggedIn && ready) return true;
-    if (walletAuthenticated && ready) return true;
-    return false;
-  }, [
-    devPopulatedPreview,
-    hasRealNuroSession,
-    effectiveWalletAddress,
-    isNuroLoggedIn,
-    linkedExternalAddress,
-    ready,
-    walletAuthenticated,
-  ]);
+    if (!hasRealNuroAccount) return false;
+    // Live: only show holdings when Privy reports an actively connected wallet.
+    // Linked-only / Nuro-session-only must not keep stale portfolio on disconnect.
+    return Boolean(effectiveWalletAddress);
+  }, [devPopulatedPreview, hasRealNuroAccount, effectiveWalletAddress]);
 
   return (
     <>
       {shouldShowConnectedDashboard ? (
         <Wallet1ConnectedContent
           dataState={dataState}
-          showPill={authenticated}
-          walletAddress={(effectiveWalletAddress || linkedExternalAddress || undefined)}
-          swapCtaMode={
-            effectiveWalletAddress || linkedExternalAddress
-              ? "swap"
-              : "connect"
-          }
+          showPill={Boolean(effectiveWalletAddress)}
+          walletAddress={effectiveWalletAddress || undefined}
+          swapCtaMode={effectiveWalletAddress ? "swap" : "connect"}
           onSwapPanelConnectWallet={handleConnectWallet}
           headerRefreshing={headerRefreshing}
           justNowVisible={justNowVisible}
@@ -1168,7 +1168,7 @@ function Wallet1FeatureWithPrivy() {
           onCreateWallet={handleCreateWallet}
           isCreating={isCreating}
           canInteract={online && ready}
-          showPill={authenticated}
+          showPill={false}
         />
       )}
       <CreateWalletModal
