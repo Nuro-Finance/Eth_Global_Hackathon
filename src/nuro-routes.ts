@@ -3358,6 +3358,13 @@ export function createNuroRouter(db: Pool): Router {
       if (!Number.isInteger(chainId)) {
         return res.status(400).json({ error: 'chainId must be an integer (or -1 for Solana)' })
       }
+      if (chainId !== -1 && !CONFIG.ZEROX_API_KEY) {
+        return res.json({
+          degraded: true,
+          error: 'ZEROX_API_KEY not configured on server',
+          hint: 'Add a 0x API key to Doppler (dev + prd) and restart the API',
+        })
+      }
       const amountNum = parseFloat(amount)
       if (!isFinite(amountNum) || amountNum <= 0) {
         return res.status(400).json({ error: 'amount must be a positive number' })
@@ -3408,6 +3415,13 @@ export function createNuroRouter(db: Pool): Router {
 
       if (!chainId || !sellToken || !amount || !taker) {
         return res.status(400).json({ error: 'chainId, sellToken, amount, taker required' })
+      }
+      if (!CONFIG.ZEROX_API_KEY) {
+        return res.json({
+          error: 'ZEROX_API_KEY not configured on server',
+          hint: 'Add a 0x API key to Doppler (dev + prd) and restart the API',
+          degraded: true,
+        })
       }
       if (!/^0x[a-fA-F0-9]{40}$/.test(taker)) {
         return res.status(400).json({ error: 'taker must be a 0x-prefixed 40-char hex string' })
@@ -3496,6 +3510,7 @@ export function createNuroRouter(db: Pool): Router {
         buyTokenSymbol,
         buyTokenDecimals,
         chainName: nativeInfo.chainName,
+        source: 'zerox',
       })
     } catch (err: any) {
       console.error("GET /quote/swap/firm error:", err.message)

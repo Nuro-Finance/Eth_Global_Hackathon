@@ -70,10 +70,10 @@ export function ReloadSwapFunds({ amount, onSuccess }: ReloadSwapFundsProps) {
   })();
 
   const routeLabel =
-    quote?.source === "uniswap"
+    quote?.source === "uniswap" || quote?.source === "zerox"
       ? "Uniswap"
-      : quote?.source === "zerox"
-        ? "0x"
+      : quote?.source === "1inch"
+        ? "1inch"
         : quote?.source ?? swap.routeSource ?? "aggregator";
 
   return (
