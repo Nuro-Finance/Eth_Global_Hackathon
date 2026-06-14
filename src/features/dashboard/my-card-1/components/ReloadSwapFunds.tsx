@@ -84,7 +84,7 @@ export function ReloadSwapFunds({ amount, onSuccess }: ReloadSwapFundsProps) {
             Swap <span className="text-[var(--color-nuro-brand)]">{amount || "0"} ETH</span> on Base
           </p>
           <p className="m-0 text-[13px] font-medium text-[var(--color-text-muted)]">
-            Verified reload - wallet signs via Privy
+            Wallet signs via Privy
           </p>
         </div>
 

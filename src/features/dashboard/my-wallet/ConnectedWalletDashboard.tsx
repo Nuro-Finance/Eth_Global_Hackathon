@@ -73,10 +73,12 @@ import {
 import { type WalletRightShell, walletSwapShellMotion } from "./WalletSendReceive5426";
 import {
   SwapAssetPickerOverlay,
+  buildSwapPickerTokenRows,
   type SwapPickerAsset,
   type SwapPickerKind,
 } from "./SwapAssetPickerOverlay";
 import { ChainIcon } from "@/lib/chainIcons";
+import { resolveWalletTokenIconSrc } from "@/lib/walletTokenIcons";
 import {
   WALLET_GLASS_MENU_CONTENT,
   walletGlassMenuItemRowSpacing,
@@ -2339,26 +2341,6 @@ function parsePositiveDecimalInput(raw: string): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-/** 5.4.26 swap discs - under /public/assets/images/icons (no spaced filenames). */
-const SWAP_TOKEN_ICON_SRC: Record<string, string> = {
-  eth: "/assets/images/icons/eth.svg",
-  weth: "/assets/images/icons/eth.svg",
-  usdc: "/assets/images/icons/usdc.svg",
-  usdt: "/assets/images/icons/tether.svg",
-  dai: "/assets/images/icons/dai.svg",
-  wbtc: "/wrapped-bitcoin-wbtc-icon.svg",
-  sol: "/assets/images/icons/sol.svg",
-  bnb: "/assets/images/icons/bnb.svg",
-};
-
-function resolveSwapTokenIconSrc(symbol: string, logo?: string | null): string | undefined {
-  const local = SWAP_TOKEN_ICON_SRC[symbol.trim().toLowerCase()];
-  if (local) return local;
-  const trimmedLogo = logo?.trim();
-  if (trimmedLogo && /^https?:\/\//i.test(trimmedLogo)) return trimmedLogo;
-  return undefined;
-}
-
 function SwapTokenIcon({
   src,
   className,
@@ -2429,10 +2411,15 @@ function SwapWidgetPanel({
  // colored-bg fallback below. Previous version referenced /assets/images/
  // icons/ether.svg and similar paths that don't exist - browsers then show
  // the broken-image placeholder inside the token picker rows.
-  const iconSrcForSymbol = useCallback(
-    (sym: string, logo?: string | null) => resolveSwapTokenIconSrc(sym, logo),
-    []
-  );
+  const iconSrcForToken = useCallback((token: WalletToken | null | undefined) => {
+    if (!token) return undefined;
+    return resolveWalletTokenIconSrc({
+      symbol: token.symbol,
+      chainId: token.chainId,
+      isNative: token.isNative,
+      logo: token.logo,
+    });
+  }, []);
 
  // --- Session 25 Phase 2 + 5: live swap-quote preview ---
  // Fetches a real 0x quote via the backend /quote/swap endpoint as the user
@@ -2462,15 +2449,24 @@ function SwapWidgetPanel({
       .sort((a, b) => b.usdValue - a.usdValue);
   }, [portfolioTokens]);
 
+  const pickerWalletTokens = useMemo(
+    () => buildSwapPickerTokenRows(sellableTokens),
+    [sellableTokens]
+  );
+
   const applySellAssetFromPicker = useCallback(
     (asset: SwapPickerAsset) => {
       setSellPickerIcon({ iconSrc: asset.iconSrc, fallbackBg: asset.fallbackBg });
-      const match =
-        sellableTokens.find(
-          (t) => t.symbol === asset.symbol && (asset.symbol === "ETH" ? t.isNative : true)
-        ) ?? sellableTokens.find((t) => t.symbol === asset.symbol);
-      if (match) {
-        setSelectedSellKey(`${match.chainId}-${match.contract ?? "native"}`);
+      if (asset.tokenKey) {
+        setSelectedSellKey(asset.tokenKey);
+      } else {
+        const match =
+          sellableTokens.find(
+            (t) => t.symbol === asset.symbol && (asset.symbol === "ETH" ? t.isNative : true)
+          ) ?? sellableTokens.find((t) => t.symbol === asset.symbol);
+        if (match) {
+          setSelectedSellKey(`${match.chainId}-${match.contract ?? "native"}`);
+        }
       }
       setSellAmount("");
       setSwapError(null);
@@ -2855,7 +2851,7 @@ function SwapWidgetPanel({
   })();
 
   const sellPillIconSrc =
-    sellPickerIcon?.iconSrc ?? iconSrcForSymbol(sellSymbol, selectedSellToken?.logo);
+    sellPickerIcon?.iconSrc ?? iconSrcForToken(selectedSellToken);
   const sellPillFallbackBg =
     sellPickerIcon?.fallbackBg ?? (isNativeSell ? "bg-blue-500/25" : "bg-[var(--color-primary)]/25");
 
@@ -3291,6 +3287,7 @@ function SwapWidgetPanel({
         pickerKind={assetPickerPanelOpen === "send" ? "buy" : (assetPickerPanelOpen ?? "buy")}
         query={assetPickerQuery}
         onQueryChange={setAssetPickerQuery}
+        walletTokens={pickerWalletTokens.length > 0 ? pickerWalletTokens : undefined}
         onClose={() => {
           setAssetPickerPanelOpen(null);
           setAssetPickerQuery("");

@@ -8,16 +8,9 @@ import { Search, Copy, X, ChevronLeft, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
-import dynamic from "next/dynamic";
 import { emitDashboardInFlightOperation, emitFirstDepositSuccess } from "@/lib/dashboardInFlightOperation";
 import { useFitMonospaceAddressRow } from "./useFitMonospaceAddressRow";
 import { ReloadSwapFunds } from "./ReloadSwapFunds";
-import { isWorldIdConfigured, worldReloadSessionKey } from "@/lib/world-id";
-
-const WorldIdReloadGate = dynamic(
-  () => import("./WorldIdReloadGate").then((m) => m.WorldIdReloadGate),
-  { ssr: false },
-);
 
 /** Same success illustration as wallet send-complete (`ConnectedWalletDashboard`). */
 const FLOW_SUCCESS_ILLUSTRATION_SRC = "/Success_Square.svg";
@@ -101,8 +94,6 @@ const ReloadOverview = ({
   selectedChain,
   amount,
   setAmount,
-  worldVerified,
-  worldIdEnabled,
   verifiedSwapMode,
   amountFieldAnchorRef,
   pickerTriggersRef,
@@ -114,8 +105,6 @@ const ReloadOverview = ({
   selectedChain: string;
   amount: string;
   setAmount: (v: string) => void;
-  worldVerified: boolean;
-  worldIdEnabled: boolean;
   verifiedSwapMode: boolean;
   amountFieldAnchorRef?: React.Ref<HTMLDivElement>;
   pickerTriggersRef?: React.Ref<HTMLDivElement>;
@@ -192,24 +181,14 @@ const ReloadOverview = ({
 
         <div className="min-h-0 flex-1" aria-hidden />
 
-        {worldIdEnabled && worldVerified ? (
-          <p className="shrink-0 text-center text-xs font-medium text-[var(--color-text-muted)]">
-            Verified with World ID
-          </p>
-        ) : null}
-
         <div className="relative w-full shrink-0 shadow-2xl">
           <Button onClick={onReloadClick} disabled={!isActive} className={cn("h-12 w-full bg-[var(--color-reload-button-bg)] hover:bg-[var(--color-reload-button-bg)]/90 text-[var(--color-reload-button-text)] text-sm font-bold rounded-[14px] shadow-xl relative z-10 border-none transition-all active:scale-[0.98] disabled:opacity-30", isActive ? "shadow-[var(--color-reload-button-bg)]/20" : "opacity-30")}>
             {isActive
-              ? worldIdEnabled && !worldVerified
-                ? verifiedSwapMode
-                  ? `Verify & Swap ${amount} ETH`
-                  : `Verify & Reload ${amount} ${reloadCtaTicker(selectedToken)}`
-                : verifiedSwapMode
-                  ? `Swap ${amount} ETH on Base`
-                  : `Reload ${amount} ${reloadCtaTicker(selectedToken)}`
+              ? verifiedSwapMode
+                ? `Swap ${amount} ETH on Base`
+                : `Reload ${amount} ${reloadCtaTicker(selectedToken)}`
               : verifiedSwapMode
-                ? "Verified Swap"
+                ? "Swap on Base"
                 : "Reload Card"}
           </Button>
         </div>
@@ -703,13 +682,9 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
   ref,
 ) {
   const { data: session } = useAppSession();
-  const worldIdEnabled = isWorldIdConfigured();
-  const verifiedSwapMode = worldIdEnabled;
-  const worldSignal = session?.user?.id ?? session?.user?.email ?? "nuro-reload-anon";
+  const verifiedSwapMode = true;
   const [step, setStep] = useState(1);
   const [swapTxHash, setSwapTxHash] = useState<string | null>(null);
-  const [worldVerified, setWorldVerified] = useState(!worldIdEnabled);
-  const [worldGateOpen, setWorldGateOpen] = useState(false);
   const [depositAddresses, setDepositAddresses] = useState({ evm: "", base: "", solana: "" });
   const [depositAddressesReady, setDepositAddressesReady] = useState(false);
   type PickerView = "token" | "chain";
@@ -1068,34 +1043,12 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
 
   const handleSetAmount = React.useCallback((v: string) => setAmount(v), []);
 
-  useEffect(() => {
-    if (!worldIdEnabled || typeof window === "undefined") return;
-    const key = worldReloadSessionKey(worldSignal);
-    if (sessionStorage.getItem(key) === "1") {
-      setWorldVerified(true);
-    }
-  }, [worldIdEnabled, worldSignal]);
-
   const handleNextStep2 = React.useCallback(() => {
     stepSlideDirRef.current = 1;
     setStep(2);
   }, []);
 
-  const handleWorldVerified = React.useCallback(() => {
-    setWorldVerified(true);
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem(worldReloadSessionKey(worldSignal), "1");
-    }
-    handleNextStep2();
-  }, [worldSignal, handleNextStep2]);
-
-  const handleReloadClick = React.useCallback(() => {
-    if (!worldIdEnabled || worldVerified) {
-      handleNextStep2();
-      return;
-    }
-    setWorldGateOpen(true);
-  }, [worldIdEnabled, worldVerified, handleNextStep2]);
+  const handleReloadClick = handleNextStep2;
 
   const handleSwapSuccess = React.useCallback(
     (txHash: string) => {
@@ -1156,14 +1109,6 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
 
   return (
     <div ref={reloadFlowRootRef} className="relative flex h-full min-h-0 w-full flex-col">
-      {worldIdEnabled ? (
-        <WorldIdReloadGate
-          open={worldGateOpen}
-          onOpenChange={setWorldGateOpen}
-          signal={worldSignal}
-          onVerified={handleWorldVerified}
-        />
-      ) : null}
       {variant === "modal" ? null : (
         <div className="relative w-full shrink-0 pb-[20px] z-10">
           <div className="flex min-w-0 flex-1 items-start gap-2 pr-10">
@@ -1225,7 +1170,7 @@ export const ReloadFlow = forwardRef<ReloadFlowHandle, ReloadFlowProps>(function
                     transition: stepPresenceMotion.transition,
                   })}
             >
-              <ReloadOverview amountFieldAnchorRef={amountFieldAnchorRef} pickerTriggersRef={pickerTriggersRef} onReloadClick={handleReloadClick} onOpenToken={handleOpenToken} onOpenChain={handleOpenChain} selectedToken={selectedToken} selectedChain={selectedChain} amount={amount} setAmount={handleSetAmount} worldVerified={worldVerified} worldIdEnabled={worldIdEnabled} verifiedSwapMode={verifiedSwapMode} />
+              <ReloadOverview amountFieldAnchorRef={amountFieldAnchorRef} pickerTriggersRef={pickerTriggersRef} onReloadClick={handleReloadClick} onOpenToken={handleOpenToken} onOpenChain={handleOpenChain} selectedToken={selectedToken} selectedChain={selectedChain} amount={amount} setAmount={handleSetAmount} verifiedSwapMode={verifiedSwapMode} />
             </motion.div>
           )}
           {step === 2 && (

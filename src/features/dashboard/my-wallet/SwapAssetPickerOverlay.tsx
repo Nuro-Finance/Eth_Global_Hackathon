@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WALLET_GLASS_MENU_CONTENT } from "@/lib/walletGlassMenu";
+import { isBaseEthCompositeIconSrc, resolveWalletTokenIconSrc } from "@/lib/walletTokenIcons";
+import type { WalletToken } from "./useWalletPortfolio";
 
 const CARD_RADIUS = "rounded-[var(--radius-card)] sm:rounded-[var(--radius-xl)]";
 
@@ -29,7 +31,52 @@ export type SwapPickerAsset = {
   symbol: string;
   iconSrc?: string;
   fallbackBg: string;
+  tokenKey?: string;
 };
+
+export type SwapPickerTokenRow = {
+  name: string;
+  symbol: string;
+  chain: string;
+  usd: string;
+  qty: string;
+  iconSrc?: string;
+  tokenKey: string;
+};
+
+function formatPickerUsd(value: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function pickerIconSrc(token: WalletToken): string | undefined {
+  return resolveWalletTokenIconSrc({
+    symbol: token.symbol,
+    chainId: token.chainId,
+    isNative: token.isNative,
+    logo: token.logo,
+  });
+}
+
+export function buildSwapPickerTokenRows(tokens: WalletToken[]): SwapPickerTokenRow[] {
+  return tokens.map((t) => {
+    const bal = Number(t.balance);
+    const qty = bal < 1 ? bal.toFixed(4) : bal.toFixed(2);
+    return {
+      name: t.symbol,
+      symbol: t.symbol,
+      chain: t.chainName,
+      usd: formatPickerUsd(t.usdValue),
+      qty,
+      iconSrc: pickerIconSrc(t),
+      tokenKey: `${t.chainId}-${t.contract ?? "native"}`,
+    };
+  });
+}
 
 export type SwapPickerKind = "sell" | "buy" | "send";
 
@@ -40,29 +87,27 @@ const DEMO_ASSET_PICKER_SUGGESTIONS: SwapPickerAsset[] = [
   { symbol: "WBTC", iconSrc: "/wrapped-bitcoin-wbtc-icon.svg?v=1", fallbackBg: "bg-orange-400/30" },
 ];
 
-type DemoPickerToken = {
-  name: string;
-  symbol: string;
-  chain: string;
-  usd: string;
-  qty: string;
-  iconSrc: string;
-};
+type DemoPickerToken = SwapPickerTokenRow;
 
 const DEMO_ASSET_PICKER_TOKENS: DemoPickerToken[] = [
-  { name: "Ethereum", symbol: "ETH", chain: "ETH", usd: "$0.667", qty: "0.00029", iconSrc: "/assets/images/icons/eth.svg" },
-  { name: "Base ETH", symbol: "ETH", chain: "BASE", usd: "$0.113", qty: "0.00005", iconSrc: "/Base%20Eth.svg" },
-  { name: "USD Coin", symbol: "USDC", chain: "USDC", usd: "$0.0959", qty: "0.09587", iconSrc: "/assets/images/icons/usdc.svg" },
-  { name: "Wrapped BTC", symbol: "WBTC", chain: "WBTC", usd: "$0.667", qty: "0.00029", iconSrc: "/wrapped-bitcoin-wbtc-icon.svg?v=1" },
+  { name: "ETH", symbol: "ETH", chain: "Ethereum", usd: "$0.667", qty: "0.00029", iconSrc: "/assets/images/icons/eth.svg", tokenKey: "1-native" },
+  { name: "ETH", symbol: "ETH", chain: "Base", usd: "$0.113", qty: "0.00005", iconSrc: "/Base%20Eth.svg", tokenKey: "8453-native" },
+  { name: "USDC", symbol: "USDC", chain: "Base", usd: "$0.0959", qty: "0.09587", iconSrc: "/assets/images/icons/usdc.svg", tokenKey: "demo-usdc" },
+  { name: "WBTC", symbol: "WBTC", chain: "Ethereum", usd: "$0.667", qty: "0.00029", iconSrc: "/wrapped-bitcoin-wbtc-icon.svg?v=1", tokenKey: "demo-wbtc" },
 ];
 
-function isBaseEthCompositeIconSrc(src?: string): boolean {
-  if (!src) return false;
-  return src.includes("Base%20Eth.svg") || src.includes("Base Eth.svg");
-}
-
 function TokenRowIcon({ token }: { token: DemoPickerToken }) {
-  if (token.name === "Base ETH") {
+  if (!token.iconSrc) {
+    return (
+      <span
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[11px] font-bold text-white/70"
+        aria-hidden
+      >
+        {token.symbol.charAt(0).toUpperCase()}
+      </span>
+    );
+  }
+  if (isBaseEthCompositeIconSrc(token.iconSrc)) {
     return (
       <span className="relative flex h-9 w-9 items-center justify-center overflow-visible">
         <img src={token.iconSrc} alt="" className="h-9 w-9 object-contain" width={36} height={36} />
@@ -89,6 +134,7 @@ export function SwapAssetPickerOverlay({
   onQueryChange,
   onSelect,
   onClose,
+  walletTokens,
 }: {
   open: boolean;
   pickerKind: SwapPickerKind;
@@ -96,20 +142,43 @@ export function SwapAssetPickerOverlay({
   onQueryChange: (value: string) => void;
   onSelect: (asset: SwapPickerAsset) => void;
   onClose: () => void;
+  walletTokens?: SwapPickerTokenRow[];
 }) {
   const [assetSuggestionFade, setAssetSuggestionFade] = useState<"right" | "both" | "none">("right");
-  const [assetTokenFade, setAssetTokenFade] = useState<"bottom" | "both" | "none">("bottom");
+  const [assetTokenFade, setAssetTokenFade] = useState<"bottom" | "both" | "none" | "top">("bottom");
   const [assetPickerIconsReady, setAssetPickerIconsReady] = useState(false);
   const assetSuggestionScrollerRef = useRef<HTMLDivElement | null>(null);
   const assetTokenScrollerRef = useRef<HTMLDivElement | null>(null);
 
+  const tokenRows = walletTokens && walletTokens.length > 0 ? walletTokens : DEMO_ASSET_PICKER_TOKENS;
+  const suggestionAssets = useMemo(() => {
+    if (walletTokens && walletTokens.length > 0) {
+      const seen = new Set<string>();
+      const out: SwapPickerAsset[] = [];
+      for (const row of walletTokens) {
+        const sym = row.symbol.toUpperCase();
+        if (seen.has(sym)) continue;
+        seen.add(sym);
+        out.push({
+          symbol: row.symbol,
+          iconSrc: row.iconSrc,
+          fallbackBg: "bg-white/[0.08]",
+          tokenKey: row.tokenKey,
+        });
+        if (out.length >= 4) break;
+      }
+      return out;
+    }
+    return DEMO_ASSET_PICKER_SUGGESTIONS;
+  }, [walletTokens]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return DEMO_ASSET_PICKER_TOKENS;
-    return DEMO_ASSET_PICKER_TOKENS.filter((t) =>
+    if (!q) return tokenRows;
+    return tokenRows.filter((t) =>
       `${t.name} ${t.symbol} ${t.chain}`.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [query, tokenRows]);
 
   const firstToken = filtered[0];
   const remainingTokens = filtered.slice(1);
@@ -129,14 +198,16 @@ export function SwapAssetPickerOverlay({
     const maxScrollTop = el.scrollHeight - el.clientHeight;
     const atTop = el.scrollTop <= 1;
     const atBottom = el.scrollTop >= maxScrollTop - 1;
-    setAssetTokenFade(atBottom ? "none" : atTop ? "bottom" : "both");
+    setAssetTokenFade(
+      atTop && atBottom ? "none" : atTop ? "bottom" : atBottom ? "top" : "both"
+    );
   }, []);
 
   useEffect(() => {
     if (!open) return;
     const srcs = new Set<string>();
-    for (const s of DEMO_ASSET_PICKER_SUGGESTIONS) if (s.iconSrc) srcs.add(s.iconSrc);
-    for (const t of DEMO_ASSET_PICKER_TOKENS) if (t.iconSrc) srcs.add(t.iconSrc);
+    for (const s of suggestionAssets) if (s.iconSrc) srcs.add(s.iconSrc);
+    for (const t of tokenRows) if (t.iconSrc) srcs.add(t.iconSrc);
     let cancelled = false;
     const loads = Array.from(srcs).map(
       (src) =>
@@ -159,7 +230,7 @@ export function SwapAssetPickerOverlay({
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [open]);
+  }, [open, tokenRows, suggestionAssets]);
 
   useEffect(() => {
     if (!open) return;
@@ -290,25 +361,31 @@ export function SwapAssetPickerOverlay({
                     assetSuggestionFade === "none" && "[mask-image:none] [-webkit-mask-image:none]"
                   )}
                 >
-                  {DEMO_ASSET_PICKER_SUGGESTIONS.map((s) => (
+                  {suggestionAssets.map((s) => (
                     <button
-                      key={s.symbol}
+                      key={s.tokenKey ?? s.symbol}
                       type="button"
-                      onClick={() => pick(s)}
+                      onClick={() => pick({ symbol: s.symbol, iconSrc: s.iconSrc, fallbackBg: s.fallbackBg, tokenKey: s.tokenKey })}
                       className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-white/[0.10] bg-white/[0.04] pl-1.5 pr-3 text-xs font-semibold text-white/85"
                     >
-                      <img
-                        src={s.iconSrc}
-                        alt=""
-                        loading="eager"
-                        decoding="async"
-                        className={cn(
-                          "h-6 w-6 shrink-0",
-                          isBaseEthCompositeIconSrc(s.iconSrc) ? "object-contain" : "rounded-full object-cover"
-                        )}
-                        width={24}
-                        height={24}
-                      />
+                      {s.iconSrc ? (
+                        <img
+                          src={s.iconSrc}
+                          alt=""
+                          loading="eager"
+                          decoding="async"
+                          className={cn(
+                            "h-6 w-6 shrink-0",
+                            isBaseEthCompositeIconSrc(s.iconSrc) ? "object-contain" : "rounded-full object-cover"
+                          )}
+                          width={24}
+                          height={24}
+                        />
+                      ) : (
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[10px] font-bold text-white/70">
+                          {s.symbol.charAt(0).toUpperCase()}
+                        </span>
+                      )}
                       {s.symbol}
                     </button>
                   ))}
@@ -326,6 +403,8 @@ export function SwapAssetPickerOverlay({
                       "[mask-image:linear-gradient(to_bottom,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)]",
                     assetTokenFade === "bottom" &&
                       "[mask-image:linear-gradient(to_bottom,black_0,black_calc(100%-16px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_0,black_calc(100%-16px),transparent_100%)]",
+                    assetTokenFade === "top" &&
+                      "[mask-image:linear-gradient(to_bottom,transparent_0,black_16px,black_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0,black_16px,black_100%)]",
                     assetTokenFade === "none" && "[mask-image:none] [-webkit-mask-image:none]"
                   )}
                 >
@@ -350,6 +429,7 @@ export function SwapAssetPickerOverlay({
                             symbol: firstToken.symbol,
                             iconSrc: firstToken.iconSrc,
                             fallbackBg: "bg-white/[0.08]",
+                            tokenKey: firstToken.tokenKey,
                           })
                         }
                         className="flex w-full items-center justify-between gap-3 rounded-[14px] pl-3 pr-4 py-2 text-left transition-colors hover:bg-white/[0.04]"
@@ -358,13 +438,10 @@ export function SwapAssetPickerOverlay({
                           <TokenRowIcon token={firstToken} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[13px] font-semibold text-[var(--color-text-primary)]">
-                              {firstToken.name}
+                              {firstToken.symbol}
                             </p>
-                            <p className="mt-0.5 truncate text-[11px] font-semibold text-white/55">
-                              {firstToken.symbol}{" "}
-                              <span className="text-white/35">
-                                {firstToken.chain !== firstToken.symbol ? firstToken.chain : ""}
-                              </span>
+                            <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45">
+                              {firstToken.chain}
                             </p>
                           </div>
                         </div>
@@ -402,11 +479,10 @@ export function SwapAssetPickerOverlay({
                             <TokenRowIcon token={t} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[13px] font-semibold text-[var(--color-text-primary)]">
-                                {t.name}
+                                {t.symbol}
                               </p>
-                              <p className="mt-0.5 truncate text-[11px] font-semibold text-white/55">
-                                {t.symbol}{" "}
-                                <span className="text-white/35">{t.chain !== t.symbol ? t.chain : ""}</span>
+                              <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45">
+                                {t.chain}
                               </p>
                             </div>
                           </div>
@@ -419,7 +495,8 @@ export function SwapAssetPickerOverlay({
                     </div>
                   </div>
 
-                  <div className="px-4">
+                  {walletTokens && walletTokens.length > 0 ? null : (
+                  <>
                     <div className="pt-4 pb-2">
                       <p className="px-1 text-[12px] font-semibold text-white/55">Tokens by 24H volume</p>
                     </div>
@@ -433,6 +510,7 @@ export function SwapAssetPickerOverlay({
                               symbol: t.symbol,
                               iconSrc: t.iconSrc,
                               fallbackBg: "bg-white/[0.08]",
+                              tokenKey: t.tokenKey,
                             })
                           }
                           className="flex w-full items-center justify-between gap-3 rounded-[14px] pl-3 pr-4 py-2 text-left transition-colors hover:bg-white/[0.04]"
@@ -441,9 +519,9 @@ export function SwapAssetPickerOverlay({
                             <TokenRowIcon token={t} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[13px] font-semibold text-[var(--color-text-primary)]">
-                                {t.name}
+                                {t.symbol}
                               </p>
-                              <p className="mt-0.5 truncate text-[11px] font-semibold text-white/55">{t.symbol}</p>
+                              <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45">{t.chain}</p>
                             </div>
                           </div>
                           <div className="shrink-0 text-right">
@@ -453,7 +531,8 @@ export function SwapAssetPickerOverlay({
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </>
+                  )}
                 </div>
               </div>
             </div>

@@ -62,9 +62,8 @@ fi
 
 echo "=== Demo path (manual) ==="
 echo "1. Login → /dashboard/my-card-1"
-echo "2. Reload → World ID verify"
-echo "3. Enter 0.001 ETH → Sign & Swap on Base"
-echo "4. Confirm tx in Privy wallet → Basescan hash on success screen"
+echo "2. Reload → enter 0.001 ETH → Swap on Base"
+echo "3. Sign & Swap → confirm in Privy wallet → Basescan hash on success screen"
 echo ""
 
 if [[ "$fail" -eq 0 ]]; then
