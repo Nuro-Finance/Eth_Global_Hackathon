@@ -1509,6 +1509,15 @@ function TopAssetCardsStrip(props: {
     const ARB_COLOR = "rgba(45, 166, 255, 0.92)";
     const POLY_COLOR = "rgba(167, 139, 250, 0.95)";
     const COLOR_BY_ID: Record<number, string> = { 1: ETH_COLOR, 8453: BASE_COLOR, 42161: ARB_COLOR, 137: POLY_COLOR };
+    const CHAIN_NATIVE_SYMBOL: Record<number, string> = {
+      1: "ETH",
+      8453: "ETH",
+      42161: "ETH",
+      137: "MATIC",
+      10: "ETH",
+      43114: "AVAX",
+      56: "BNB",
+    };
     const sorted = [...portfolio.tokens]
       .filter((t) => {
         if (looksLikeScam(t, whitelist)) return false;
@@ -1519,11 +1528,13 @@ function TopAssetCardsStrip(props: {
     return top.map<TopAssetCardModel>((t) => {
       const bal = Number(t.balance);
       const balStr = bal < 1 ? bal.toFixed(4) : bal.toFixed(2);
-      const cardName = t.isNative ? t.chainName : t.name.trim() || t.symbol;
+      const chainSymbol = CHAIN_NATIVE_SYMBOL[t.chainId] ?? t.chainName;
+      const cardName = t.isNative ? t.chainName : t.symbol;
+      const cardSymbol = t.isNative ? t.symbol : chainSymbol;
       return {
         id: `${t.chainId}-${t.contract ?? "native"}`,
         name: cardName,
-        symbol: t.symbol,
+        symbol: cardSymbol,
         balanceUsd: formatUsd(t.usdValue),
         holdings: `${balStr} ${t.symbol}`,
         fill: totalUsd > 0 ? t.usdValue / totalUsd : 0,
