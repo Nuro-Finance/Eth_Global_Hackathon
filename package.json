@@ -44,7 +44,7 @@
     "eslint": "^8.55.0",
     "ethers": "^5.7.2",
     "husky": "^9.1.7",
-    "lint-staged": "^16.4.0",
+    "lint-staged": "^17.0.7",
     "postcss": "^8.4.31",
     "prettier": "^3.2.5",
     "tailwindcss": "^4.1.11",
