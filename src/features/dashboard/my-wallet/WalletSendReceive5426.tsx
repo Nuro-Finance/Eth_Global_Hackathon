@@ -82,8 +82,6 @@ function formatUsd(value: number) {
   }).format(value);
 }
 
-const DEMO_ETH_USD_PRICE = 3482.9;
-const DEMO_SEND_NETWORK_FEE_USD = 0.23;
 const DEMO_SEND_TX_EXPLORER_URL =
   "https://etherscan.io/tx/0x9c3a8f2e1b5d4c6a7f8e9d0b1a2c3d4e5f6789abcdef0123456789abcdef0";
 
@@ -699,6 +697,8 @@ function SendCryptoFirstPassBody({
   onOpenQrModal,
   onSendDestinationReadyChange,
   sendAsset,
+  availableAmount,
+  networkFeeUsd,
   onOpenSendAssetPicker,
   sendStepTransitionDir,
   onSendDestinationToLabelChange,
@@ -722,6 +722,8 @@ function SendCryptoFirstPassBody({
  /** Recipient label for the page header transaction pill. */
   onSendDestinationToLabelChange?: (toLabel: string) => void;
   sendAsset: { symbol: string; iconSrc?: string; fallbackBg: string };
+  availableAmount: number;
+  networkFeeUsd?: number | null;
   onOpenSendAssetPicker: () => void;
  /**
  * Fires when a send sub-step (form/review/pending/success) finishes its exit transition.
@@ -764,24 +766,10 @@ function SendCryptoFirstPassBody({
     if (next === "" || /^[0-9]*\.?[0-9]*$/.test(next)) onAmountChange(next);
   };
 
-  const availableAmount = useMemo(() => {
- // Demo-only: show a small balance to enable insufficient-funds UI states (match parent `sendAvailableAmount`).
-    switch (sendAsset.symbol) {
-      case "ETH":
-        return 0.0009;
-      case "BNB":
-        return 0.004;
-      case "USDC":
-      case "USDT":
-        return 0;
-      default:
-        return 0;
-    }
-  }, [sendAsset.symbol]);
-
   const amountNumber = useMemo(() => parsePositiveDecimalInput(amount), [amount]);
   const hasInsufficientFunds = amountNumber > 0 && amountNumber > availableAmount;
-  const availableLabel = availableAmount > 0 && availableAmount < 0.001 ? "<0.001" : availableAmount.toLocaleString();
+  const availableLabel =
+    availableAmount > 0 && availableAmount < 0.001 ? "<0.001" : availableAmount.toLocaleString();
 
   const openAddressPicker = () => {
     suppressAddressRowCascadeRef.current = false;
@@ -1702,7 +1690,7 @@ function SendCryptoFirstPassBody({
                     ) : (
                       <span className={cn("h-3.5 w-3.5", sendAsset.fallbackBg)} aria-hidden />
                     )}
-                    {formatUsd(DEMO_SEND_NETWORK_FEE_USD)}
+                    {networkFeeUsd != null ? formatUsd(networkFeeUsd) : "—"}
                   </span>
                 </motion.div>
                 <motion.div
@@ -1835,5 +1823,4 @@ export {
   truncateAddressMiddle,
   useWalletDisplayLabel,
   WalletPanelGasInline,
-  DEMO_SEND_NETWORK_FEE_USD,
 };

@@ -526,13 +526,6 @@ async function ensureProviderOnChain(
       throw new Error(msg);
     }
   }
-
-  if ((await readChainId()) !== chainId) {
-    const label = chainId === 8453 ? "Base" : `chain ${chainId}`;
-    throw new Error(
-      `Wallet is not on ${label}. In Uniswap Wallet, switch to ${label}, then retry the swap.`,
-    );
-  }
 }
 
 async function sendPrivySwapTransaction(
@@ -3840,6 +3833,7 @@ function SwapWidgetPanel({
             onSendTransactionToolbarChange={onSendTransactionToolbarChange}
             onOpenSendAssetPicker={() => setAssetPickerPanelOpen("send")}
             sendPanelAsset={sendPanelAsset}
+            portfolioTokens={portfolioTokens}
             assetPickerOpen={assetPickerPanelOpen === "send"}
           />
         ) : null}

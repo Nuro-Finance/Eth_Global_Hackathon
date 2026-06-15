@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Info, Maximize2 } from "lucide-react";
+import { formatEther } from "viem";
+import { useGasPrice } from "wagmi";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WalletQRModal } from "@/components/WalletQRModal";
 import { getBlockExplorerAddressUrl } from "@/lib/blockExplorer";
 import { cn } from "@/lib/utils";
+import type { WalletToken } from "./useWalletPortfolio";
 import {
-  DEMO_SEND_NETWORK_FEE_USD,
   NotEnoughBalanceInfoOverlay,
   ReceiveCryptoFirstPassBody,
   SendCryptoFirstPassBody,
@@ -40,7 +42,53 @@ function formatUsd(value: number) {
   }).format(value);
 }
 
-const DEMO_ETH_USD_PRICE = 3482.9;
+const SEND_ESTIMATE_GAS_UNITS = 21_000n;
+const SEND_NATIVE_GAS_BUFFER = 0.0005;
+
+const SEND_STABLE_USD_SYMBOLS = new Set(["USDC", "USDT", "DAI"]);
+
+function chainIdFromTokenKey(tokenKey?: string): number | undefined {
+  if (!tokenKey) return undefined;
+  const id = Number.parseInt(tokenKey.split("-")[0] ?? "", 10);
+  return Number.isFinite(id) ? id : undefined;
+}
+
+function resolveSendAssetUsdPrice(
+  symbol: string,
+  tokenKey: string | undefined,
+  portfolioTokens: WalletToken[] | undefined,
+): number | null {
+  const sym = symbol.trim().toUpperCase();
+  if (SEND_STABLE_USD_SYMBOLS.has(sym)) return 1;
+  const tokens = portfolioTokens ?? [];
+  const chainId = chainIdFromTokenKey(tokenKey);
+  if (chainId != null) {
+    const onChain = tokens.find(
+      (t) => t.chainId === chainId && t.symbol.toUpperCase() === sym && t.usdPrice > 0,
+    );
+    if (onChain) return onChain.usdPrice;
+  }
+  const anyChain = tokens.find((t) => t.symbol.toUpperCase() === sym && t.usdPrice > 0);
+  return anyChain?.usdPrice ?? null;
+}
+
+function resolveSendAssetBalance(
+  symbol: string,
+  tokenKey: string | undefined,
+  portfolioTokens: WalletToken[] | undefined,
+): number {
+  const sym = symbol.trim().toUpperCase();
+  const tokens = portfolioTokens ?? [];
+  const chainId = chainIdFromTokenKey(tokenKey);
+  if (chainId != null) {
+    const onChain = tokens.find(
+      (t) => t.chainId === chainId && t.symbol.toUpperCase() === sym,
+    );
+    if (onChain) return Number(onChain.balance) || 0;
+  }
+  const anyChain = tokens.find((t) => t.symbol.toUpperCase() === sym);
+  return anyChain ? Number(anyChain.balance) || 0 : 0;
+}
 
 export type SendTransactionToolbarEvent =
   | null
@@ -75,6 +123,7 @@ export function WalletSendReceivePanel({
   onSendTransactionToolbarChange,
   onOpenSendAssetPicker,
   sendPanelAsset,
+  portfolioTokens,
   assetPickerOpen = false,
 }: {
   shell: Extract<WalletRightShell, { kind: "sendReceive" }>;
@@ -82,7 +131,8 @@ export function WalletSendReceivePanel({
   walletAddress: string;
   onSendTransactionToolbarChange?: (event: SendTransactionToolbarEvent) => void;
   onOpenSendAssetPicker: () => void;
-  sendPanelAsset: { symbol: string; iconSrc?: string; fallbackBg: string };
+  sendPanelAsset: { symbol: string; iconSrc?: string; fallbackBg: string; tokenKey?: string };
+  portfolioTokens?: WalletToken[];
   assetPickerOpen?: boolean;
 }) {
   const [sendDestOverlayOpen, setSendDestOverlayOpen] = useState(false);
@@ -118,25 +168,58 @@ export function WalletSendReceivePanel({
   const [sendCryptoFormKey, setSendCryptoFormKey] = useState(0);
 
   const sendHasAmount = parsePositiveDecimalInput(sendPanelAmount) > 0;
+  const sendChainId = chainIdFromTokenKey(sendPanelAsset.tokenKey) ?? 1;
   const sendAvailableAmount = useMemo(() => {
-    switch (sendPanelAsset.symbol) {
-      case "ETH":
-        return 0.0009;
-      case "BNB":
-        return 0.004;
-      default:
-        return 0;
-    }
-  }, [sendPanelAsset.symbol]);
+    const bal = resolveSendAssetBalance(
+      sendPanelAsset.symbol,
+      sendPanelAsset.tokenKey,
+      portfolioTokens,
+    );
+    const token =
+      portfolioTokens?.find(
+        (t) =>
+          t.symbol.toUpperCase() === sendPanelAsset.symbol.toUpperCase() &&
+          (sendPanelAsset.tokenKey
+            ? t.chainId === sendChainId
+            : true),
+      ) ?? null;
+    if (token?.isNative) return Math.max(0, bal - SEND_NATIVE_GAS_BUFFER);
+    return bal;
+  }, [sendPanelAsset.symbol, sendPanelAsset.tokenKey, portfolioTokens, sendChainId]);
   const sendHasInsufficientFunds =
     parsePositiveDecimalInput(sendPanelAmount) > 0 &&
     parsePositiveDecimalInput(sendPanelAmount) > sendAvailableAmount;
   const sendPanelAmountUsd = useMemo(() => {
     const n = parsePositiveDecimalInput(sendPanelAmount);
     if (!n) return "$0.00";
-    const price = sendPanelAsset.symbol === "ETH" ? DEMO_ETH_USD_PRICE : 0;
+    const price = resolveSendAssetUsdPrice(
+      sendPanelAsset.symbol,
+      sendPanelAsset.tokenKey,
+      portfolioTokens,
+    );
+    if (price == null) return "—";
     return formatUsd(n * price);
-  }, [sendPanelAmount, sendPanelAsset.symbol]);
+  }, [sendPanelAmount, sendPanelAsset.symbol, sendPanelAsset.tokenKey, portfolioTokens]);
+  const { data: sendGasPriceWei } = useGasPrice({
+    chainId: sendChainId,
+    query: {
+      enabled:
+        shell.tab === "send" &&
+        sendHasAmount &&
+        !sendHasInsufficientFunds &&
+        (sendFlowStep === "form" || sendFlowStep === "review"),
+    },
+  });
+  const sendChainNativeUsd = useMemo(() => {
+    const native = (portfolioTokens ?? []).find((t) => t.chainId === sendChainId && t.isNative);
+    return native?.usdPrice && native.usdPrice > 0 ? native.usdPrice : null;
+  }, [portfolioTokens, sendChainId]);
+  const sendHeaderGasUsd = useMemo(() => {
+    if (!sendGasPriceWei || sendChainNativeUsd == null) return null;
+    const costNative = Number(formatEther(sendGasPriceWei * SEND_ESTIMATE_GAS_UNITS));
+    if (!Number.isFinite(costNative) || costNative <= 0) return null;
+    return costNative * sendChainNativeUsd;
+  }, [sendGasPriceWei, sendChainNativeUsd]);
   const sendCanContinue = sendHasAmount && sendDestinationReady;
   const sendCtaTightenBottom = sendDestOverlayOpen || assetPickerOpen || sendNotEnoughInfoOpen;
 
@@ -319,8 +402,9 @@ export function WalletSendReceivePanel({
               {shell.tab === "send" &&
               sendHasAmount &&
               !sendHasInsufficientFunds &&
+              sendHeaderGasUsd != null &&
               (sendFlowStep === "form" || sendFlowStep === "review") ? (
-                <WalletPanelGasInline usd={DEMO_SEND_NETWORK_FEE_USD} />
+                <WalletPanelGasInline usd={sendHeaderGasUsd} />
               ) : null}
               <button
                 type="button"
@@ -383,6 +467,8 @@ export function WalletSendReceivePanel({
                       onSendDestinationReadyChange={setSendDestinationReady}
                       onSendDestinationToLabelChange={setSendDestToLabel}
                       sendAsset={sendPanelAsset}
+                      availableAmount={sendAvailableAmount}
+                      networkFeeUsd={sendHeaderGasUsd}
                       onOpenSendAssetPicker={onOpenSendAssetPicker}
                       onSendStepExitComplete={handleSendStepExitComplete}
                     />
